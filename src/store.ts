@@ -1,0 +1,562 @@
+import { create } from 'zustand';
+import { UserProfile, OnboardingState, DiscoverFilters } from './types';
+import { supabase } from './supabase';
+import { User as SupabaseUser } from '@supabase/supabase-js';
+
+interface AppState {
+  currentUser: UserProfile | null;
+  supabaseUser: SupabaseUser | null;
+  isAuthenticated: boolean;
+  authLoading: boolean;
+  activeView: string;
+  likedProfiles: string[];
+  dislikedProfiles: string[];
+  profiles: UserProfile[];
+  conversations: UserProfile[];
+  activeChatProfile: UserProfile | null;
+  matchModalUser: UserProfile | null;
+  globalAlert: string | null;
+  isUpgraded: boolean;
+  onboardingState: OnboardingState;
+  discoverFilters: DiscoverFilters;
+
+  // Loading states
+  isLoadingProfiles: boolean;
+  isLoadingChats: boolean;
+
+  // Actions
+  initializeAuthListener: () => void;
+  setAuthLoading: (loading: boolean) => void;
+  setActiveView: (view: string) => void;
+  setOnboardingState: (updates: Partial<OnboardingState>) => void;
+  setDiscoverFilters: (updates: Partial<DiscoverFilters>) => void;
+  triggerToast: (msg: string) => void;
+  setMatchModalUser: (user: UserProfile | null) => void;
+  clearSwipes: () => Promise<void>;
+  logout: () => Promise<void>;
+
+  // Discover & Swiping
+  fetchDiscoverProfiles: () => Promise<void>;
+  likeProfile: (profile: UserProfile) => Promise<void>;
+  dislikeProfile: (profile: UserProfile) => Promise<void>;
+  superLikeProfile: (profile: UserProfile) => Promise<void>;
+
+  // Chats & Matches
+  fetchConversations: () => void;
+  setActiveChatProfile: (profile: UserProfile | null) => void;
+
+  // Internal
+  handleAuthChange: (sUser: SupabaseUser | null) => Promise<void>;
+
+  // Admin Operations
+  approveVerification: (userId: string) => Promise<void>;
+  rejectVerification: (userId: string) => Promise<void>;
+  banUser: (userId: string) => Promise<void>;
+  updateLastActive: () => Promise<void>;
+}
+
+const defaultOnboardingState: OnboardingState = {
+  currentStep: 1,
+  fullName: '',
+  age: 25,
+  gender: 'Male',
+  city: '',
+  education: '',
+  occupation: '',
+  phoneNumber: '',
+  fathersName: '',
+  gothra: '',
+  subCommunity: '',
+  nativePlace: '',
+  diet: 'Pure Vegetarian',
+  fitness: '',
+  marriageIntent: 'Seeking a companion for life within 6-12 months.',
+  about: '',
+  height: '',
+  income: '',
+  interests: [],
+  photos: [],
+  imageUrl: '',
+  idFrontSelected: false,
+  idBackSelected: false,
+  selfieTaken: false,
+};
+
+export const useAppStore = create<AppState>((set, get) => {
+  let profileSubscription: any = null;
+  let conversationsSubscription: any = null;
+
+  return {
+    currentUser: null,
+    supabaseUser: null,
+    isAuthenticated: false,
+    authLoading: true,
+    activeView: 'splash',
+    likedProfiles: [],
+    dislikedProfiles: [],
+    profiles: [],
+    conversations: [],
+    activeChatProfile: null,
+    matchModalUser: null,
+    globalAlert: null,
+    isUpgraded: false,
+    isLoadingProfiles: false,
+    isLoadingChats: false,
+    onboardingState: { ...defaultOnboardingState },
+    discoverFilters: {
+      ageMin: 18,
+      ageMax: 40,
+      city: 'All',
+      diet: 'All',
+      subCommunity: 'All',
+      genderPreference: 'All',
+    },
+
+    initializeAuthListener: () => {
+      supabase.auth.getSession().then(({ data: { session } }) => {
+        const user = session?.user ?? null;
+        get().handleAuthChange(user);
+      });
+
+      supabase.auth.onAuthStateChange((_event, session) => {
+        const user = session?.user ?? null;
+        get().handleAuthChange(user);
+      });
+    },
+
+    handleAuthChange: async (sUser: SupabaseUser | null) => {
+      set({ supabaseUser: sUser, isAuthenticated: !!sUser });
+
+      if (profileSubscription) {
+        supabase.removeChannel(profileSubscription);
+        profileSubscription = null;
+      }
+
+      if (sUser) {
+        // Fetch user profile from public.users table
+        const { data: profile, error } = await supabase
+          .from('users')
+          .select('*')
+          .eq('id', sUser.id)
+          .single();
+
+        if (profile) {
+          const formattedProfile = {
+            id: profile.id,
+            name: profile.full_name,
+            gender: profile.gender,
+            city: profile.city,
+            imageUrl: profile.profile_image,
+            verificationStatus: profile.verification_status,
+            isBanned: profile.is_blocked,
+            photos: profile.additional_images || [],
+            age: profile.age,
+            height: profile.height,
+            education: profile.education,
+            occupation: profile.occupation,
+            gothra: profile.gothra,
+            nativePlace: profile.native_place,
+            subCommunity: profile.community,
+            about: profile.bio,
+            marriageIntent: profile.relationship_intention,
+            diet: profile.lifestyle_preferences,
+            profileCompleted: profile.profile_completed,
+          } as any;
+
+          set({ currentUser: formattedProfile });
+
+          if (formattedProfile.isBanned) {
+            set({ activeView: 'splash', currentUser: null });
+            get().triggerToast('This account has been permanently suspended.');
+            supabase.auth.signOut();
+            return;
+          }
+
+          if (formattedProfile.gender) {
+            const opposite = formattedProfile.gender === 'Male' ? 'Female' : formattedProfile.gender === 'Female' ? 'Male' : 'All';
+            set((s) => ({
+              discoverFilters: { ...s.discoverFilters, genderPreference: opposite }
+            }));
+          }
+
+          if (formattedProfile.verificationStatus === 'approved' || formattedProfile.verificationStatus === 'pending') {
+            if (['splash', 'onboarding', 'verificationPending'].includes(get().activeView)) {
+              set({ activeView: 'discover' });
+            }
+          } else if (formattedProfile.verificationStatus === 'rejected') {
+            set({ activeView: 'verificationPending' });
+          } else if (formattedProfile.verificationStatus === 'incomplete' || !formattedProfile.profileCompleted) {
+            set({ activeView: 'onboarding' });
+          }
+        } else {
+          // If the profile doesn't exist yet (just signed up)
+          const { data: newProfile } = await supabase.from('users').insert({
+            id: sUser.id,
+            email: sUser.email,
+            full_name: sUser.email?.split('@')[0] || 'User',
+            verification_status: 'incomplete',
+            profile_completed: false
+          }).select().single();
+          
+          set({ currentUser: { id: sUser.id, verificationStatus: 'incomplete' } as any, activeView: 'onboarding' });
+        }
+
+        // Fetch swipes
+        const { data: swipes } = await supabase
+          .from('swipes')
+          .select('*')
+          .eq('swiper_user_id', sUser.id);
+        
+        if (swipes) {
+          const likes = swipes.filter(s => s.action === 'like' || s.action === 'super_like').map(s => s.swiped_user_id);
+          const dislikes = swipes.filter(s => s.action === 'dislike').map(s => s.swiped_user_id);
+          set({ likedProfiles: likes, dislikedProfiles: dislikes });
+        }
+
+        get().fetchConversations();
+        set({ authLoading: false });
+
+        // Set up real-time listener for this user
+        profileSubscription = supabase.channel(`public:users:id=eq.${sUser.id}`)
+          .on('postgres_changes', { event: 'UPDATE', schema: 'public', table: 'users', filter: `id=eq.${sUser.id}` }, (payload) => {
+             // Re-run the auth change to sync logic
+             get().handleAuthChange(sUser);
+          }).subscribe();
+
+      } else {
+        set({
+          currentUser: null,
+          likedProfiles: [],
+          dislikedProfiles: [],
+          conversations: [],
+          activeChatProfile: null,
+          matchModalUser: null,
+          authLoading: false,
+        });
+      }
+    },
+
+    setAuthLoading: (loading) => set({ authLoading: loading }),
+
+    setActiveView: (view) => {
+      const current = get().currentUser;
+      const sUser = get().supabaseUser;
+
+      if (!sUser && !['splash', 'onboarding'].includes(view)) {
+        set({ activeView: 'splash' });
+        return;
+      }
+
+      if (sUser && current) {
+        if ((current.verificationStatus === 'incomplete' || !(current as any).profileCompleted) && ['discover', 'profileDetail', 'premium', 'chat'].includes(view)) {
+          set({ activeView: 'onboarding' });
+          get().triggerToast('Complete your profile setup first.');
+          return;
+        }
+      }
+
+      set({ activeView: view });
+    },
+
+    setOnboardingState: (updates) =>
+      set((state) => ({
+        onboardingState: { ...state.onboardingState, ...updates },
+      })),
+
+    setDiscoverFilters: (updates) =>
+      set((state) => ({
+        discoverFilters: { ...state.discoverFilters, ...updates },
+      })),
+
+    triggerToast: (msg) => {
+      set({ globalAlert: msg });
+      setTimeout(() => {
+        set({ globalAlert: null });
+      }, 3500);
+    },
+
+    setMatchModalUser: (user) => set({ matchModalUser: user }),
+
+    clearSwipes: async () => {
+      const sUser = get().supabaseUser;
+      if (!sUser) return;
+      try {
+        await supabase.from('swipes').delete().eq('swiper_user_id', sUser.id);
+        set({ likedProfiles: [], dislikedProfiles: [] });
+        get().fetchDiscoverProfiles();
+        get().triggerToast('Swipes cleared for testing! Feed reset.');
+      } catch (err) {
+        console.error('Error clearing swipes:', err);
+      }
+    },
+
+    logout: async () => {
+      set({ authLoading: true });
+      if (profileSubscription) {
+        supabase.removeChannel(profileSubscription);
+        profileSubscription = null;
+      }
+      if (conversationsSubscription) {
+        supabase.removeChannel(conversationsSubscription);
+        conversationsSubscription = null;
+      }
+      await supabase.auth.signOut();
+      set({
+        activeView: 'splash',
+        currentUser: null,
+        supabaseUser: null,
+        isAuthenticated: false,
+        authLoading: false,
+        onboardingState: { ...defaultOnboardingState },
+      });
+    },
+
+    fetchDiscoverProfiles: async () => {
+      const sUser = get().supabaseUser;
+      if (!sUser) return;
+
+      set({ isLoadingProfiles: true });
+
+      try {
+        const { data: users, error } = await supabase
+          .from('users')
+          .select('*')
+          .eq('verification_status', 'approved')
+          .eq('is_blocked', false);
+
+        if (error) throw error;
+
+        const fetched: UserProfile[] = [];
+        const selfLikes = get().likedProfiles;
+        const selfDislikes = get().dislikedProfiles;
+        const current = get().currentUser;
+        if (!current) return;
+
+        const currentGender = current.gender;
+        const targetGender = currentGender === 'Male' ? 'Female' : 'Male';
+        const filters = get().discoverFilters;
+
+        users.forEach((u: any) => {
+          if (u.id === sUser.id) return;
+          if (selfLikes.includes(u.id)) return;
+          if (selfDislikes.includes(u.id)) return;
+
+          if (u.gender !== targetGender) return;
+          if (filters.genderPreference !== 'All' && u.gender !== filters.genderPreference) return;
+
+          fetched.push({
+            id: u.id,
+            name: u.full_name,
+            gender: u.gender,
+            city: u.city,
+            imageUrl: u.profile_image,
+            verificationStatus: u.verification_status,
+            photos: u.additional_images || [],
+            age: u.age,
+            height: u.height,
+            education: u.education,
+            occupation: u.occupation,
+            gothra: u.gothra,
+            nativePlace: u.native_place,
+            subCommunity: u.community,
+            about: u.bio,
+            marriageIntent: u.relationship_intention,
+            diet: u.lifestyle_preferences,
+            profileCompleted: u.profile_completed,
+          } as unknown as UserProfile);
+        });
+
+        const userCity = current.city || '';
+        fetched.sort((a, b) => {
+          if (a.city === userCity && b.city !== userCity) return -1;
+          if (b.city === userCity && a.city !== userCity) return 1;
+          return 0;
+        });
+
+        set({ profiles: fetched, isLoadingProfiles: false });
+      } catch (err) {
+        console.error('Error fetching discover profiles:', err);
+        set({ isLoadingProfiles: false });
+      }
+    },
+
+    likeProfile: async (profile) => {
+      const sUser = get().supabaseUser;
+      const current = get().currentUser;
+      if (!sUser || !current) return;
+
+      const profileId = profile.id;
+      const selfUid = sUser.id;
+
+      try {
+        await supabase.from('swipes').upsert({
+          swiper_user_id: selfUid,
+          swiped_user_id: profileId,
+          action: 'like'
+        });
+        
+        set((state) => ({ likedProfiles: [...state.likedProfiles, profileId] }));
+
+        // Check for mutual match
+        const { data: theirSwipe } = await supabase
+          .from('swipes')
+          .select('*')
+          .eq('swiper_user_id', profileId)
+          .eq('swiped_user_id', selfUid)
+          .eq('action', 'like')
+          .single();
+
+        if (theirSwipe) {
+          // Mutual Match!
+          const { data: match } = await supabase.from('matches').insert({
+            user_one_id: selfUid,
+            user_two_id: profileId
+          }).select().single();
+
+          if (match) {
+            const { data: chat } = await supabase.from('chats').insert({
+              match_id: match.id,
+              last_message: `Namaste! ${current.name.split(' ')[0]} and ${profile.name.split(' ')[0]} are now connected.`
+            }).select().single();
+
+            if (chat) {
+              await supabase.from('messages').insert({
+                chat_id: chat.id,
+                sender_id: selfUid, // use self as system for now
+                message_content: `Namaste! You both shared mutual interest. Start your conversation!`
+              });
+            }
+            get().setMatchModalUser(profile);
+          }
+        }
+      } catch (err) {
+        console.error('Error swiping like:', err);
+      }
+    },
+
+    dislikeProfile: async (profile) => {
+      const sUser = get().supabaseUser;
+      if (!sUser) return;
+      try {
+        await supabase.from('swipes').upsert({
+          swiper_user_id: sUser.id,
+          swiped_user_id: profile.id,
+          action: 'dislike'
+        });
+        set((state) => ({ dislikedProfiles: [...state.dislikedProfiles, profile.id] }));
+      } catch (err) {
+        console.error('Error swiping dislike:', err);
+      }
+    },
+
+    superLikeProfile: async (profile) => {
+      get().triggerToast(`Priority notification sent to ${profile.name}!`);
+      await get().likeProfile(profile);
+    },
+
+    fetchConversations: async () => {
+      const sUser = get().supabaseUser;
+      if (!sUser) return;
+
+      if (conversationsSubscription) {
+        supabase.removeChannel(conversationsSubscription);
+      }
+
+      set({ isLoadingChats: true });
+
+      const fetchChats = async () => {
+        const { data: matches } = await supabase
+          .from('matches')
+          .select('*, user_one:user_one_id(*), user_two:user_two_id(*), chats(*)')
+          .or(`user_one_id.eq.${sUser.id},user_two_id.eq.${sUser.id}`);
+
+        if (matches && matches.length > 0) {
+          const fetchedProfiles: UserProfile[] = [];
+          
+          matches.forEach(m => {
+            const otherUser = m.user_one_id === sUser.id ? m.user_two : m.user_one;
+            const chatInfo = (m.chats as any)?.[0] || m.chats || {};
+            fetchedProfiles.push({
+              id: otherUser.id,
+              name: otherUser.full_name,
+              imageUrl: otherUser.profile_image,
+              city: otherUser.city,
+              lastMessage: chatInfo.last_message || 'Tap to start conversation',
+              lastMessageAt: chatInfo.last_message_at ? new Date(chatInfo.last_message_at) : null,
+            } as any);
+          });
+
+          // Sort by last message time
+          fetchedProfiles.sort((a: any, b: any) => {
+            if (!a.lastMessageAt) return 1;
+            if (!b.lastMessageAt) return -1;
+            return b.lastMessageAt.getTime() - a.lastMessageAt.getTime();
+          });
+
+          set({ conversations: fetchedProfiles, isLoadingChats: false });
+
+          if (fetchedProfiles.length > 0 && !get().activeChatProfile) {
+            set({ activeChatProfile: fetchedProfiles[0] });
+          }
+        } else {
+          set({ conversations: [], isLoadingChats: false });
+        }
+      };
+
+      await fetchChats();
+
+      conversationsSubscription = supabase.channel(`public:matches-and-chats`)
+        .on('postgres_changes', { event: '*', schema: 'public', table: 'matches' }, () => {
+          fetchChats();
+        })
+        .on('postgres_changes', { event: '*', schema: 'public', table: 'chats' }, () => {
+          fetchChats();
+        })
+        .subscribe();
+    },
+
+    setActiveChatProfile: (profile) => set({ activeChatProfile: profile }),
+
+    approveVerification: async (userId) => {
+      try {
+        await supabase.from('users').update({ verification_status: 'approved' }).eq('id', userId);
+        await supabase.from('verification_documents').update({ status: 'approved' }).eq('user_id', userId);
+        get().triggerToast('Profile approved and verified successfully.');
+      } catch (err) {
+        console.error('Error approving verification:', err);
+        get().triggerToast('Failed to approve. Check permissions.');
+      }
+    },
+
+    rejectVerification: async (userId) => {
+      try {
+        await supabase.from('users').update({ verification_status: 'rejected' }).eq('id', userId);
+        await supabase.from('verification_documents').update({ status: 'rejected' }).eq('user_id', userId);
+        get().triggerToast('Verification declined. User notified.');
+      } catch (err) {
+        console.error('Error rejecting verification:', err);
+        get().triggerToast('Failed to reject. Check permissions.');
+      }
+    },
+
+    banUser: async (userId) => {
+      try {
+        await supabase.from('users').update({ is_blocked: true }).eq('id', userId);
+        get().triggerToast('User banned successfully.');
+      } catch (err) {
+        console.error('Error banning user:', err);
+        get().triggerToast('Failed to ban user.');
+      }
+    },
+    
+    updateLastActive: async () => {
+      const sUser = get().supabaseUser;
+      if (!sUser) return;
+      try {
+        await supabase.from('users').update({ updated_at: new Date().toISOString() }).eq('id', sUser.id);
+      } catch (err) {
+        console.error('Failed to update lastActive', err);
+      }
+    }
+  };
+});

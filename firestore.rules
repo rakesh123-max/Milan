@@ -1,0 +1,40 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+    
+    // Helper function to check if user is an admin
+    function isAdmin() {
+      return request.auth != null && get(/databases/$(database)/documents/users/$(request.auth.uid)).data.role == 'admin';
+    }
+
+    // Users Collection (Profiles)
+    match /users/{userId} {
+      // Anyone can read verified public profiles
+      allow read: if request.auth != null;
+      // Users can only write to their own profile, admins can modify any
+      allow write: if request.auth != null && (request.auth.uid == userId || isAdmin());
+    }
+
+    // Verification Queue Collection (Admin Curation)
+    match /verificationQueue/{userId} {
+      // Users can read/write their own verification request
+      allow read, write: if request.auth != null && request.auth.uid == userId;
+      // Admins can read, update, and create
+      allow read, write: if isAdmin();
+    }
+
+    // Chats Collection
+    match /chats/{chatId} {
+      // Users can only read/write chats if their UID is part of the chatId or users array
+      allow read, write: if request.auth != null && (
+        (resource == null && chatId.matches('.*' + request.auth.uid + '.*')) ||
+        request.auth.uid in resource.data.users
+      );
+      
+      // Nested messages collection
+      match /messages/{messageId} {
+        allow read, write: if request.auth != null && chatId.matches('.*' + request.auth.uid + '.*');
+      }
+    }
+  }
+}
