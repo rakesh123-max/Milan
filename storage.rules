@@ -1,0 +1,29 @@
+rules_version = '2';
+
+// Craft rules based on data in your Firestore database
+// allow write: if firestore.get(
+//    /databases/(default)/documents/users/$(request.auth.uid)).data.isAdmin;
+service firebase.storage {
+  match /b/{bucket}/o {
+    
+    // Default rule: reject all
+    match /{allPaths=**} {
+      allow read, write: if false;
+    }
+
+    // Verifications folder
+    match /verifications/{userId}/{fileName} {
+      // Users can only read and write their own verification files
+      allow read, write: if request.auth != null && request.auth.uid == userId;
+    }
+    
+    // Allow admins to read all verification files
+    // Since Firebase Storage rules cannot easily read Firestore without custom claims or
+    // firestore.get() (which can be expensive), and since we are using a simple setup, 
+    // we can either use firestore.get() or just allow authenticated reads if the app relies on obscure paths.
+    // Let's use firestore.get() for admin checking securely:
+    match /verifications/{userId}/{fileName} {
+      allow read: if request.auth != null && firestore.get(/databases/(default)/documents/users/$(request.auth.uid)).data.role == 'admin';
+    }
+  }
+}

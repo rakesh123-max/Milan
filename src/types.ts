@@ -1,0 +1,138 @@
+export interface UserProfile {
+  id: string;
+  name: string;
+  age: number;
+  height: string;
+  education: string;
+  occupation: string;
+  income: string;
+  city: string;
+  gothra: string;
+  nativePlace: string;
+  subCommunity: string;
+  about: string;
+  marriageIntent: string;
+  diet: string;
+  fitness: string;
+  familyFather: string;
+  familyMother: string;
+  familySiblings: string;
+  familyValues: string;
+  valuesMatchPct: number;
+  compatibilityPct: number;
+  imageUrl: string;
+  audioUrl?: string;
+  audioDuration?: string;
+  isVerified: boolean;
+  isMarriageReady: boolean;
+
+  // Extended Profile Fields
+  photos?: string[];
+  interests?: string[];
+  voicePromptUrl?: string;
+
+  // Database & Control Fields
+  verificationStatus?: 'incomplete' | 'pending' | 'approved' | 'rejected';
+  rejectionReasons?: string[];
+  rejectionNote?: string;
+  role?: 'user' | 'admin';
+  isBanned?: boolean;
+  phoneNumber?: string;
+  email?: string;
+  gender?: 'Male' | 'Female' | 'Other';
+  createdAt?: any;
+  likedProfiles?: string[];
+  dislikedProfiles?: string[];
+  isUpgraded?: boolean;
+
+  // AI-Ready Extensible Structure
+  aiCompatScore?: number;
+  aiConversationOpeners?: string[];
+  aiPersonalityInsights?: string;
+}
+
+export type SubCommunityOption = 'Maheshwari' | 'Agarwal' | 'Oswal' | 'Khandelwal' | 'Other';
+
+export interface OnboardingState {
+  currentStep: number; // 1 to 8
+  // Step 1: Basic Identity
+  fullName: string;
+  age: number;
+  gender: 'Male' | 'Female' | 'Other';
+  // Step 2: Location & Education
+  city: string;
+  education: string;
+  occupation: string;
+  phoneNumber: string;
+  // Step 3: Community Heritage
+  fathersName: string;
+  gothra: string;
+  subCommunity: string;
+  nativePlace: string;
+  // Step 4: Lifestyle & Values
+  diet: string;
+  fitness: string;
+  marriageIntent: string;
+  about: string;
+  height: string;
+  income: string;
+  // Step 5: Interests & Personality
+  interests: string[];
+  // Step 6: Photo Upload
+  photos: (File | string)[];
+  imageUrl: string;
+  // Step 7: Identity Verification
+  idFrontSelected: boolean;
+  idFrontFile?: File | null;
+  idBackSelected: boolean;
+  idBackFile?: File | null;
+  selfieTaken: boolean;
+  selfieImage?: string;
+  // Step 8: Review (no new state needed)
+  email?: string;
+}
+
+export interface DiscoverFilters {
+  ageMin: number;
+  ageMax: number;
+  city: string;
+  diet: string;
+  subCommunity: string;
+  genderPreference: 'Male' | 'Female' | 'All';
+}
+
+// Kept for backward compatibility
+export interface FilterState {
+  ageMin: number;
+  ageMax: number;
+  city: string;
+  diet: string;
+}
+
+export interface ChatMessage {
+  id: string;
+  profilesId: string;
+  sender: 'user' | 'match' | 'system';
+  text: string;
+  timestamp: Date;
+  imageUrl?: string;
+  isRead?: boolean;
+  reactions?: string[];
+}
+
+export interface MatchHistory {
+  profilesId: string;
+  likedAt: Date;
+  status: 'pending' | 'matched' | 'declined';
+}
+
+export interface NotificationItem {
+  id: string;
+  type: 'match' | 'message' | 'like' | 'verification' | 'system';
+  title: string;
+  body: string;
+  timestamp: Date;
+  isRead: boolean;
+  profileId?: string;
+  profileImageUrl?: string;
+}
