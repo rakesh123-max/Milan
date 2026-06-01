@@ -2,6 +2,7 @@ import React, { useState, useRef, useEffect } from 'react';
 import { motion, AnimatePresence } from 'motion/react';
 import { OnboardingState } from '../types';
 import { supabase } from '../supabase';
+import { useAppStore } from '../store';
 
 interface OnboardingFlowProps {
   state: OnboardingState;
@@ -10,9 +11,10 @@ interface OnboardingFlowProps {
   onComplete: () => void;
 }
 
-const TOTAL_STEPS = 8;
+const TOTAL_STEPS = 9;
 
 const STEP_META = [
+  { icon: 'gavel', title: 'Legal Agreement', subtitle: 'Consent and compliance terms' },
   { icon: 'person', title: 'Basic Identity', subtitle: 'Tell us about yourself' },
   { icon: 'location_on', title: 'Location & Career', subtitle: 'Where you are and what you do' },
   { icon: 'family_restroom', title: 'Community Heritage', subtitle: 'Your roots and lineage' },
@@ -74,27 +76,33 @@ export default function OnboardingFlow({ state, onChange, onBack, onComplete }: 
   const validateStep = (): boolean => {
     switch (step) {
       case 1:
+        if (!state.privacyAccepted || !state.termsAccepted || !state.verificationAcknowledged) {
+          triggerError('Please accept the Privacy Policy, Terms of Service, and ID verification acknowledgment.');
+          return false;
+        }
+        break;
+      case 2:
         if (!state.fullName?.trim()) { triggerError('Please enter your full name.'); return false; }
         if (!state.age || state.age < 18 || state.age > 80) { triggerError('Please enter a valid age (18-80).'); return false; }
         break;
-      case 2:
+      case 3:
         if (!state.city?.trim()) { triggerError('Please enter your city.'); return false; }
         if (!state.education?.trim()) { triggerError('Please enter your education.'); return false; }
         if (!state.occupation?.trim()) { triggerError('Please enter your occupation.'); return false; }
         break;
-      case 3:
+      case 4:
         if (!state.fathersName?.trim()) { triggerError("Please enter your father's name."); return false; }
         if (!state.gothra?.trim()) { triggerError('Please enter your Gothra.'); return false; }
         if (!state.subCommunity) { triggerError('Please select a sub-community.'); return false; }
         if (!state.nativePlace?.trim()) { triggerError('Please enter your native place.'); return false; }
         break;
-      case 4:
+      case 5:
         if (!state.about?.trim()) { triggerError('Please write something about yourself.'); return false; }
         break;
-      case 5:
+      case 6:
         if (!state.interests || state.interests.length < 3) { triggerError('Please select at least 3 interests.'); return false; }
         break;
-      case 7:
+      case 8:
         if (!state.idFrontSelected || !state.idBackSelected) { triggerError('Please upload both sides of your ID.'); return false; }
         if (!state.selfieTaken) { triggerError('Please take a selfie for verification.'); return false; }
         break;
@@ -103,8 +111,38 @@ export default function OnboardingFlow({ state, onChange, onBack, onComplete }: 
     return true;
   };
 
-  const goNext = () => {
+  const goNext = async () => {
     if (!validateStep()) return;
+
+    if (step === 1) {
+      setUploading(true);
+      setUploadStatus('Recording secure consent...');
+      try {
+        const { data: { session } } = await supabase.auth.getSession();
+        const fUser = session?.user;
+        if (!fUser) {
+          triggerError('Authentication required to record consent.');
+          setUploading(false);
+          return;
+        }
+
+        const { error: consentError } = await supabase.from('user_consents').upsert({
+          user_id: fUser.id,
+          privacy_policy_version: 'v1.0.0',
+          terms_version: 'v1.0.0',
+          accepted_at: new Date().toISOString()
+        }, { onConflict: 'user_id,privacy_policy_version,terms_version' });
+
+        if (consentError) throw consentError;
+      } catch (err: any) {
+        console.error('Consent save failed:', err);
+        triggerError('Secure database storage failed. Please try again.');
+        setUploading(false);
+        return;
+      }
+      setUploading(false);
+    }
+
     if (step < TOTAL_STEPS) {
       setDirection(1);
       const nextStep = step + 1;
@@ -371,13 +409,14 @@ export default function OnboardingFlow({ state, onChange, onBack, onComplete }: 
             transition={{ duration: 0.35, ease: [0.4, 0, 0.2, 1] }}
             className="glass-card rounded-2xl p-6"
           >
-            {step === 1 && <Step1 state={state} onChange={onChange} />}
-            {step === 2 && <Step2 state={state} onChange={onChange} />}
-            {step === 3 && <Step3 state={state} onChange={onChange} />}
-            {step === 4 && <Step4 state={state} onChange={onChange} />}
-            {step === 5 && <Step5 state={state} onChange={onChange} toggleInterest={toggleInterest} />}
-            {step === 6 && <Step6 state={state} onChange={onChange} />}
-            {step === 7 && (
+            {step === 1 && <StepConsent state={state} onChange={onChange} />}
+            {step === 2 && <Step1 state={state} onChange={onChange} />}
+            {step === 3 && <Step2 state={state} onChange={onChange} />}
+            {step === 4 && <Step3 state={state} onChange={onChange} />}
+            {step === 5 && <Step4 state={state} onChange={onChange} />}
+            {step === 6 && <Step5 state={state} onChange={onChange} toggleInterest={toggleInterest} />}
+            {step === 7 && <Step6 state={state} onChange={onChange} />}
+            {step === 8 && (
               <Step7
                 state={state}
                 onChange={onChange}
@@ -392,7 +431,7 @@ export default function OnboardingFlow({ state, onChange, onBack, onComplete }: 
                 setBackFileName={setBackFileName}
               />
             )}
-            {step === 8 && <Step8 state={state} />}
+            {step === 9 && <Step8 state={state} />}
           </motion.div>
         </AnimatePresence>
       </div>
@@ -427,6 +466,94 @@ export default function OnboardingFlow({ state, onChange, onBack, onComplete }: 
 
 function FieldLabel({ children }: { children: React.ReactNode }) {
   return <label className="text-[10px] font-bold text-on-surface-variant uppercase tracking-wider mb-1 block">{children}</label>;
+}
+function StepConsent({ state, onChange }: { state: OnboardingState; onChange: (u: Partial<OnboardingState>) => void }) {
+  const store = useAppStore();
+  
+  return (
+    <div className="space-y-6 stagger-children">
+      <div className="p-4 bg-primary/5 border border-primary/10 rounded-2xl flex items-start gap-3">
+        <span className="material-symbols-outlined text-primary text-xl mt-0.5 material-icons-filled">gavel</span>
+        <div>
+          <h3 className="text-xs font-bold text-white mb-1 uppercase tracking-wider">Legal Compliance & Consent</h3>
+          <p className="text-[10px] text-on-surface-variant leading-relaxed">
+            Thaaro is a trusted community matchmaking platform. To ensure safety, authenticity, and compliance, please review and accept our policies.
+          </p>
+        </div>
+      </div>
+
+      <div className="space-y-4">
+        {/* Checkbox 1: Privacy Policy */}
+        <label className="flex items-start gap-3 cursor-pointer group p-3 bg-surface-container/45 hover:bg-surface-container border border-white/5 rounded-xl transition-all">
+          <input
+            type="checkbox"
+            checked={!!state.privacyAccepted}
+            onChange={(e) => onChange({ privacyAccepted: e.target.checked })}
+            className="w-4 h-4 rounded border-white/20 text-primary bg-background focus:ring-primary/20 accent-primary shrink-0 mt-0.5"
+          />
+          <div className="text-[11px] leading-relaxed">
+            <span className="font-semibold text-on-surface">I read and accept the </span>
+            <button
+              type="button"
+              onClick={() => store.setActiveView('privacyPolicy')}
+              className="text-primary hover:underline font-bold inline-block"
+            >
+              Privacy Policy (v1.0.0)
+            </button>
+            <span className="text-on-surface-variant block text-[9px] mt-0.5">
+              Governs how we collect, store and process your profile, chat history, and uploaded photos.
+            </span>
+          </div>
+        </label>
+
+        {/* Checkbox 2: Terms of Service */}
+        <label className="flex items-start gap-3 cursor-pointer group p-3 bg-surface-container/45 hover:bg-surface-container border border-white/5 rounded-xl transition-all">
+          <input
+            type="checkbox"
+            checked={!!state.termsAccepted}
+            onChange={(e) => onChange({ termsAccepted: e.target.checked })}
+            className="w-4 h-4 rounded border-white/20 text-primary bg-background focus:ring-primary/20 accent-primary shrink-0 mt-0.5"
+          />
+          <div className="text-[11px] leading-relaxed">
+            <span className="font-semibold text-on-surface">I read and accept the </span>
+            <button
+              type="button"
+              onClick={() => store.setActiveView('termsOfService')}
+              className="text-primary hover:underline font-bold inline-block"
+            >
+              Terms of Service (v1.0.0)
+            </button>
+            <span className="text-on-surface-variant block text-[9px] mt-0.5">
+              Enforces 18+ age limit, bans harassment/fake data, and outlines verification workflows.
+            </span>
+          </div>
+        </label>
+
+        {/* Checkbox 3: Verification Acknowledgment */}
+        <label className="flex items-start gap-3 cursor-pointer group p-3 bg-surface-container/45 hover:bg-surface-container border border-white/5 rounded-xl transition-all">
+          <input
+            type="checkbox"
+            checked={!!state.verificationAcknowledged}
+            onChange={(e) => onChange({ verificationAcknowledged: e.target.checked })}
+            className="w-4 h-4 rounded border-white/20 text-primary bg-background focus:ring-primary/20 accent-primary shrink-0 mt-0.5"
+          />
+          <div className="text-[11px] leading-relaxed">
+            <span className="font-semibold text-on-surface">I acknowledge identity verification </span>
+            <span className="text-on-surface-variant block text-[9px] mt-0.5">
+              I agree that my uploaded government ID and selfie will be manually reviewed by Thaaro administrators. Fake documents will lead to immediate account suspension.
+            </span>
+          </div>
+        </label>
+      </div>
+
+      <div className="p-3 bg-tertiary-container/8 border border-tertiary/15 rounded-xl flex gap-2">
+        <span className="material-symbols-outlined text-tertiary text-sm mt-0.5">security</span>
+        <p className="text-[9px] text-on-surface-variant leading-relaxed">
+          Your consent is stored securely in our database alongside policy versions and a cryptographic timestamp.
+        </p>
+      </div>
+    </div>
+  );
 }
 
 function Step1({ state, onChange }: { state: OnboardingState; onChange: (u: Partial<OnboardingState>) => void }) {

@@ -33,6 +33,7 @@ export interface UserProfile {
 
   // Database & Control Fields
   verificationStatus?: 'incomplete' | 'pending' | 'approved' | 'rejected';
+  profileCompleted?: boolean;
   rejectionReasons?: string[];
   rejectionNote?: string;
   role?: 'user' | 'admin';
@@ -54,41 +55,45 @@ export interface UserProfile {
 export type SubCommunityOption = 'Maheshwari' | 'Agarwal' | 'Oswal' | 'Khandelwal' | 'Other';
 
 export interface OnboardingState {
-  currentStep: number; // 1 to 8
-  // Step 1: Basic Identity
+  currentStep: number; // 1 to 9
+  // Step 1: Registration Consent
+  privacyAccepted: boolean;
+  termsAccepted: boolean;
+  verificationAcknowledged: boolean;
+  // Step 2: Basic Identity
   fullName: string;
   age: number;
   gender: 'Male' | 'Female' | 'Other';
-  // Step 2: Location & Education
+  // Step 3: Location & Education
   city: string;
   education: string;
   occupation: string;
   phoneNumber: string;
-  // Step 3: Community Heritage
+  // Step 4: Community Heritage
   fathersName: string;
   gothra: string;
   subCommunity: string;
   nativePlace: string;
-  // Step 4: Lifestyle & Values
+  // Step 5: Lifestyle & Values
   diet: string;
   fitness: string;
   marriageIntent: string;
   about: string;
   height: string;
   income: string;
-  // Step 5: Interests & Personality
+  // Step 6: Interests & Personality
   interests: string[];
-  // Step 6: Photo Upload
+  // Step 7: Photo Upload
   photos: (File | string)[];
   imageUrl: string;
-  // Step 7: Identity Verification
+  // Step 8: Identity Verification
   idFrontSelected: boolean;
   idFrontFile?: File | null;
   idBackSelected: boolean;
   idBackFile?: File | null;
   selfieTaken: boolean;
   selfieImage?: string;
-  // Step 8: Review (no new state needed)
+  // Step 9: Review (no new state needed)
   email?: string;
 }
 

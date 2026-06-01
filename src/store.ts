@@ -57,6 +57,9 @@ interface AppState {
 
 const defaultOnboardingState: OnboardingState = {
   currentStep: 1,
+  privacyAccepted: false,
+  termsAccepted: false,
+  verificationAcknowledged: false,
   fullName: '',
   age: 25,
   gender: 'Male',
@@ -179,6 +182,37 @@ export const useAppStore = create<AppState>((set, get) => {
             }));
           }
 
+          // Check if consent has already been accepted
+          const { data: consent } = await supabase
+            .from('user_consents')
+            .select('*')
+            .eq('user_id', sUser.id)
+            .eq('privacy_policy_version', 'v1.0.0')
+            .eq('terms_version', 'v1.0.0')
+            .maybeSingle();
+
+          if (consent) {
+            set((state) => ({
+              onboardingState: {
+                ...state.onboardingState,
+                privacyAccepted: true,
+                termsAccepted: true,
+                verificationAcknowledged: true,
+                currentStep: 2
+              }
+            }));
+          } else {
+            set((state) => ({
+              onboardingState: {
+                ...state.onboardingState,
+                privacyAccepted: false,
+                termsAccepted: false,
+                verificationAcknowledged: false,
+                currentStep: 1
+              }
+            }));
+          }
+
           if (formattedProfile.verificationStatus === 'approved' || formattedProfile.verificationStatus === 'pending') {
             if (['splash', 'onboarding', 'verificationPending'].includes(get().activeView)) {
               set({ activeView: 'discover' });
@@ -198,7 +232,14 @@ export const useAppStore = create<AppState>((set, get) => {
             profile_completed: false
           }).select().single();
           
-          set({ currentUser: { id: sUser.id, verificationStatus: 'incomplete' } as any, activeView: 'onboarding' });
+          set({ 
+            currentUser: { id: sUser.id, verificationStatus: 'incomplete' } as any, 
+            activeView: 'onboarding',
+            onboardingState: {
+              ...defaultOnboardingState,
+              currentStep: 1
+            }
+          });
         }
 
         // Fetch swipes
@@ -318,64 +359,56 @@ export const useAppStore = create<AppState>((set, get) => {
       set({ isLoadingProfiles: true });
 
       try {
-        const { data: users, error } = await supabase
-          .from('users')
-          .select('*')
-          .eq('verification_status', 'approved')
-          .eq('is_blocked', false);
+        const filters = get().discoverFilters;
+        const current = get().currentUser;
+        if (!current) {
+          set({ isLoadingProfiles: false });
+          return;
+        }
+
+        const currentGender = current.gender;
+        const targetGender = currentGender === 'Male' ? 'Female' : currentGender === 'Female' ? 'Male' : 'All';
+        const searchGender = filters.genderPreference === 'All' ? targetGender : filters.genderPreference;
+
+        const { data: feedProfiles, error } = await supabase.rpc('get_matchmaking_feed', {
+          current_user_id: sUser.id,
+          filter_city: filters.city || 'All',
+          filter_diet: filters.diet || 'All',
+          filter_community: filters.subCommunity || 'All',
+          filter_gender: searchGender,
+          filter_age_min: filters.ageMin || 18,
+          filter_age_max: filters.ageMax || 80,
+          limit_val: 50,
+          offset_val: 0
+        });
 
         if (error) throw error;
 
-        const fetched: UserProfile[] = [];
-        const selfLikes = get().likedProfiles;
-        const selfDislikes = get().dislikedProfiles;
-        const current = get().currentUser;
-        if (!current) return;
-
-        const currentGender = current.gender;
-        const targetGender = currentGender === 'Male' ? 'Female' : 'Male';
-        const filters = get().discoverFilters;
-
-        users.forEach((u: any) => {
-          if (u.id === sUser.id) return;
-          if (selfLikes.includes(u.id)) return;
-          if (selfDislikes.includes(u.id)) return;
-
-          if (u.gender !== targetGender) return;
-          if (filters.genderPreference !== 'All' && u.gender !== filters.genderPreference) return;
-
-          fetched.push({
-            id: u.id,
-            name: u.full_name,
-            gender: u.gender,
-            city: u.city,
-            imageUrl: u.profile_image,
-            verificationStatus: u.verification_status,
-            photos: u.additional_images || [],
-            age: u.age,
-            height: u.height,
-            education: u.education,
-            occupation: u.occupation,
-            gothra: u.gothra,
-            nativePlace: u.native_place,
-            subCommunity: u.community,
-            about: u.bio,
-            marriageIntent: u.relationship_intention,
-            diet: u.lifestyle_preferences,
-            profileCompleted: u.profile_completed,
-          } as unknown as UserProfile);
-        });
-
-        const userCity = current.city || '';
-        fetched.sort((a, b) => {
-          if (a.city === userCity && b.city !== userCity) return -1;
-          if (b.city === userCity && a.city !== userCity) return 1;
-          return 0;
-        });
+        const fetched: UserProfile[] = (feedProfiles || []).map((u: any) => ({
+          id: u.id,
+          name: u.full_name,
+          gender: u.gender,
+          city: u.city,
+          imageUrl: u.profile_image,
+          verificationStatus: u.verification_status,
+          photos: u.additional_images || [],
+          age: u.age,
+          height: u.height,
+          education: u.education,
+          occupation: u.occupation,
+          gothra: u.gothra,
+          nativePlace: u.native_place,
+          subCommunity: u.community,
+          about: u.bio,
+          marriageIntent: u.relationship_intention,
+          diet: u.lifestyle_preferences,
+          profileCompleted: u.profile_completed,
+          compatibilityPct: u.compatibility_score || 0
+        } as unknown as UserProfile));
 
         set({ profiles: fetched, isLoadingProfiles: false });
       } catch (err) {
-        console.error('Error fetching discover profiles:', err);
+        console.error('Error fetching discover profiles via RPC:', err);
         set({ isLoadingProfiles: false });
       }
     },

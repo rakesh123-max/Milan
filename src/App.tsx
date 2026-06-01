@@ -12,6 +12,9 @@ import ChatView from './components/ChatView';
 import ProfileDetailView from './components/ProfileDetailView';
 import PremiumView from './components/PremiumView';
 import AdminConsole from './components/AdminConsole';
+import PrivacyPolicyView from './components/PrivacyPolicyView';
+import TermsOfServiceView from './components/TermsOfServiceView';
+import SettingsView from './components/SettingsView';
 
 export default function App() {
   const store = useAppStore();
@@ -159,6 +162,16 @@ export default function App() {
             isViewOnly
           />
         );
+      case 'privacyPolicy':
+        return <PrivacyPolicyView />;
+      case 'termsOfService':
+        return <TermsOfServiceView />;
+      case 'settings':
+        return (
+          <div className="pt-safe mt-10 px-4 w-full overflow-y-auto h-[calc(100vh-80px)] pb-24 thin-scrollbar">
+            <SettingsView />
+          </div>
+        );
       default:
         return <div className="text-white text-center mt-20">View not found</div>;
     }
@@ -166,7 +179,7 @@ export default function App() {
 
   // Safe area helper for native mobile rendering padding
   const ptSafe = 'pt-[env(safe-area-inset-top,0px)]';
-  const showTabBar = ['discover', 'chat', 'premium', 'myProfile'].includes(activeView);
+  const showTabBar = ['discover', 'chat', 'premium', 'myProfile', 'settings'].includes(activeView);
 
   return (
     <div className={`w-full min-h-screen bg-background relative overflow-hidden font-sans ${ptSafe}`}>
@@ -212,10 +225,7 @@ export default function App() {
           <TabButton icon="travel_explore" label="Discover" isActive={activeView === 'discover' || activeView === 'profileDetail'} onClick={() => setActiveView('discover')} />
           <TabButton icon="forum" label="Chats" isActive={activeView === 'chat'} onClick={() => setActiveView('chat')} badge={store.conversations.length} />
           <TabButton icon="person" label="Profile" isActive={activeView === 'myProfile'} onClick={() => setActiveView('myProfile')} />
-          <button onClick={logout} className="flex flex-col items-center gap-1 opacity-50 hover:opacity-100 transition-opacity btn-haptic p-2 w-16">
-            <span className="material-symbols-outlined text-xl">logout</span>
-            <span className="text-[9px] font-bold">Exit</span>
-          </button>
+          <TabButton icon="settings" label="Settings" isActive={activeView === 'settings'} onClick={() => setActiveView('settings')} />
         </nav>
       )}
 

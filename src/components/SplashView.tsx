@@ -1,6 +1,7 @@
 import { useState, useEffect } from 'react';
 import { motion, AnimatePresence } from 'motion/react';
 import { supabase } from '../supabase';
+import { useAppStore } from '../store';
 
 interface SplashViewProps {
   onLoginSuccess: () => void;
@@ -8,6 +9,7 @@ interface SplashViewProps {
 }
 
 export default function SplashView({ onLoginSuccess }: SplashViewProps) {
+  const store = useAppStore();
   const [showAuthModal, setShowAuthModal] = useState(false);
   const [authMode, setAuthMode] = useState<'login' | 'signup'>('login');
   
@@ -169,7 +171,20 @@ export default function SplashView({ onLoginSuccess }: SplashViewProps) {
           </div>
 
           <p className="text-center text-[10px] text-on-surface-variant font-medium opacity-60">
-            By continuing, you agree to our Terms of Service and Privacy Policy.
+            By continuing, you agree to our{' '}
+            <button
+              onClick={() => store.setActiveView('termsOfService')}
+              className="text-primary hover:underline font-bold bg-transparent border-none p-0 cursor-pointer inline-block"
+            >
+              Terms of Service
+            </button>{' '}
+            and{' '}
+            <button
+              onClick={() => store.setActiveView('privacyPolicy')}
+              className="text-primary hover:underline font-bold bg-transparent border-none p-0 cursor-pointer inline-block"
+            >
+              Privacy Policy
+            </button>.
           </p>
         </div>
       </div>

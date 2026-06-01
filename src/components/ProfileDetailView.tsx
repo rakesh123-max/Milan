@@ -78,22 +78,24 @@ export default function ProfileDetailView({ profile, onBack, onLike, onDislike, 
           </div>
           
           {/* Animated Compatibility Ring */}
-          <div className="relative w-16 h-16 flex items-center justify-center shrink-0">
-            <svg className="absolute inset-0 w-full h-full compat-ring" viewBox="0 0 100 100">
-              <defs>
-                <linearGradient id="compatGradient" x1="0%" y1="0%" x2="100%" y2="100%">
-                  <stop offset="0%" stopColor="#8083ff" />
-                  <stop offset="100%" stopColor="#dbb8ff" />
-                </linearGradient>
-              </defs>
-              <circle cx="50" cy="50" r="45" className="compat-ring-track" />
-              <circle cx="50" cy="50" r="45" className="compat-ring-fill" strokeDashoffset={283 - (283 * profile.compatibilityPct) / 100} />
-            </svg>
-            <div className="flex flex-col items-center">
-              <span className="text-sm font-black text-white">{profile.compatibilityPct}%</span>
-              <span className="text-[7px] font-bold text-on-surface-variant uppercase tracking-widest">Match</span>
+          {!isViewOnly && (
+            <div className="relative w-16 h-16 flex items-center justify-center shrink-0">
+              <svg className="absolute inset-0 w-full h-full compat-ring" viewBox="0 0 100 100">
+                <defs>
+                  <linearGradient id="compatGradient" x1="0%" y1="0%" x2="100%" y2="100%">
+                    <stop offset="0%" stopColor="#8083ff" />
+                    <stop offset="100%" stopColor="#dbb8ff" />
+                  </linearGradient>
+                </defs>
+                <circle cx="50" cy="50" r="45" className="compat-ring-track" />
+                <circle cx="50" cy="50" r="45" className="compat-ring-fill" strokeDashoffset={283 - (283 * profile.compatibilityPct) / 100} />
+              </svg>
+              <div className="flex flex-col items-center">
+                <span className="text-sm font-black text-white">{profile.compatibilityPct}%</span>
+                <span className="text-[7px] font-bold text-on-surface-variant uppercase tracking-widest">Match</span>
+              </div>
             </div>
-          </div>
+          )}
         </div>
 
         <div className="space-y-4 pb-8">
