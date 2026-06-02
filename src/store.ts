@@ -44,9 +44,13 @@ interface AppState {
   // Chats & Matches
   fetchConversations: () => void;
   setActiveChatProfile: (profile: UserProfile | null) => void;
+  markMessagesAsRead: (chatId: string) => Promise<void>;
 
   // Internal
   handleAuthChange: (sUser: SupabaseUser | null) => Promise<void>;
+
+  // Profile
+  updateProfile: (updates: Record<string, any>) => Promise<void>;
 
   // Admin Operations
   approveVerification: (userId: string) => Promise<void>;
@@ -144,9 +148,15 @@ export const useAppStore = create<AppState>((set, get) => {
           .single();
 
         if (profile) {
+          // Resolve display name: prefer full_name from onboarding, never show email prefix
+          const emailPrefix = sUser.email?.split('@')[0] || '';
+          const rawName = profile.full_name || '';
+          const displayName = (rawName && rawName !== emailPrefix) ? rawName : (rawName || 'User');
+
           const formattedProfile = {
             id: profile.id,
-            name: profile.full_name,
+            name: displayName,
+            email: profile.email,
             gender: profile.gender,
             city: profile.city,
             imageUrl: profile.profile_image,
@@ -157,13 +167,17 @@ export const useAppStore = create<AppState>((set, get) => {
             height: profile.height,
             education: profile.education,
             occupation: profile.occupation,
+            income: profile.income,
             gothra: profile.gothra,
             nativePlace: profile.native_place,
             subCommunity: profile.community,
             about: profile.bio,
             marriageIntent: profile.relationship_intention,
             diet: profile.lifestyle_preferences,
+            fitness: profile.fitness,
             profileCompleted: profile.profile_completed,
+            familyFather: profile.father_name,
+            interests: profile.interests || [],
           } as any;
 
           set({ currentUser: formattedProfile });
@@ -366,9 +380,11 @@ export const useAppStore = create<AppState>((set, get) => {
           return;
         }
 
+        // Enforce strict opposite-gender filtering — never pass 'All' to the RPC
         const currentGender = current.gender;
-        const targetGender = currentGender === 'Male' ? 'Female' : currentGender === 'Female' ? 'Male' : 'All';
-        const searchGender = filters.genderPreference === 'All' ? targetGender : filters.genderPreference;
+        const oppositeGender = currentGender === 'Male' ? 'Female' : currentGender === 'Female' ? 'Male' : 'Female';
+        // Always use the computed opposite gender; genderPreference filter is removed from UI
+        const searchGender = oppositeGender;
 
         const { data: feedProfiles, error } = await supabase.rpc('get_matchmaking_feed', {
           current_user_id: sUser.id,
@@ -403,7 +419,9 @@ export const useAppStore = create<AppState>((set, get) => {
           marriageIntent: u.relationship_intention,
           diet: u.lifestyle_preferences,
           profileCompleted: u.profile_completed,
-          compatibilityPct: u.compatibility_score || 0
+          compatibilityPct: u.compatibility_score || 0,
+          familyFather: u.father_name,
+          interests: u.interests || []
         } as unknown as UserProfile));
 
         set({ profiles: fetched, isLoadingProfiles: false });
@@ -503,12 +521,27 @@ export const useAppStore = create<AppState>((set, get) => {
           .select('*, user_one:user_one_id(*), user_two:user_two_id(*), chats(*)')
           .or(`user_one_id.eq.${sUser.id},user_two_id.eq.${sUser.id}`);
 
+        // Fetch unread messages count map for this user
+        const { data: unreadData } = await supabase
+          .from('messages')
+          .select('chat_id')
+          .neq('sender_id', sUser.id)
+          .eq('is_read', false);
+
+        const unreadCountsMap: Record<string, number> = {};
+        if (unreadData) {
+          unreadData.forEach(msg => {
+            unreadCountsMap[msg.chat_id] = (unreadCountsMap[msg.chat_id] || 0) + 1;
+          });
+        }
+
         if (matches && matches.length > 0) {
           const fetchedProfiles: UserProfile[] = [];
           
           matches.forEach(m => {
             const otherUser = m.user_one_id === sUser.id ? m.user_two : m.user_one;
             const chatInfo = (m.chats as any)?.[0] || m.chats || {};
+            const chatId = chatInfo.id;
             fetchedProfiles.push({
               id: otherUser.id,
               name: otherUser.full_name,
@@ -516,6 +549,8 @@ export const useAppStore = create<AppState>((set, get) => {
               city: otherUser.city,
               lastMessage: chatInfo.last_message || 'Tap to start conversation',
               lastMessageAt: chatInfo.last_message_at ? new Date(chatInfo.last_message_at) : null,
+              unreadCount: chatId ? (unreadCountsMap[chatId] || 0) : 0,
+              familyFather: otherUser.father_name,
             } as any);
           });
 
@@ -545,7 +580,26 @@ export const useAppStore = create<AppState>((set, get) => {
         .on('postgres_changes', { event: '*', schema: 'public', table: 'chats' }, () => {
           fetchChats();
         })
+        .on('postgres_changes', { event: '*', schema: 'public', table: 'messages' }, () => {
+          fetchChats();
+        })
         .subscribe();
+    },
+
+    markMessagesAsRead: async (chatId) => {
+      const sUser = get().supabaseUser;
+      if (!sUser || !chatId) return;
+      try {
+        await supabase
+          .from('messages')
+          .update({ is_read: true })
+          .eq('chat_id', chatId)
+          .neq('sender_id', sUser.id)
+          .eq('is_read', false);
+        get().fetchConversations();
+      } catch (err) {
+        console.error('Error marking messages as read:', err);
+      }
     },
 
     setActiveChatProfile: (profile) => set({ activeChatProfile: profile }),
@@ -582,6 +636,42 @@ export const useAppStore = create<AppState>((set, get) => {
       }
     },
     
+    updateProfile: async (updates: Record<string, any>) => {
+      const sUser = get().supabaseUser;
+      if (!sUser) return;
+      try {
+        // Map client field names to database column names
+        const dbUpdates: Record<string, any> = {};
+        if (updates.about !== undefined) dbUpdates.bio = updates.about;
+        if (updates.education !== undefined) dbUpdates.education = updates.education;
+        if (updates.occupation !== undefined) dbUpdates.occupation = updates.occupation;
+        if (updates.height !== undefined) dbUpdates.height = updates.height;
+        if (updates.city !== undefined) dbUpdates.city = updates.city;
+        if (updates.nativePlace !== undefined) dbUpdates.native_place = updates.nativePlace;
+        if (updates.gothra !== undefined) dbUpdates.gothra = updates.gothra;
+        if (updates.subCommunity !== undefined) dbUpdates.community = updates.subCommunity;
+        if (updates.interests !== undefined) dbUpdates.interests = updates.interests;
+        if (updates.diet !== undefined) dbUpdates.lifestyle_preferences = updates.diet;
+        if (updates.marriageIntent !== undefined) dbUpdates.relationship_intention = updates.marriageIntent;
+        if (updates.income !== undefined) dbUpdates.income = updates.income;
+        if (updates.fitness !== undefined) dbUpdates.fitness = updates.fitness;
+        dbUpdates.updated_at = new Date().toISOString();
+
+        const { error } = await supabase.from('users').update(dbUpdates).eq('id', sUser.id);
+        if (error) throw error;
+
+        // Refresh currentUser locally
+        const current = get().currentUser;
+        if (current) {
+          set({ currentUser: { ...current, ...updates } as any });
+        }
+        get().triggerToast('Profile updated successfully!');
+      } catch (err) {
+        console.error('Error updating profile:', err);
+        get().triggerToast('Failed to save changes.');
+      }
+    },
+
     updateLastActive: async () => {
       const sUser = get().supabaseUser;
       if (!sUser) return;

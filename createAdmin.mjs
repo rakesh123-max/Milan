@@ -16,7 +16,7 @@ const auth = getAuth(app);
 const db = getFirestore(app);
 
 async function createAdmin() {
-  const email = 'admin@soulbound.com';
+  const email = 'admin@hook.com';
   const password = 'AdminPassword123!';
 
   let user;

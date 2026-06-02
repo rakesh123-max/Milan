@@ -55,7 +55,7 @@ export default function App() {
 
   if (authLoading) {
     return (
-      <div className="w-full h-screen bg-background flex flex-col items-center justify-center">
+      <div className="w-full h-[100dvh] bg-background flex flex-col items-center justify-center">
         <div className="relative mb-8">
           <div className="w-24 h-24 border-4 border-primary/20 border-t-primary rounded-full animate-spin" />
           <span className="absolute inset-0 flex items-center justify-center material-symbols-outlined text-primary text-4xl material-icons-filled animate-pulse">
@@ -63,7 +63,7 @@ export default function App() {
           </span>
         </div>
         <div className="text-center">
-          <h1 className="text-xl font-black text-white tracking-tight mb-2">Soulbound Marwadi</h1>
+          <h1 className="text-xl font-black text-on-surface tracking-tight mb-2">Hook - Marwadi Dating</h1>
           <div className="w-32 h-1 bg-surface-container rounded-full mx-auto overflow-hidden">
             <div className="h-full bg-primary w-1/2 rounded-full animate-shimmer" />
           </div>
@@ -100,7 +100,7 @@ export default function App() {
         );
       case 'discover':
         return (
-          <div className="pt-safe mt-6 px-2 md:px-6 w-full h-[calc(100vh-100px)] flex justify-center">
+          <div className="pt-safe mt-6 px-2 md:px-6 w-full h-[calc(100dvh-130px)] flex flex-col items-center">
             <DiscoverView
               profiles={profiles}
               onSelectProfile={(p) => {
@@ -173,7 +173,7 @@ export default function App() {
           </div>
         );
       default:
-        return <div className="text-white text-center mt-20">View not found</div>;
+        return <div className="text-on-surface text-center mt-20">View not found</div>;
     }
   };
 
@@ -182,14 +182,14 @@ export default function App() {
   const showTabBar = ['discover', 'chat', 'premium', 'myProfile', 'settings'].includes(activeView);
 
   return (
-    <div className={`w-full min-h-screen bg-background relative overflow-hidden font-sans ${ptSafe}`}>
+    <div className={`w-full min-h-[100dvh] bg-background relative overflow-hidden font-sans ${ptSafe}`}>
       
       {/* Top Navigation Bar - Contextual based on activeView */}
       {showTabBar && activeView !== 'profileDetail' && (
         <header className="absolute top-0 left-0 w-full z-40 bg-surface/80 backdrop-blur-xl border-b border-white/5 h-16 flex items-center justify-between px-6">
           <div className="flex items-center gap-2">
             <span className="material-symbols-outlined text-primary material-icons-filled text-2xl shadow-sm">volunteer_activism</span>
-            <span className="text-lg font-black text-white tracking-tight hidden sm:block">Soulbound</span>
+            <span className="text-lg font-black text-on-surface tracking-tight hidden sm:block">Hook</span>
           </div>
           <div className="flex gap-4 items-center">
             {currentUser?.role === 'admin' && (
@@ -223,7 +223,7 @@ export default function App() {
       {showTabBar && (
         <nav className="tab-bar px-6 py-3 flex justify-around items-center">
           <TabButton icon="travel_explore" label="Discover" isActive={activeView === 'discover' || activeView === 'profileDetail'} onClick={() => setActiveView('discover')} />
-          <TabButton icon="forum" label="Chats" isActive={activeView === 'chat'} onClick={() => setActiveView('chat')} badge={store.conversations.length} />
+          <TabButton icon="forum" label="Chats" isActive={activeView === 'chat'} onClick={() => setActiveView('chat')} badge={store.conversations.reduce((sum, c: any) => sum + (c.unreadCount || 0), 0)} />
           <TabButton icon="person" label="Profile" isActive={activeView === 'myProfile'} onClick={() => setActiveView('myProfile')} />
           <TabButton icon="settings" label="Settings" isActive={activeView === 'settings'} onClick={() => setActiveView('settings')} />
         </nav>
@@ -236,17 +236,25 @@ export default function App() {
       <AnimatePresence>
         {globalAlert && (
           <motion.div
-            initial={{ opacity: 0, y: 50, scale: 0.9 }}
-            animate={{ opacity: 1, y: 0, scale: 1 }}
-            exit={{ opacity: 0, y: 20, scale: 0.9 }}
+            initial={{ opacity: 0, y: -30, x: '-50%', scale: 0.9 }}
+            animate={{ opacity: 1, y: 0, x: '-50%', scale: 1 }}
+            exit={{ opacity: 0, y: -20, x: '-50%', scale: 0.9 }}
             transition={{ type: 'spring', damping: 25, stiffness: 300 }}
-            className="toast-container"
+            className="toast-container overflow-hidden"
           >
-            <div className="toast-item">
-              <div className="w-8 h-8 rounded-full bg-primary/20 flex items-center justify-center shrink-0 border border-primary/30">
-                <span className="material-symbols-outlined text-primary text-[18px]">notifications_active</span>
+            <div className="toast-item justify-between w-full">
+              <div className="flex items-center gap-3">
+                <div className="w-8 h-8 rounded-full bg-primary/20 flex items-center justify-center shrink-0 border border-primary/30">
+                  <span className="material-symbols-outlined text-primary text-[18px]">notifications_active</span>
+                </div>
+                <p className="text-sm font-semibold text-on-surface tracking-wide">{globalAlert}</p>
               </div>
-              <p className="text-sm font-semibold text-white tracking-wide">{globalAlert}</p>
+              <button 
+                onClick={() => useAppStore.setState({ globalAlert: null })}
+                className="w-6 h-6 rounded-full hover:bg-white/10 flex items-center justify-center text-gray-400 hover:text-on-surface transition-colors cursor-pointer select-none"
+              >
+                <span className="material-symbols-outlined text-sm">close</span>
+              </button>
             </div>
           </motion.div>
         )}
@@ -263,7 +271,7 @@ function TabButton({ icon, label, isActive, onClick, badge }: { icon: string; la
         <motion.div layoutId="tabIndicator" className="tab-indicator w-8" transition={{ type: 'spring', damping: 25, stiffness: 300 }} />
       )}
       <div className="relative">
-        <span className={`material-symbols-outlined text-[24px] transition-all duration-300 ${isActive ? 'text-primary material-icons-filled scale-110 shadow-primary' : 'text-on-surface-variant group-hover:text-white'}`}>
+        <span className={`material-symbols-outlined text-[24px] transition-all duration-300 ${isActive ? 'text-primary material-icons-filled scale-110 shadow-primary' : 'text-on-surface-variant group-hover:text-on-surface'}`}>
           {icon}
         </span>
         {badge ? (

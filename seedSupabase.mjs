@@ -281,7 +281,7 @@ async function seedProfiles() {
   let i = 0;
   for (const p of dummyProfiles) {
     i++;
-    const email = `dummy${i}@soulbound.com`;
+    const email = `dummy${i}@hook.com`;
     const password = 'Password123!';
 
     try {

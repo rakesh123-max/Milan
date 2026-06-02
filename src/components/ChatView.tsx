@@ -9,6 +9,32 @@ interface ChatViewProps {
   onViewProfile: (profile: UserProfile) => void;
 }
 
+// Hinge-Style Timestamp Formatting Utility
+const formatMessageTime = (date: Date | string | null): string => {
+  if (!date) return '';
+  const d = typeof date === 'string' ? new Date(date) : date;
+  if (isNaN(d.getTime())) return '';
+
+  const now = new Date();
+  
+  // Reset hours to compare dates strictly
+  const today = new Date(now.getFullYear(), now.getMonth(), now.getDate());
+  const msgDate = new Date(d.getFullYear(), d.getMonth(), d.getDate());
+  const diffTime = today.getTime() - msgDate.getTime();
+  const diffDays = Math.floor(diffTime / (1000 * 60 * 60 * 24));
+
+  if (diffDays === 0) {
+    return d.toLocaleTimeString([], { hour: '2-digit', minute: '2-digit', hour12: true });
+  } else if (diffDays === 1) {
+    return 'Yesterday';
+  } else if (diffDays < 7) {
+    const days = ['Sunday', 'Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday'];
+    return days[d.getDay()];
+  } else {
+    return d.toLocaleDateString([], { month: 'short', day: 'numeric' });
+  }
+};
+
 export default function ChatView({ onBack, onViewProfile }: ChatViewProps) {
   const store = useAppStore();
   const { conversations, activeChatProfile, setActiveChatProfile, isLoadingChats } = store;
@@ -19,7 +45,6 @@ export default function ChatView({ onBack, onViewProfile }: ChatViewProps) {
   const [inputText, setInputText] = useState('');
   const [isTyping, setIsTyping] = useState(false);
   const [showMatchCelebration, setShowMatchCelebration] = useState(false);
-  const typingTimeoutRef = useRef<NodeJS.Timeout | null>(null);
   
   const messagesEndRef = useRef<HTMLDivElement>(null);
 
@@ -27,9 +52,13 @@ export default function ChatView({ onBack, onViewProfile }: ChatViewProps) {
   const scrollToBottom = () => {
     messagesEndRef.current?.scrollIntoView({ behavior: 'smooth' });
   };
-  useEffect(() => scrollToBottom(), [messages]);
 
-  // Load Messages
+  useEffect(() => {
+    const timer = setTimeout(scrollToBottom, 100);
+    return () => clearTimeout(timer);
+  }, [messages, isTyping]);
+
+  // Load Messages & Sync Read Ticks
   useEffect(() => {
     const sUser = store.supabaseUser;
     if (!sUser || !activeChatProfile) return;
@@ -50,6 +79,9 @@ export default function ChatView({ onBack, onViewProfile }: ChatViewProps) {
 
       const chatId = chat.id;
 
+      // Mark incoming messages as read instantly upon entry
+      store.markMessagesAsRead(chatId);
+
       const { data: msgsData } = await supabase.from('messages').select('*').eq('chat_id', chatId).order('created_at', { ascending: true });
       if (msgsData) {
         const formatted = msgsData.map(m => ({
@@ -68,18 +100,34 @@ export default function ChatView({ onBack, onViewProfile }: ChatViewProps) {
         }
       }
 
+      // Realtime listener for this chat room
       messageSub = supabase.channel(`public:messages:chat_id=eq.${chatId}`)
-        .on('postgres_changes', { event: 'INSERT', schema: 'public', table: 'messages', filter: `chat_id=eq.${chatId}` }, (payload) => {
-          const m = payload.new as any;
-          const newMsg = {
-            id: m.id,
-            profilesId: match.id,
-            sender: m.sender_id === sUser.id ? 'user' : m.sender_id === 'system' ? 'system' : 'match',
-            text: m.message_content,
-            timestamp: new Date(m.created_at),
-            isRead: m.is_read,
-          };
-          setMessages(prev => [...prev, newMsg as any]);
+        .on('postgres_changes', { event: '*', schema: 'public', table: 'messages', filter: `chat_id=eq.${chatId}` }, (payload) => {
+          if (payload.eventType === 'INSERT') {
+            const m = payload.new as any;
+            const newMsg = {
+              id: m.id,
+              profilesId: match.id,
+              sender: m.sender_id === sUser.id ? 'user' : m.sender_id === 'system' ? 'system' : 'match',
+              text: m.message_content,
+              timestamp: new Date(m.created_at),
+              isRead: m.is_read,
+            };
+            setMessages(prev => {
+              // Avoid duplicate inserts
+              if (prev.some(item => item.id === m.id)) return prev;
+              return [...prev, newMsg as any];
+            });
+
+            // Mark as read immediately if chat window is open and the message is from the other user
+            if (m.sender_id !== sUser.id) {
+              store.markMessagesAsRead(chatId);
+            }
+          } else if (payload.eventType === 'UPDATE') {
+            const m = payload.new as any;
+            // Update read statuses in local state when read ticks arrive
+            setMessages(prev => prev.map(msg => msg.id === m.id ? { ...msg, isRead: m.is_read } : msg));
+          }
         }).subscribe();
     };
 
@@ -108,11 +156,35 @@ export default function ChatView({ onBack, onViewProfile }: ChatViewProps) {
       const { data: chat } = await supabase.from('chats').select('id').eq('match_id', match.id).single();
       if (!chat) return;
 
-      await supabase.from('messages').insert({
+      // Optimistic delivery feedback (Append locally immediately in "sending" state)
+      const tempId = Math.random().toString();
+      const optimisticMsg: ChatMessage = {
+        id: tempId,
+        profilesId: match.id,
+        sender: 'user',
+        text: newMsgText,
+        timestamp: new Date(),
+        isRead: false
+      };
+      setMessages(prev => [...prev, optimisticMsg]);
+
+      const { data: newMsg } = await supabase.from('messages').insert({
         chat_id: chat.id,
         sender_id: sUser.id,
         message_content: newMsgText
-      });
+      }).select().single();
+
+      // Replace optimistic message with actual db record once inserted
+      if (newMsg) {
+        setMessages(prev => prev.map(msg => msg.id === tempId ? {
+          id: newMsg.id,
+          profilesId: match.id,
+          sender: 'user',
+          text: newMsg.message_content,
+          timestamp: new Date(newMsg.created_at),
+          isRead: newMsg.is_read
+        } : msg));
+      }
 
       await supabase.from('chats').update({ 
         last_message: newMsgText, 
@@ -134,8 +206,11 @@ export default function ChatView({ onBack, onViewProfile }: ChatViewProps) {
 
   const handleInputChange = (e: React.ChangeEvent<HTMLInputElement>) => {
     setInputText(e.target.value);
-    // Typing indicator is disabled for now on Supabase Realtime Presence to save complexity.
   };
+
+  // Filter matches for Tinder-style "New Matches" (no messaging history) vs "Recent Chats" (already messaged)
+  const newMatches = conversations.filter(c => c.lastMessage === 'Tap to start conversation');
+  const recentChats = conversations.filter(c => c.lastMessage !== 'Tap to start conversation');
 
   return (
     <div className="w-full max-w-5xl mx-auto h-[calc(100vh-140px)] md:h-[84vh] bg-[#111b21] flex border border-white/5 rounded-2xl overflow-hidden shadow-2xl relative z-10 animate-scale-in">
@@ -167,19 +242,32 @@ export default function ChatView({ onBack, onViewProfile }: ChatViewProps) {
           </div>
 
           {/* New Matches Horizontal Scroll (Tinder Style) */}
-          <div className="flex overflow-x-auto no-scrollbar gap-4 pb-2">
-            {!isLoadingChats && conversations.map((profile) => (
-              <div 
-                key={profile.id} 
-                className="flex flex-col items-center gap-1 shrink-0 cursor-pointer hover:scale-105 transition-transform" 
-                onClick={() => setActiveChatProfile(profile)}
-              >
-                <div className={`w-12 h-12 rounded-full p-[2px] ${activeChatProfile?.id === profile.id ? 'bg-[#00a884]' : 'bg-white/10'}`}>
-                  <img src={profile.imageUrl} alt={profile.name} className="w-full h-full rounded-full object-cover border border-[#111b21]" />
-                </div>
-                <span className="text-[10px] font-bold text-gray-300 truncate max-w-[50px] text-center">{profile.name.split(' ')[0]}</span>
+          <div className="space-y-1.5">
+            <h3 className="text-[10px] font-black text-[#00a884] uppercase tracking-widest pl-1 mb-1">New Matches</h3>
+            {isLoadingChats ? (
+              <div className="flex gap-3 py-1">
+                {[1, 2, 3].map(i => (
+                  <div key={i} className="w-10 h-10 rounded-full skeleton-pulse bg-white/5 shrink-0" />
+                ))}
               </div>
-            ))}
+            ) : newMatches.length === 0 ? (
+              <p className="text-[10px] text-gray-500 italic pl-1 py-1">No new matches. Keep swiping!</p>
+            ) : (
+              <div className="flex overflow-x-auto no-scrollbar gap-4 pb-2">
+                {newMatches.map((profile) => (
+                  <div 
+                    key={profile.id} 
+                    className="flex flex-col items-center gap-1 shrink-0 cursor-pointer hover:scale-105 transition-transform" 
+                    onClick={() => setActiveChatProfile(profile)}
+                  >
+                    <div className={`w-12 h-12 rounded-full p-[2px] ${activeChatProfile?.id === profile.id ? 'bg-[#00a884]' : 'bg-white/10'}`}>
+                      <img src={profile.imageUrl} alt={profile.name} className="w-full h-full rounded-full object-cover border border-[#111b21]" />
+                    </div>
+                    <span className="text-[10px] font-bold text-gray-300 truncate max-w-[50px] text-center">{profile.name.split(' ')[0]}</span>
+                  </div>
+                ))}
+              </div>
+            )}
           </div>
         </div>
 
@@ -197,18 +285,17 @@ export default function ChatView({ onBack, onViewProfile }: ChatViewProps) {
                 </div>
               ))}
             </div>
-          ) : conversations.length === 0 ? (
-            <div className="h-full flex flex-col items-center justify-center p-6 text-center opacity-60">
+          ) : recentChats.length === 0 ? (
+            <div className="h-full flex flex-col items-center justify-center p-6 text-center opacity-60 mt-10">
               <span className="material-symbols-outlined text-4xl mb-3 text-gray-500">chat_bubble_outline</span>
-              <p className="text-sm font-semibold text-white">No matches yet</p>
-              <p className="text-[10px] text-gray-400 mt-1">Keep swiping to find your companion.</p>
+              <p className="text-sm font-semibold text-white">No active chats</p>
+              <p className="text-[10px] text-gray-400 mt-1">Tap a new match above to start your companion journey.</p>
             </div>
           ) : (
-            conversations.map((profile) => {
-              const lastTime = (profile as any).lastMessageAt
-                ? new Date((profile as any).lastMessageAt).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit', hour12: false })
-                : '';
+            recentChats.map((profile) => {
               const isSelected = activeChatProfile?.id === profile.id;
+              const unreadCount = profile.unreadCount || 0;
+              const lastTime = formatMessageTime(profile.lastMessageAt);
               
               return (
                 <button
@@ -227,9 +314,16 @@ export default function ChatView({ onBack, onViewProfile }: ChatViewProps) {
                       <h3 className="font-bold text-white text-sm truncate">{profile.name.split(' ')[0]}</h3>
                       <span className="text-[9px] text-gray-400 font-medium shrink-0">{lastTime}</span>
                     </div>
-                    <p className="text-xs text-gray-400 truncate font-normal">
-                      {(profile as any).lastMessage || 'Tap to start conversation'}
-                    </p>
+                    <div className="flex justify-between items-center mt-1">
+                      <p className="text-xs text-gray-400 truncate font-normal flex-1 pr-2">
+                        {profile.lastMessage || 'Tap to start conversation'}
+                      </p>
+                      {unreadCount > 0 && (
+                        <span className="bg-[#00a884] text-white text-[9px] font-black w-4.5 h-4.5 rounded-full flex items-center justify-center shrink-0">
+                          {unreadCount}
+                        </span>
+                      )}
+                    </div>
                   </div>
                 </button>
               );
@@ -329,7 +423,7 @@ export default function ChatView({ onBack, onViewProfile }: ChatViewProps) {
                     <div key={msg.id} className={`flex flex-col ${isUser ? 'items-end' : 'items-start'} animate-fade-slide-up`}>
                       {showTime && (
                         <span className="text-[9px] font-semibold text-gray-500 self-center my-2 bg-[#182229] px-2 py-0.5 rounded border border-white/5">
-                          {msg.timestamp.toLocaleDateString([], { month: 'short', day: 'numeric' })} • {msg.timestamp.toLocaleTimeString([], { hour: '2-digit', minute: '2-digit', hour12: false })}
+                          {formatMessageTime(msg.timestamp)}
                         </span>
                       )}
                       

@@ -24,12 +24,12 @@ export default function PrivacyPolicyView() {
     {
       icon: 'photo_camera',
       title: 'Uploaded Photos & Media',
-      content: 'Any profile photos you choose to upload are stored in our secure, public-facing cloud storage bucket ("profile-images") to help represent your profile. By uploading photos, you grant Thaaro the right to display them to other verified members of our community. You can modify, replace, or delete these photos at any time via your profile settings.'
+      content: 'Any profile photos you choose to upload are stored in our secure, public-facing cloud storage bucket ("profile-images") to help represent your profile. By uploading photos, you grant Hook the right to display them to other verified members of our community. You can modify, replace, or delete these photos at any time via your profile settings.'
     },
     {
       icon: 'badge',
       title: 'Verification Documents',
-      content: 'To maintain the absolute integrity of our community, we require all users to upload a clear scan/photo of a government-issued ID card (Front & Back) along with a matching live selfie. These document files are transmitted securely and stored in a private, encrypted storage bucket ("verification-documents"). They are only visible to authorized Thaaro administrators for manual audit reviews and are strictly hidden from all other users.'
+      content: 'To maintain the absolute integrity of our community, we require all users to upload a clear scan/photo of a government-issued ID card (Front & Back) along with a matching live selfie. These document files are transmitted securely and stored in a private, encrypted storage bucket ("verification-documents"). They are only visible to authorized Hook administrators for manual audit reviews and are strictly hidden from all other users.'
     },
     {
       icon: 'chat_bubble_outline',
@@ -49,7 +49,7 @@ export default function PrivacyPolicyView() {
     {
       icon: 'lock',
       title: 'Database Security Measures',
-      content: 'Thaaro implements state-of-the-art security practices to protect your data. All database connections are encrypted, and we enforce strict Postgres Row Level Security (RLS) policies to prevent unauthorized access at the database level. Access keys are stored securely, and we maintain an audit-friendly backend log of administrative actions.'
+      content: 'Hook implements state-of-the-art security practices to protect your data. All database connections are encrypted, and we enforce strict Postgres Row Level Security (RLS) policies to prevent unauthorized access at the database level. Access keys are stored securely, and we maintain an audit-friendly backend log of administrative actions.'
     },
     {
       icon: 'update',
@@ -85,7 +85,7 @@ export default function PrivacyPolicyView() {
           </div>
           <h1 className="text-2xl md:text-3xl font-black text-white tracking-tight mb-2">Privacy Policy</h1>
           <p className="text-xs text-on-surface-variant max-w-md mx-auto leading-relaxed">
-            Your trust is our sacred bond. Learn how we handle, safeguard, and respect your privacy on Thaaro.
+            Your trust is our sacred bond. Learn how we handle, safeguard, and respect your privacy on Hook.
           </p>
         </div>
 
@@ -111,7 +111,7 @@ export default function PrivacyPolicyView() {
           <span className="material-symbols-outlined text-tertiary text-xl mt-0.5">info</span>
           <div className="text-[10px] leading-relaxed text-on-surface-variant font-medium">
             <span className="font-bold text-white block mb-0.5">Consent Acknowledgment</span>
-            By registering an account and using the Thaaro matching platform, you explicitly consent to the collection, storage, and Manual Audit of your identity documents and profile details under these terms.
+            By registering an account and using the Hook matching platform, you explicitly consent to the collection, storage, and Manual Audit of your identity documents and profile details under these terms.
           </div>
         </div>
       </div>

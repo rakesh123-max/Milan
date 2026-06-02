@@ -15,7 +15,7 @@ export default function Overview() {
     <div className="flex-1 overflow-y-auto p-8 lg:p-12">
       <div className="mb-10">
         <h1 className="text-3xl font-black text-white mb-2">Platform Overview</h1>
-        <p className="text-gray-400 text-sm">Real-time statistics for the Soulbound Marwadi platform.</p>
+        <p className="text-gray-400 text-sm">Real-time statistics for the Hook platform.</p>
       </div>
 
       {/* Stats Grid */}

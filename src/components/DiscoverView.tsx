@@ -23,7 +23,7 @@ export default function DiscoverView({
 
   useEffect(() => {
     store.fetchDiscoverProfiles();
-  }, [discoverFilters.ageMin, discoverFilters.ageMax, discoverFilters.city, discoverFilters.diet, discoverFilters.subCommunity, discoverFilters.genderPreference]);
+  }, [discoverFilters.ageMin, discoverFilters.ageMax, discoverFilters.city, discoverFilters.diet, discoverFilters.subCommunity]);
 
   const [currentIndex, setCurrentIndex] = useState(0);
   const [showFilterModal, setShowFilterModal] = useState(false);
@@ -108,7 +108,7 @@ export default function DiscoverView({
     const rect = e.currentTarget.getBoundingClientRect();
     const isRightHalf = e.clientX > rect.left + rect.width / 2;
     const photos = activeProfile.photos && activeProfile.photos.length > 0 ? activeProfile.photos : [activeProfile.imageUrl];
-    
+
     if (isRightHalf) {
       if (currentPhotoIndex < photos.length - 1) setCurrentPhotoIndex(p => p + 1);
     } else {
@@ -121,15 +121,8 @@ export default function DiscoverView({
     return profile.photos && profile.photos.length > 0 ? profile.photos : [profile.imageUrl];
   };
 
-  const toggleFilter = (type: 'gender' | 'diet') => {
-    if (type === 'gender') {
-      const nextMap: Record<string, 'Male' | 'Female' | 'All'> = {
-        'Male': 'Female',
-        'Female': 'All',
-        'All': 'Male'
-      };
-      setDiscoverFilters({ genderPreference: nextMap[discoverFilters.genderPreference] });
-    } else if (type === 'diet') {
+  const toggleFilter = (type: 'diet') => {
+    if (type === 'diet') {
       setDiscoverFilters({ diet: discoverFilters.diet === 'Pure Vegetarian' ? 'All' : 'Pure Vegetarian' });
     }
     setCurrentIndex(0);
@@ -197,7 +190,7 @@ export default function DiscoverView({
 
           <div className="relative w-full h-full flex-1">
             <img alt={profile.name} className="w-full h-full object-cover select-none pointer-events-none" src={photoSrc} />
-            
+
             <div className="absolute top-10 left-4 flex flex-col gap-2 z-20">
               {profile.isVerified && (
                 <div className="bg-primary-container text-on-primary-fixed uppercase text-[10px] font-bold tracking-widest px-3 py-1.5 rounded-full backdrop-blur-md flex items-center gap-1 select-none">
@@ -207,7 +200,9 @@ export default function DiscoverView({
               )}
             </div>
 
-            <div className="absolute bottom-0 left-0 w-full p-6 pt-24 bg-gradient-to-t from-[#131314] via-[#131314]/80 to-transparent z-10 flex flex-col justify-end pointer-events-none">
+            <div
+              className="absolute bottom-0 left-0 w-full p-6 pt-24 bg-gradient-to-t from-black/90 via-black/60 to-transparent z-10 flex flex-col justify-end pointer-events-none select-none"
+            >
               <div className="inline-flex items-center gap-1 bg-tertiary-container text-on-tertiary-container px-3 py-1.5 rounded-full self-start mb-3 backdrop-blur-md select-none">
                 <span className="material-symbols-outlined text-xs material-icons-filled">favorite</span>
                 <span className="text-xs font-bold font-sans tracking-wide">{profile.compatibilityPct}% Compatibility</span>
@@ -215,16 +210,19 @@ export default function DiscoverView({
               <div className="mb-2">
                 <h2 className="text-3xl font-bold text-white flex items-center gap-1.5 tracking-tight">
                   {profile.name.split(' ')[0]}, {profile.age}
-                  <span className="material-symbols-outlined text-primary text-xl material-icons-filled shadow-sm">verified</span>
+                  {profile.isVerified && <span className="material-symbols-outlined text-primary text-xl material-icons-filled shadow-sm">verified</span>}
                 </h2>
                 <p className="text-sm text-on-surface-variant font-medium mt-1">
                   {profile.occupation} • {profile.city}
                 </p>
               </div>
-              <div className="flex flex-wrap gap-2">
-                <span className="bg-white/5 border border-white/10 px-3 py-1.5 rounded-full text-[10px] font-bold text-on-surface">Gothra: {profile.gothra}</span>
-                <span className="bg-white/5 border border-white/10 px-3 py-1.5 rounded-full text-[10px] font-bold text-on-surface">Native: {profile.nativePlace.split(',')[0]}</span>
-                <span className="bg-white/5 border border-white/10 px-3 py-1.5 rounded-full text-[10px] font-bold text-on-surface">{profile.subCommunity}</span>
+
+              <div className="flex justify-between items-center mt-3 border-t border-white/10 pt-3">
+                <div className="flex flex-wrap gap-2 flex-1">
+                  <span className="bg-white/5 border border-white/10 px-2 py-1 rounded-full text-[9px] font-bold text-on-surface">Gothra: {profile.gothra}</span>
+                  <span className="bg-white/5 border border-white/10 px-2 py-1 rounded-full text-[9px] font-bold text-on-surface">Native: {profile.nativePlace.split(',')[0]}</span>
+                  <span className="bg-white/5 border border-white/10 px-2 py-1 rounded-full text-[9px] font-bold text-on-surface">{profile.subCommunity}</span>
+                </div>
               </div>
             </div>
           </div>
@@ -235,9 +233,9 @@ export default function DiscoverView({
   };
 
   return (
-    <main className="w-full max-w-md mx-auto flex flex-col items-center justify-start pb-24 font-sans animate-fade-in relative z-10 h-full">
+    <main className="w-full max-w-md mx-auto flex flex-col items-center justify-start pb-4 md:pb-6 font-sans animate-fade-in relative z-10 h-full">
       {/* Horizontal Scrollable Filters Bar */}
-      <section className="w-full flex gap-2 overflow-x-auto no-scrollbar py-2.5 mb-4 border-b border-white/5 shrink-0 px-1">
+      <section className="w-full flex gap-2 overflow-x-auto no-scrollbar py-2.5 mb-4 border-b border-white/5 shrink-0 px-4">
         <button
           onClick={() => setShowFilterModal(true)}
           className="pill-selector border-white/10 text-on-surface hover:text-white shrink-0"
@@ -256,7 +254,7 @@ export default function DiscoverView({
       </section>
 
       {/* Discovery Active Deck Screen */}
-      <div className="relative w-full aspect-[3/4.5] flex-grow mb-4 md:mb-6">
+      <div className="relative w-full flex-1 min-h-0 mb-4 md:mb-6 px-4">
         {isLoadingProfiles ? (
           <div className="absolute inset-0 rounded-2xl skeleton-pulse skeleton-card shadow-lg" />
         ) : !activeProfile ? (
@@ -269,14 +267,13 @@ export default function DiscoverView({
             </div>
             <h3 className="text-xl font-black text-white mb-2 tracking-tight">No Profiles Found</h3>
             <p className="text-[13px] text-on-surface-variant leading-relaxed max-w-[240px] mb-8 font-medium">
-              We couldn't find any approved profiles matching your current filters. 
+              We couldn't find any approved profiles matching your current filters.
               Broaden your search or check back later!
             </p>
             <button
-              onClick={() => {
-                setDiscoverFilters({ ageMin: 18, ageMax: 80, city: 'All', diet: 'All', subCommunity: 'All', genderPreference: 'All' });
+              onClick={async () => {
                 setCurrentIndex(0);
-                store.clearSwipes(); 
+                await store.clearSwipes();
               }}
               className="btn-haptic px-6 py-3.5 bg-primary/10 border border-primary/20 hover:bg-primary/20 rounded-xl text-[11px] font-black text-primary uppercase tracking-widest transition-colors shadow-sm"
             >
@@ -288,26 +285,26 @@ export default function DiscoverView({
         )}
       </div>
 
-      {/* Bottom Action Bar */}
-      <section className="absolute bottom-20 left-0 w-full flex justify-center items-center gap-4 md:gap-6 py-2 px-4 z-40 pb-safe pointer-events-none">
+      {/* Bottom Action Bar - Below card stack */}
+      <section className="w-full flex justify-center items-center gap-5 md:gap-6 py-2 px-4 z-40 shrink-0">
         <button
           disabled={!activeProfile || isLoadingProfiles}
           onClick={triggerDislike}
-          className="pointer-events-auto w-14 h-14 rounded-full glass-card border border-white/10 flex justify-center items-center text-error hover:bg-error/10 hover:border-error/30 transition-all active:scale-90 shadow-lg disabled:opacity-40 disabled:cursor-not-allowed btn-haptic"
+          className="w-14 h-14 rounded-full glass-card border border-white/10 flex justify-center items-center text-error hover:bg-error/10 hover:border-error/30 transition-all active:scale-90 shadow-lg disabled:opacity-40 disabled:cursor-not-allowed btn-haptic"
         >
           <span className="material-symbols-outlined text-3xl font-bold">close</span>
         </button>
         <button
           disabled={!activeProfile || isLoadingProfiles}
           onClick={triggerSuperLike}
-          className="pointer-events-auto w-12 h-12 rounded-full glass-card border border-white/10 flex justify-center items-center text-secondary hover:bg-secondary/10 hover:border-secondary/30 transition-all active:scale-90 shadow-lg disabled:opacity-40 disabled:cursor-not-allowed btn-haptic"
+          className="w-12 h-12 rounded-full glass-card border border-white/10 flex justify-center items-center text-secondary hover:bg-secondary/10 hover:border-secondary/30 transition-all active:scale-90 shadow-lg disabled:opacity-40 disabled:cursor-not-allowed btn-haptic"
         >
           <span className="material-symbols-outlined text-2xl material-icons-filled">star</span>
         </button>
         <button
           disabled={!activeProfile || isLoadingProfiles}
           onClick={triggerLike}
-          className="pointer-events-auto w-14 h-14 rounded-full glass-card border border-white/10 flex justify-center items-center text-success hover:bg-success/10 hover:border-success/30 transition-all active:scale-90 shadow-[0_0_20px_rgba(40,199,111,0.2)] disabled:opacity-40 disabled:cursor-not-allowed btn-haptic"
+          className="w-14 h-14 rounded-full glass-card border border-white/10 flex justify-center items-center text-success hover:bg-success/10 hover:border-success/30 transition-all active:scale-90 shadow-[0_0_20px_rgba(40,199,111,0.2)] disabled:opacity-40 disabled:cursor-not-allowed btn-haptic"
         >
           <span className="material-symbols-outlined text-3xl material-icons-filled">favorite</span>
         </button>
@@ -322,7 +319,7 @@ export default function DiscoverView({
             exit={{ opacity: 0 }}
             className="fixed inset-0 z-50 bg-black/90 backdrop-blur-xl flex flex-col items-center justify-center p-6"
           >
-            <motion.h1 
+            <motion.h1
               initial={{ scale: 0.5, y: -50, opacity: 0 }}
               animate={{ scale: 1, y: 0, opacity: 1 }}
               transition={{ type: 'spring', damping: 15 }}
@@ -332,15 +329,15 @@ export default function DiscoverView({
             </motion.h1>
 
             <div className="flex items-center justify-center gap-4 mb-12">
-              <motion.img 
+              <motion.img
                 initial={{ x: -100, opacity: 0, rotate: -20 }}
                 animate={{ x: 0, opacity: 1, rotate: -5 }}
                 transition={{ type: 'spring', damping: 20, delay: 0.2 }}
-                src={store.currentUser?.imageUrl} 
-                alt="You" 
+                src={store.currentUser?.imageUrl}
+                alt="You"
                 className="w-32 h-32 rounded-full object-cover border-4 border-white shadow-2xl z-10"
               />
-              <motion.div 
+              <motion.div
                 initial={{ scale: 0 }}
                 animate={{ scale: 1 }}
                 transition={{ type: 'spring', delay: 0.5 }}
@@ -348,17 +345,17 @@ export default function DiscoverView({
               >
                 <span className="material-symbols-outlined text-primary text-2xl material-icons-filled">favorite</span>
               </motion.div>
-              <motion.img 
+              <motion.img
                 initial={{ x: 100, opacity: 0, rotate: 20 }}
                 animate={{ x: 0, opacity: 1, rotate: 5 }}
                 transition={{ type: 'spring', damping: 20, delay: 0.3 }}
-                src={store.matchModalUser.photos?.[0] || store.matchModalUser.imageUrl} 
-                alt={store.matchModalUser.name} 
+                src={store.matchModalUser.photos?.[0] || store.matchModalUser.imageUrl}
+                alt={store.matchModalUser.name}
                 className="w-32 h-32 rounded-full object-cover border-4 border-primary shadow-2xl z-10"
               />
             </div>
 
-            <motion.p 
+            <motion.p
               initial={{ opacity: 0, y: 20 }}
               animate={{ opacity: 1, y: 0 }}
               transition={{ delay: 0.6 }}
@@ -367,13 +364,13 @@ export default function DiscoverView({
               You and {store.matchModalUser.name.split(' ')[0]} have liked each other!
             </motion.p>
 
-            <motion.div 
+            <motion.div
               initial={{ opacity: 0, y: 30 }}
               animate={{ opacity: 1, y: 0 }}
               transition={{ delay: 0.8 }}
               className="flex flex-col w-full gap-4 max-w-xs"
             >
-              <button 
+              <button
                 onClick={() => {
                   store.setActiveChatProfile(store.matchModalUser);
                   store.setMatchModalUser(null);
@@ -383,7 +380,7 @@ export default function DiscoverView({
               >
                 SEND MESSAGE
               </button>
-              <button 
+              <button
                 onClick={() => store.setMatchModalUser(null)}
                 className="btn btn-ghost py-4 text-sm text-gray-400 hover:text-white"
               >
@@ -413,7 +410,7 @@ export default function DiscoverView({
               className="bottom-sheet p-6 pt-2"
             >
               <div className="bottom-sheet-handle" />
-              
+
               <div className="flex justify-between items-center mb-6 mt-2">
                 <h3 className="text-lg font-bold text-white">Search Preferences</h3>
                 <button onClick={() => setShowFilterModal(false)} className="text-on-surface-variant hover:text-white btn-haptic">
@@ -422,22 +419,6 @@ export default function DiscoverView({
               </div>
 
               <div className="space-y-6 pb-safe">
-                {/* Gender */}
-                <div className="space-y-2">
-                  <label className="text-[10px] font-bold text-on-surface-variant uppercase tracking-wider block">Interested In</label>
-                  <div className="flex gap-2">
-                    {['Male', 'Female', 'All'].map((g) => (
-                      <button
-                        key={g}
-                        onClick={() => setDiscoverFilters({ genderPreference: g as any })}
-                        className={`flex-1 py-2.5 rounded-xl text-xs font-bold transition-colors btn-haptic ${discoverFilters.genderPreference === g ? 'bg-primary/20 text-primary border border-primary' : 'bg-surface-container text-on-surface border border-white/5 hover:bg-white/5'}`}
-                      >
-                        {g === 'All' ? 'Everyone' : g}
-                      </button>
-                    ))}
-                  </div>
-                </div>
-
                 {/* Age Range */}
                 <div className="space-y-2">
                   <div className="flex justify-between">
@@ -462,27 +443,52 @@ export default function DiscoverView({
                   </div>
                 </div>
 
-                {/* City */}
-                <div className="space-y-2">
-                  <label className="text-[10px] font-bold text-on-surface-variant uppercase tracking-wider block">Location</label>
-                  <select
-                    value={discoverFilters.city}
-                    onChange={(e) => setDiscoverFilters({ city: e.target.value })}
-                    className="input-premium"
-                  >
-                    <option value="All">Everywhere</option>
-                    <option value="Mumbai">Mumbai</option>
-                    <option value="Delhi">Delhi</option>
-                    <option value="Bangalore">Bangalore</option>
-                    <option value="Jaipur">Jaipur</option>
-                    <option value="Jodhpur">Jodhpur</option>
-                  </select>
+                {/* City / Location (Premium-gated) */}
+                <div className="space-y-2 relative">
+                  <div className="flex items-center justify-between">
+                    <label className="text-[10px] font-bold text-on-surface-variant uppercase tracking-wider block">Location</label>
+                    {!store.isUpgraded && (
+                      <span className="flex items-center gap-1 text-[9px] font-bold text-secondary uppercase tracking-wider">
+                        <span className="material-symbols-outlined text-xs material-icons-filled">lock</span>
+                        Premium
+                      </span>
+                    )}
+                  </div>
+                  <div className="relative">
+                    <select
+                      value={store.isUpgraded ? discoverFilters.city : 'All'}
+                      onChange={(e) => setDiscoverFilters({ city: e.target.value })}
+                      disabled={!store.isUpgraded}
+                      className={`input-premium ${!store.isUpgraded ? 'opacity-50 cursor-not-allowed' : ''}`}
+                    >
+                      <option value="All">Everywhere (Current City Match)</option>
+                      <option value="Mumbai">Mumbai</option>
+                      <option value="Delhi">Delhi</option>
+                      <option value="Bangalore">Bangalore</option>
+                      <option value="Pune">Pune</option>
+                      <option value="Jaipur">Jaipur</option>
+                      <option value="Jodhpur">Jodhpur</option>
+                      <option value="Chennai">Chennai</option>
+                      <option value="Ahmedabad">Ahmedabad</option>
+                      <option value="Hyderabad">Hyderabad</option>
+                      <option value="Surat">Surat</option>
+                    </select>
+                    {!store.isUpgraded && (
+                      <div
+                        className="absolute inset-0 rounded-xl cursor-pointer flex items-center justify-center"
+                        onClick={() => {
+                          store.setActiveView('premium');
+                          setShowFilterModal(false);
+                        }}
+                      />
+                    )}
+                  </div>
                 </div>
 
                 {/* Apply Buttons */}
                 <div className="pt-4 flex gap-3 border-t border-white/5 mt-4">
                   <button
-                    onClick={() => setDiscoverFilters({ ageMin: 18, ageMax: 80, city: 'All', diet: 'All', subCommunity: 'All', genderPreference: 'All' })}
+                    onClick={() => setDiscoverFilters({ ageMin: 18, ageMax: 80, city: 'All', diet: 'All', subCommunity: 'All' })}
                     className="flex-1 py-3.5 bg-white/5 hover:bg-white/10 rounded-xl text-xs font-bold text-on-surface transition-colors btn-haptic"
                   >
                     Reset

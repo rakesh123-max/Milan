@@ -1,4 +1,4 @@
--- THAARO SUPABASE SCHEMA
+-- HOOK SUPABASE SCHEMA
 
 -- Enable UUID extension
 CREATE EXTENSION IF NOT EXISTS "uuid-ossp";
@@ -324,6 +324,7 @@ DECLARE
   current_user_age_max INT;
   current_user_relation TEXT;
   current_user_education TEXT;
+  current_user_age INT;
 BEGIN
   -- 1. Fetch current user's profile and matchmaking preferences
   SELECT 
@@ -334,7 +335,8 @@ BEGIN
     COALESCE(p.preferred_age_min, 18),
     COALESCE(p.preferred_age_max, 80),
     u.relationship_intention,
-    u.education
+    u.education,
+    u.age
   INTO 
     current_user_city, 
     current_user_state,
@@ -343,7 +345,8 @@ BEGIN
     current_user_age_min,
     current_user_age_max,
     current_user_relation,
-    current_user_education
+    current_user_education,
+    current_user_age
   FROM public.users u
   LEFT JOIN public.user_preferences p ON p.user_id = u.id
   WHERE u.id = current_user_id;
@@ -373,18 +376,35 @@ BEGIN
     
     -- COMPATIBILITY SCORE CALCULATION
     (
-      -- Same City (+25)
-      (CASE WHEN u.city = current_user_city THEN 25 ELSE 0 END) +
-      -- Preferred Age Match (+20)
-      (CASE WHEN u.age >= current_user_age_min AND u.age <= current_user_age_max THEN 20 ELSE 0 END) +
-      -- Relationship Intention Match (+20)
-      (CASE WHEN u.relationship_intention ILIKE '%' || COALESCE(current_user_relation, '') || '%' OR current_user_relation ILIKE '%' || u.relationship_intention || '%' THEN 20 ELSE 0 END) +
-      -- Community Preference Match (+15)
+      -- Age Proximity Score (+30 points for strict within +/- 2 years, +15 for within +/- 5 years, -20 for large differences > 8 years)
+      (CASE 
+        WHEN abs(u.age - current_user_age) <= 2 THEN 30
+        WHEN abs(u.age - current_user_age) <= 5 THEN 15
+        WHEN abs(u.age - current_user_age) > 8 THEN -20
+        ELSE 0 
+       END) +
+       
+      -- City Proximity Score (+40 points for same city)
+      (CASE WHEN u.city = current_user_city THEN 40 ELSE 0 END) +
+      
+      -- Native State/Overlap Proximity (+20 points for same state / native place similarity)
+      (CASE WHEN u.native_place ILIKE '%' || current_user_state || '%' OR u.city ILIKE '%' || current_user_state || '%' THEN 20 ELSE 0 END) +
+      
+      -- Community Preference Match (+15 points for same sub-community)
       (CASE WHEN u.community = current_user_community THEN 15 ELSE 0 END) +
-      -- Education Compatibility (+10)
-      (CASE WHEN u.education ILIKE '%' || COALESCE(current_user_education, '') || '%' OR current_user_education ILIKE '%' || u.education || '%' THEN 10 ELSE 0 END) +
-      -- Recently Active User (+10) - Active within past 24 hours
-      (CASE WHEN u.updated_at >= NOW() - INTERVAL '24 HOURS' THEN 10 ELSE 0 END)
+      
+      -- Profile Quality (Verification boost +15 points)
+      (CASE WHEN u.verification_status = 'approved' THEN 15 ELSE 0 END) +
+      
+      -- Profile Quality (Completed boost +15 points)
+      (CASE WHEN u.profile_completed = true THEN 15 ELSE 0 END) +
+      
+      -- Recent Activity boost (active in 24h: +20 points, active in 7 days: +10 points)
+      (CASE 
+        WHEN u.updated_at >= NOW() - INTERVAL '24 HOURS' THEN 20 
+        WHEN u.updated_at >= NOW() - INTERVAL '7 DAYS' THEN 10 
+        ELSE 0 
+       END)
     )::INT AS compatibility_score,
 
     -- FEED PRIORITIZATION LEVEL
@@ -426,19 +446,43 @@ BEGIN
     AND (filter_city = 'All' OR u.city = filter_city)
     AND (filter_diet = 'All' OR u.lifestyle_preferences = filter_diet)
     AND (filter_community = 'All' OR u.community = filter_community)
-    AND (filter_gender = 'All' OR u.gender = filter_gender)
+    AND (
+      (filter_gender != 'All' AND u.gender = filter_gender) OR
+      (filter_gender = 'All' AND current_user_gender IS NOT NULL AND u.gender != current_user_gender) OR
+      (filter_gender = 'All' AND current_user_gender IS NULL)
+    )
     AND (u.age >= filter_age_min AND u.age <= filter_age_max)
 
-  -- SORT BY PRIORITIZATION LEVEL FIRST, THEN BY HIGHEST COMPATIBILITY SCORE
+  -- SORT BY COMPATIBILITY SCORE BUCKET (grouping by 15-point range) DESC, THEN RANDOM WITHIN BRACKET
   ORDER BY 
-    priority_level ASC, 
-    compatibility_score DESC,
-    u.updated_at DESC
+    ((
+      (CASE 
+        WHEN abs(u.age - current_user_age) <= 2 THEN 30
+        WHEN abs(u.age - current_user_age) <= 5 THEN 15
+        WHEN abs(u.age - current_user_age) > 8 THEN -20
+        ELSE 0 
+       END) +
+       
+      (CASE WHEN u.city = current_user_city THEN 40 ELSE 0 END) +
+      
+      (CASE WHEN u.native_place ILIKE '%' || current_user_state || '%' OR u.city ILIKE '%' || current_user_state || '%' THEN 20 ELSE 0 END) +
+      
+      (CASE WHEN u.community = current_user_community THEN 15 ELSE 0 END) +
+      
+      (CASE WHEN u.verification_status = 'approved' THEN 15 ELSE 0 END) +
+      
+      (CASE WHEN u.profile_completed = true THEN 15 ELSE 0 END) +
+      
+      (CASE 
+        WHEN u.updated_at >= NOW() - INTERVAL '24 HOURS' THEN 20 
+        WHEN u.updated_at >= NOW() - INTERVAL '7 DAYS' THEN 10 
+        ELSE 0 
+       END)
+    ) / 15)::INT DESC,
+    random()
   
   -- PAGINATION (Avoid N+1, load only chunks)
   LIMIT limit_val 
   OFFSET offset_val;
 END;
 $$ LANGUAGE plpgsql SECURITY DEFINER;
-
-

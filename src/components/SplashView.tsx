@@ -134,7 +134,7 @@ export default function SplashView({ onLoginSuccess }: SplashViewProps) {
             variants={{ hidden: { opacity: 0, y: 20 }, visible: { opacity: 1, y: 0 } }}
             className="text-4xl md:text-5xl font-black text-white tracking-tight mb-4"
           >
-            Soulbound <span className="text-primary">Marwadi</span>
+            Hook - <span className="text-primary">Marwadi Dating</span>
           </motion.h1>
           
           <motion.p 

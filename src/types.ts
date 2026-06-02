@@ -46,6 +46,11 @@ export interface UserProfile {
   dislikedProfiles?: string[];
   isUpgraded?: boolean;
 
+  // Chat-related optional fields (injected dynamically)
+  lastMessage?: string;
+  lastMessageAt?: Date | string | null;
+  unreadCount?: number;
+
   // AI-Ready Extensible Structure
   aiCompatScore?: number;
   aiConversationOpeners?: string[];

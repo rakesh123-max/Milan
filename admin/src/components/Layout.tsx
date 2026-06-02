@@ -15,7 +15,7 @@ export default function Layout() {
             <ShieldAlert className="w-6 h-6 text-white" />
           </div>
           <div>
-            <h2 className="font-bold text-white tracking-wide">Soulbound Admin</h2>
+            <h2 className="font-bold text-white tracking-wide">Hook Admin</h2>
             <p className="text-[10px] text-primary uppercase font-bold tracking-widest">Production</p>
           </div>
         </div>

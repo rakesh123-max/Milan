@@ -477,7 +477,7 @@ function StepConsent({ state, onChange }: { state: OnboardingState; onChange: (u
         <div>
           <h3 className="text-xs font-bold text-white mb-1 uppercase tracking-wider">Legal Compliance & Consent</h3>
           <p className="text-[10px] text-on-surface-variant leading-relaxed">
-            Thaaro is a trusted community matchmaking platform. To ensure safety, authenticity, and compliance, please review and accept our policies.
+            Hook is a trusted community matchmaking platform. To ensure safety, authenticity, and compliance, please review and accept our policies.
           </p>
         </div>
       </div>
@@ -540,7 +540,7 @@ function StepConsent({ state, onChange }: { state: OnboardingState; onChange: (u
           <div className="text-[11px] leading-relaxed">
             <span className="font-semibold text-on-surface">I acknowledge identity verification </span>
             <span className="text-on-surface-variant block text-[9px] mt-0.5">
-              I agree that my uploaded government ID and selfie will be manually reviewed by Thaaro administrators. Fake documents will lead to immediate account suspension.
+              I agree that my uploaded government ID and selfie will be manually reviewed by Hook administrators. Fake documents will lead to immediate account suspension.
             </span>
           </div>
         </label>

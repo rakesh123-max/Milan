@@ -278,7 +278,7 @@ const dummyProfiles = [
 async function seedProfiles() {
   console.log('Authenticating as Admin...');
   try {
-    await signInWithEmailAndPassword(auth, 'admin@soulbound.com', 'AdminPassword123!');
+    await signInWithEmailAndPassword(auth, 'admin@hook.com', 'AdminPassword123!');
   } catch (err) {
     console.error('Auth failed.', err);
     return;

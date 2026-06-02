@@ -711,14 +711,14 @@ body {
 
 .toast-container {
   position: fixed;
-  bottom: 80px;
+  top: calc(env(safe-area-inset-top, 0px) + 16px);
   left: 50%;
   transform: translateX(-50%);
-  z-index: 200;
-  width: 100%;
-  max-width: 400px;
-  padding: 0 16px;
+  z-index: 250;
+  width: calc(100% - 32px);
+  max-width: 450px;
   pointer-events: none;
+  box-sizing: border-box;
 }
 
 .toast-item {
@@ -732,6 +732,7 @@ body {
   display: flex;
   align-items: center;
   gap: 10px;
+  overflow: hidden;
 }
 
 /* ========================================
@@ -834,3 +835,32 @@ body {
   border: 1px solid rgba(73, 75, 214, 0.1);
   box-shadow: 0 10px 40px rgba(0, 0, 0, 0.08);
 }
+
+/* Chat Overrides for Light Theme */
+.light-theme .bg-\[\#111b21\] { background-color: #f7f6f9 !important; }
+.light-theme .bg-\[\#202c33\] { background-color: #ffffff !important; }
+.light-theme .bg-\[\#0b141a\] { background-color: #f1eff4 !important; }
+.light-theme .bg-\[\#2a3942\] { background-color: #e9e6ec !important; }
+.light-theme .bg-\[\#005c4b\] { background-color: #e1e0ff !important; color: #07006c !important; }
+.light-theme .bg-\[\#1b3a4b\] { background-color: #dbb8ff !important; color: #29074a !important; }
+.light-theme .text-\[\#8696a0\] { color: #56545b !important; }
+.light-theme .border-\[\#202c33\] { border-color: rgba(73, 75, 214, 0.1) !important; }
+.light-theme .text-\[\#00a884\] { color: #494bd6 !important; }
+.light-theme .text-white { color: #201f20 !important; }
+.light-theme .text-white\/70 { color: rgba(32, 31, 32, 0.7) !important; }
+.light-theme .text-white\/50 { color: rgba(32, 31, 32, 0.5) !important; }
+.light-theme .bg-white\/5 { background-color: rgba(73, 75, 214, 0.05) !important; }
+.light-theme .bg-white\/10 { background-color: rgba(73, 75, 214, 0.1) !important; }
+.light-theme .border-white\/5 { border-color: rgba(73, 75, 214, 0.05) !important; }
+.light-theme .border-white\/10 { border-color: rgba(73, 75, 214, 0.1) !important; }
+.light-theme .border-white\/20 { border-color: rgba(73, 75, 214, 0.2) !important; }
+
+/* Discovery Card specific */
+.light-theme .from-\[\#131314\] { --tw-gradient-from: rgba(255, 255, 255, 1) !important; --tw-gradient-stops: var(--tw-gradient-from), var(--tw-gradient-to) !important; }
+.light-theme .via-\[\#131314\]\/80 { --tw-gradient-via: rgba(255, 255, 255, 0.8) !important; --tw-gradient-stops: var(--tw-gradient-from), var(--tw-gradient-via), var(--tw-gradient-to) !important; }
+.light-theme .from-black\/90 { --tw-gradient-from: rgba(255, 255, 255, 0.95) !important; --tw-gradient-stops: var(--tw-gradient-from), var(--tw-gradient-to) !important; }
+.light-theme .via-black\/60 { --tw-gradient-via: rgba(255, 255, 255, 0.8) !important; --tw-gradient-stops: var(--tw-gradient-from), var(--tw-gradient-via), var(--tw-gradient-to) !important; }
+
+/* Bottom Sheet Override */
+.light-theme .bottom-sheet { background-color: #ffffff !important; }
+.light-theme .bottom-sheet-handle { background: rgba(73, 75, 214, 0.2) !important; }

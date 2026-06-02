@@ -32,11 +32,11 @@ export default function SettingsView() {
   const faqs = [
     {
       q: "Is my personal information kept secure?",
-      a: "Yes. Thaaro enforces strict Row Level Security (RLS) policies on your Supabase Postgres database. Sensitive details like phone numbers and email addresses are encrypted, visible only to yourself, and never shared with other matches."
+      a: "Yes. Hook enforces strict Row Level Security (RLS) policies on your Supabase Postgres database. Sensitive details like phone numbers and email addresses are encrypted, visible only to yourself, and never shared with other matches."
     },
     {
       q: "How are uploaded verification IDs handled?",
-      a: "Verification documents are uploaded directly to a private, non-public storage bucket. They are manually reviewed and audited by Thaaro administrators to verify identity and are strictly hidden from all other users and discovery feeds."
+      a: "Verification documents are uploaded directly to a private, non-public storage bucket. They are manually reviewed and audited by Hook administrators to verify identity and are strictly hidden from all other users and discovery feeds."
     },
     {
       q: "What community rules must I follow?",
@@ -96,7 +96,7 @@ export default function SettingsView() {
       <div className="max-w-xl mx-auto px-4 stagger-children">
         {/* Header Title */}
         <div className="text-center my-6">
-          <h1 className="text-2xl font-black text-white tracking-tight">App Settings</h1>
+          <h1 className="text-2xl font-black text-on-surface tracking-tight">App Settings</h1>
           <p className="text-xs text-on-surface-variant mt-1 font-medium">Manage your profile, theme, and legal options</p>
         </div>
 
@@ -112,11 +112,11 @@ export default function SettingsView() {
             )}
           </div>
           <div className="min-w-0 flex-1">
-            <h3 className="text-base font-bold text-white truncate flex items-center gap-1.5">
+            <h3 className="text-base font-bold text-on-surface truncate flex items-center gap-1.5">
               {currentUser?.name || 'User Profile'}
               {currentUser?.isVerified && <span className="material-symbols-outlined text-primary text-base material-icons-filled">verified</span>}
             </h3>
-            <p className="text-xs text-on-surface-variant truncate font-medium">{currentUser?.email || 'Registered User'}</p>
+            <p className="text-xs text-on-surface-variant truncate font-medium">{(currentUser as any)?.email || 'Registered User'}</p>
           </div>
         </div>
 
@@ -129,7 +129,7 @@ export default function SettingsView() {
               </span>
             </div>
             <div>
-              <h4 className="text-sm font-bold text-white tracking-wide">Interface Theme</h4>
+              <h4 className="text-sm font-bold text-on-surface tracking-wide">Interface Theme</h4>
               <p className="text-[10px] text-on-surface-variant font-medium">Switch between Light and Dark mode</p>
             </div>
           </div>
@@ -153,7 +153,7 @@ export default function SettingsView() {
               <span className="material-symbols-outlined text-primary text-lg">verified_user</span>
             </div>
             <div>
-              <h4 className="text-sm font-bold text-white tracking-wide">KYC Verification Status</h4>
+              <h4 className="text-sm font-bold text-on-surface tracking-wide">KYC Verification Status</h4>
               <p className="text-[10px] text-on-surface-variant font-medium">Government identity safety check</p>
             </div>
           </div>
@@ -188,7 +188,7 @@ export default function SettingsView() {
                 <span className="material-symbols-outlined text-primary text-lg material-icons-filled">workspace_premium</span>
               </div>
               <div>
-                <h4 className="text-sm font-bold text-white tracking-wide">Premium Circles</h4>
+                <h4 className="text-sm font-bold text-on-surface tracking-wide">Premium Circles</h4>
                 <p className="text-[10px] text-on-surface-variant font-medium">
                   {isUpgraded ? 'Upgraded Member' : 'Standard Circle'}
                 </p>
@@ -212,7 +212,7 @@ export default function SettingsView() {
 
         {/* 5. FAQs Accordion */}
         <div className="glass-card rounded-3xl p-5 mb-5 border border-white/5">
-          <h4 className="text-sm font-black text-white uppercase tracking-wider mb-4 flex items-center gap-2">
+          <h4 className="text-sm font-black text-on-surface uppercase tracking-wider mb-4 flex items-center gap-2">
             <span className="material-symbols-outlined text-primary text-base">quiz</span>
             Frequently Asked Questions
           </h4>
@@ -224,7 +224,7 @@ export default function SettingsView() {
                 <div key={idx} className="border-b border-white/5 last:border-0 pb-2.5 last:pb-0 pt-2 first:pt-0">
                   <button
                     onClick={() => toggleFAQ(idx)}
-                    className="w-full flex justify-between items-center text-left text-xs font-bold text-white hover:text-primary transition-colors py-1.5 btn-haptic"
+                    className="w-full flex justify-between items-center text-left text-xs font-bold text-on-surface hover:text-primary transition-colors py-1.5 btn-haptic"
                   >
                     <span>{faq.q}</span>
                     <span className="material-symbols-outlined text-on-surface-variant text-base select-none">
@@ -254,7 +254,7 @@ export default function SettingsView() {
 
         {/* 6. Contact and Feedback */}
         <div className="glass-card rounded-3xl p-5 mb-5 border border-white/5 space-y-4">
-          <h4 className="text-sm font-black text-white uppercase tracking-wider flex items-center gap-2">
+          <h4 className="text-sm font-black text-on-surface uppercase tracking-wider flex items-center gap-2">
             <span className="material-symbols-outlined text-primary text-base">support_agent</span>
             Help & Feedback
           </h4>
@@ -265,7 +265,7 @@ export default function SettingsView() {
               className="bg-surface-container hover:bg-surface-container-high border border-white/8 rounded-2xl p-3 text-center btn-haptic transition-all"
             >
               <span className="material-symbols-outlined text-primary text-lg mb-1">mail</span>
-              <span className="text-[10px] font-bold text-white block">Email Support</span>
+              <span className="text-[10px] font-bold text-on-surface block">Email Support</span>
             </button>
 
             <button
@@ -273,7 +273,7 @@ export default function SettingsView() {
               className="bg-surface-container hover:bg-surface-container-high border border-white/8 rounded-2xl p-3 text-center btn-haptic transition-all"
             >
               <span className="material-symbols-outlined text-primary text-lg mb-1">rate_review</span>
-              <span className="text-[10px] font-bold text-white block">Send Feedback</span>
+              <span className="text-[10px] font-bold text-on-surface block">Send Feedback</span>
             </button>
           </div>
         </div>
@@ -305,7 +305,7 @@ export default function SettingsView() {
 
         {/* 8. Version Details */}
         <div className="text-center text-[10px] text-on-surface-variant/40 font-bold tracking-widest uppercase mb-6 select-none">
-          Thaaro Matchmaking • v1.0.0 (Build 240)
+          Hook Matchmaking • v1.0.0 (Build 240)
         </div>
 
         {/* 9. Bold Red Logout Button */}

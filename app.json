@@ -1,7 +1,7 @@
 {
   "expo": {
-    "name": "Thaaro Matchmaker",
-    "slug": "thaaro-matchmaker",
+    "name": "Hook - Marwadi Dating",
+    "slug": "hook-matchmaker",
     "version": "1.0.0",
     "orientation": "portrait",
     "userInterfaceStyle": "dark",
@@ -9,7 +9,7 @@
     "ios": {
       "supportsTablet": true,
       "infoPlist": {
-        "NSCameraUsageDescription": "Thaaro needs camera access to capture government ID curation photos and live selfies."
+        "NSCameraUsageDescription": "Hook needs camera access to capture government ID curation photos and live selfies."
       }
     },
     "android": {

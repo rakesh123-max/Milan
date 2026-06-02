@@ -15,7 +15,7 @@ export default function App() {
   const [error, setError] = useState(false);
 
   // Explicitly target your computer's physical local Wi-Fi IP address where the Vite dev server is running
-  const localDevUrl = 'http://10.239.131.46:3000';
+  const localDevUrl = 'http://192.168.151.46:3000';
 
   // Watchdog timer: If loading is still active after 5 seconds, show troubleshooting guide
   useEffect(() => {

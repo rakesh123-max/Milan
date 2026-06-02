@@ -19,7 +19,7 @@ export default function TermsOfServiceView() {
     {
       icon: 'date_range',
       title: 'Minimum Age Requirement (18+)',
-      content: 'Thaaro is designed exclusively for marriage matchmaking and mature relationship discovery. You must be strictly 18 years of age or older to register an account, utilize the app, or swipe on profiles. By signing up, you represent and warrant that you meet this requirement. Any account discovered to be operated by a minor will be immediately deleted.'
+      content: 'Hook is designed exclusively for marriage matchmaking and mature relationship discovery. You must be strictly 18 years of age or older to register an account, utilize the app, or swipe on profiles. By signing up, you represent and warrant that you meet this requirement. Any account discovered to be operated by a minor will be immediately deleted.'
     },
     {
       icon: 'gavel',
@@ -34,27 +34,27 @@ export default function TermsOfServiceView() {
     {
       icon: 'block',
       title: 'Harassment & Abuse Policy',
-      content: 'Thaaro maintains a zero-tolerance policy against cyberbullying, harassment, hate speech, stalking, unsolicited offensive media, threats, or abuse of any kind. You must treat all matched partners with absolute respect. Reporting a user for abusive behavior initiates a swift review, and verified harassment will result in permanent banishment.'
+      content: 'Hook maintains a zero-tolerance policy against cyberbullying, harassment, hate speech, stalking, unsolicited offensive media, threats, or abuse of any kind. You must treat all matched partners with absolute respect. Reporting a user for abusive behavior initiates a swift review, and verified harassment will result in permanent banishment.'
     },
     {
       icon: 'verified_user',
       title: 'Identity Verification Requirements',
-      content: 'To unlock discover feeds, mutual matching, and messaging, all users are required to submit a valid government ID (Front & Back) and a live webcam selfie. Feeds are only accessible to accounts whose identities have been manually reviewed and verified by Thaaro administrators. This ensures an authentic, secure environment.'
+      content: 'To unlock discover feeds, mutual matching, and messaging, all users are required to submit a valid government ID (Front & Back) and a live webcam selfie. Feeds are only accessible to accounts whose identities have been manually reviewed and verified by Hook administrators. This ensures an authentic, secure environment.'
     },
     {
       icon: 'sentiment_very_dissatisfied',
       title: 'Account Suspension & Bans',
-      content: 'Thaaro reserves the absolute right to suspend, terminate, or permanently disable your account at any time if you violate these Terms of Service. If an account is suspended or banned for severe safety breaches (such as harassment or identity fraud), the user will be blacklisted from re-signing up, and all match associations will be permanently dissolved.'
+      content: 'Hook reserves the absolute right to suspend, terminate, or permanently disable your account at any time if you violate these Terms of Service. If an account is suspended or banned for severe safety breaches (such as harassment or identity fraud), the user will be blacklisted from re-signing up, and all match associations will be permanently dissolved.'
     },
     {
       icon: 'admin_panel_settings',
       title: 'Moderation & Administrative Rights',
-      content: 'Thaaro administrators reserve full executive rights to audit, review, hide, or delete profiles that fail to meet our community standard. We reserve the right to reject submitted verification documents if they are blurry, suspicious, or do not match the live selfie, with or without notice.'
+      content: 'Hook administrators reserve full executive rights to audit, review, hide, or delete profiles that fail to meet our community standard. We reserve the right to reject submitted verification documents if they are blurry, suspicious, or do not match the live selfie, with or without notice.'
     },
     {
       icon: 'copyright',
       title: 'Platform Ownership',
-      content: 'The Thaaro application, codebase, visual designs, brand names, and platform services are the sole property of our company. You agree not to copy, reverse-engineer, scrape, or maliciously flood the API endpoints of our services.'
+      content: 'The Hook application, codebase, visual designs, brand names, and platform services are the sole property of our company. You agree not to copy, reverse-engineer, scrape, or maliciously flood the API endpoints of our services.'
     }
   ];
 
@@ -85,7 +85,7 @@ export default function TermsOfServiceView() {
           </div>
           <h1 className="text-2xl md:text-3xl font-black text-white tracking-tight mb-2">Terms of Service</h1>
           <p className="text-xs text-on-surface-variant max-w-md mx-auto leading-relaxed">
-            By accessing Thaaro, you join a sacred community. These terms outline our mutual agreement and community rules.
+            By accessing Hook, you join a sacred community. These terms outline our mutual agreement and community rules.
           </p>
         </div>
 
@@ -111,7 +111,7 @@ export default function TermsOfServiceView() {
           <span className="material-symbols-outlined text-tertiary text-xl mt-0.5">policy</span>
           <div className="text-[10px] leading-relaxed text-on-surface-variant font-medium">
             <span className="font-bold text-white block mb-0.5">Enforceable Legal Agreement</span>
-            These Terms of Service constitute a legally binding agreement between you and Thaaro. Failing to comply with these rules constitutes a breach of contract and will result in immediate, irreversible suspension.
+            These Terms of Service constitute a legally binding agreement between you and Hook. Failing to comply with these rules constitutes a breach of contract and will result in immediate, irreversible suspension.
           </div>
         </div>
       </div>

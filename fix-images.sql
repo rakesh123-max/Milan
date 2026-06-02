@@ -15,24 +15,24 @@ DROP POLICY IF EXISTS "Allow read users" ON public.users;
 CREATE POLICY "Allow read users" ON public.users FOR SELECT USING (
   verification_status = 'approved' 
   OR auth.uid() = id 
-  OR (auth.jwt() ->> 'email') = 'admin@soulbound.com'
+  OR (auth.jwt() ->> 'email') = 'admin@hook.com'
 );
 
 DROP POLICY IF EXISTS "Allow update users" ON public.users;
 CREATE POLICY "Allow update users" ON public.users FOR UPDATE USING (
   auth.uid() = id 
-  OR (auth.jwt() ->> 'email') = 'admin@soulbound.com'
+  OR (auth.jwt() ->> 'email') = 'admin@hook.com'
 );
 
 -- 5. Re-apply Admin RLS bypasses for verification_documents table
 DROP POLICY IF EXISTS "Allow read verification docs" ON public.verification_documents;
 CREATE POLICY "Allow read verification docs" ON public.verification_documents FOR SELECT USING (
   auth.uid() = user_id 
-  OR (auth.jwt() ->> 'email') = 'admin@soulbound.com'
+  OR (auth.jwt() ->> 'email') = 'admin@hook.com'
 );
 
 DROP POLICY IF EXISTS "Allow update verification docs" ON public.verification_documents;
 CREATE POLICY "Allow update verification docs" ON public.verification_documents FOR UPDATE USING (
   auth.uid() = user_id 
-  OR (auth.jwt() ->> 'email') = 'admin@soulbound.com'
+  OR (auth.jwt() ->> 'email') = 'admin@hook.com'
 );
