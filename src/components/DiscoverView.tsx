@@ -147,7 +147,7 @@ export default function DiscoverView({
           drag={isTop ? true : false}
           dragConstraints={{ left: 0, right: 0, top: 0, bottom: 0 }}
           onDragEnd={isTop ? handleDragEnd : undefined}
-          className={`absolute inset-0 rounded-2xl overflow-hidden glass-card flex flex-col shadow-2xl ${isTop ? 'z-30 cursor-grab active:cursor-grabbing border-primary/20' : offsetIndex === 1 ? 'z-20 scale-[0.95] translate-y-4 border-white/5 opacity-80' : 'z-10 scale-[0.90] translate-y-8 border-white/5 opacity-50'}`}
+          className={`absolute inset-0 rounded-2xl overflow-hidden glass-card flex flex-col shadow-2xl ${isTop ? (profile.hasSuperLikedMe ? 'z-30 cursor-grab active:cursor-grabbing border-2 border-yellow-400 shadow-[0_0_30px_rgba(250,204,21,0.5)]' : 'z-30 cursor-grab active:cursor-grabbing border-primary/20') : offsetIndex === 1 ? 'z-20 scale-[0.95] translate-y-4 border-white/5 opacity-80' : 'z-10 scale-[0.90] translate-y-8 border-white/5 opacity-50'}`}
         >
           {/* Top Stamp Overlays (Only on top card) */}
           {isTop && (
@@ -169,7 +169,7 @@ export default function DiscoverView({
           {/* Info Button (Only top card) */}
           {isTop && (
             <button
-              className="absolute top-8 right-4 z-30 w-10 h-10 rounded-full bg-black/40 backdrop-blur-md flex items-center justify-center border border-white/20 text-white hover:scale-110 transition-transform btn-haptic"
+              className="absolute top-8 right-4 z-30 w-10 h-10 rounded-full bg-[rgba(0,0,0,0.4)] backdrop-blur-md flex items-center justify-center border border-[rgba(255,255,255,0.3)] text-[#ffffff] shadow-lg hover:scale-110 transition-transform btn-haptic"
               onClick={(e) => {
                 e.stopPropagation();
                 onSelectProfile(profile);
@@ -192,6 +192,12 @@ export default function DiscoverView({
             <img alt={profile.name} className="w-full h-full object-cover select-none pointer-events-none" src={photoSrc} />
 
             <div className="absolute top-10 left-4 flex flex-col gap-2 z-20">
+              {profile.hasSuperLikedMe && (
+                <div className="bg-yellow-400 text-black uppercase text-[10px] font-black tracking-widest px-3 py-1.5 rounded-full flex items-center gap-1 select-none shadow-[0_0_15px_rgba(250,204,21,0.8)] animate-pulse">
+                  <span className="material-symbols-outlined text-xs material-icons-filled">star</span>
+                  <span>Super Liked You!</span>
+                </div>
+              )}
               {profile.isVerified && (
                 <div className="bg-primary-container text-on-primary-fixed uppercase text-[10px] font-bold tracking-widest px-3 py-1.5 rounded-full backdrop-blur-md flex items-center gap-1 select-none">
                   <span className="material-symbols-outlined text-xs material-icons-filled">verified</span>
@@ -201,27 +207,27 @@ export default function DiscoverView({
             </div>
 
             <div
-              className="absolute bottom-0 left-0 w-full p-6 pt-24 bg-gradient-to-t from-black/90 via-black/60 to-transparent z-10 flex flex-col justify-end pointer-events-none select-none"
+              className="absolute bottom-0 left-0 w-full p-6 pt-24 bg-gradient-to-t from-[rgba(0,0,0,0.9)] via-[rgba(0,0,0,0.6)] to-transparent z-10 flex flex-col justify-end pointer-events-none select-none"
             >
               <div className="inline-flex items-center gap-1 bg-tertiary-container text-on-tertiary-container px-3 py-1.5 rounded-full self-start mb-3 backdrop-blur-md select-none">
                 <span className="material-symbols-outlined text-xs material-icons-filled">favorite</span>
                 <span className="text-xs font-bold font-sans tracking-wide">{profile.compatibilityPct}% Compatibility</span>
               </div>
               <div className="mb-2">
-                <h2 className="text-3xl font-bold text-white flex items-center gap-1.5 tracking-tight">
+                <h2 className="text-3xl font-bold text-[#ffffff] flex items-center gap-1.5 tracking-tight">
                   {profile.name.split(' ')[0]}, {profile.age}
                   {profile.isVerified && <span className="material-symbols-outlined text-primary text-xl material-icons-filled shadow-sm">verified</span>}
                 </h2>
-                <p className="text-sm text-on-surface-variant font-medium mt-1">
+                <p className="text-sm text-[#e0e0e0] font-medium mt-1">
                   {profile.occupation} • {profile.city}
                 </p>
               </div>
 
-              <div className="flex justify-between items-center mt-3 border-t border-white/10 pt-3">
+              <div className="flex justify-between items-center mt-3 border-t border-[rgba(255,255,255,0.1)] pt-3">
                 <div className="flex flex-wrap gap-2 flex-1">
-                  <span className="bg-white/5 border border-white/10 px-2 py-1 rounded-full text-[9px] font-bold text-on-surface">Gothra: {profile.gothra}</span>
-                  <span className="bg-white/5 border border-white/10 px-2 py-1 rounded-full text-[9px] font-bold text-on-surface">Native: {profile.nativePlace.split(',')[0]}</span>
-                  <span className="bg-white/5 border border-white/10 px-2 py-1 rounded-full text-[9px] font-bold text-on-surface">{profile.subCommunity}</span>
+                  <span className="bg-[rgba(255,255,255,0.05)] border border-[rgba(255,255,255,0.1)] px-2 py-1 rounded-full text-[9px] font-bold text-[#ffffff]">Gothra: {profile.gothra}</span>
+                  <span className="bg-[rgba(255,255,255,0.05)] border border-[rgba(255,255,255,0.1)] px-2 py-1 rounded-full text-[9px] font-bold text-[#ffffff]">Native: {profile.nativePlace.split(',')[0]}</span>
+                  <span className="bg-[rgba(255,255,255,0.05)] border border-[rgba(255,255,255,0.1)] px-2 py-1 rounded-full text-[9px] font-bold text-[#ffffff]">{profile.subCommunity}</span>
                 </div>
               </div>
             </div>

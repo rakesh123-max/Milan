@@ -421,7 +421,8 @@ export const useAppStore = create<AppState>((set, get) => {
           profileCompleted: u.profile_completed,
           compatibilityPct: u.compatibility_score || 0,
           familyFather: u.father_name,
-          interests: u.interests || []
+          interests: u.interests || [],
+          hasSuperLikedMe: u.has_super_liked_me || false
         } as unknown as UserProfile));
 
         set({ profiles: fetched, isLoadingProfiles: false });
@@ -431,7 +432,9 @@ export const useAppStore = create<AppState>((set, get) => {
       }
     },
 
-    likeProfile: async (profile) => {
+
+
+    likeProfile: async (profile, isSuperLike = false) => {
       const sUser = get().supabaseUser;
       const current = get().currentUser;
       if (!sUser || !current) return;
@@ -443,7 +446,7 @@ export const useAppStore = create<AppState>((set, get) => {
         await supabase.from('swipes').upsert({
           swiper_user_id: selfUid,
           swiped_user_id: profileId,
-          action: 'like'
+          action: isSuperLike ? 'super_like' : 'like'
         });
         
         set((state) => ({ likedProfiles: [...state.likedProfiles, profileId] }));
@@ -454,8 +457,8 @@ export const useAppStore = create<AppState>((set, get) => {
           .select('*')
           .eq('swiper_user_id', profileId)
           .eq('swiped_user_id', selfUid)
-          .eq('action', 'like')
-          .single();
+          .in('action', ['like', 'super_like'])
+          .maybeSingle();
 
         if (theirSwipe) {
           // Mutual Match!
@@ -502,7 +505,7 @@ export const useAppStore = create<AppState>((set, get) => {
 
     superLikeProfile: async (profile) => {
       get().triggerToast(`Priority notification sent to ${profile.name}!`);
-      await get().likeProfile(profile);
+      await get().likeProfile(profile, true);
     },
 
     fetchConversations: async () => {
@@ -635,13 +638,13 @@ export const useAppStore = create<AppState>((set, get) => {
         get().triggerToast('Failed to ban user.');
       }
     },
-    
-    updateProfile: async (updates: Record<string, any>) => {
+        updateProfile: async (updates: Record<string, any>) => {
       const sUser = get().supabaseUser;
       if (!sUser) return;
       try {
         // Map client field names to database column names
         const dbUpdates: Record<string, any> = {};
+        if (updates.name !== undefined) dbUpdates.full_name = updates.name;
         if (updates.about !== undefined) dbUpdates.bio = updates.about;
         if (updates.education !== undefined) dbUpdates.education = updates.education;
         if (updates.occupation !== undefined) dbUpdates.occupation = updates.occupation;
@@ -653,22 +656,15 @@ export const useAppStore = create<AppState>((set, get) => {
         if (updates.interests !== undefined) dbUpdates.interests = updates.interests;
         if (updates.diet !== undefined) dbUpdates.lifestyle_preferences = updates.diet;
         if (updates.marriageIntent !== undefined) dbUpdates.relationship_intention = updates.marriageIntent;
-        if (updates.income !== undefined) dbUpdates.income = updates.income;
-        if (updates.fitness !== undefined) dbUpdates.fitness = updates.fitness;
         dbUpdates.updated_at = new Date().toISOString();
 
         const { error } = await supabase.from('users').update(dbUpdates).eq('id', sUser.id);
         if (error) throw error;
-
-        // Refresh currentUser locally
-        const current = get().currentUser;
-        if (current) {
-          set({ currentUser: { ...current, ...updates } as any });
-        }
-        get().triggerToast('Profile updated successfully!');
-      } catch (err) {
+        get().handleAuthChange(sUser); // Refresh profile
+        get().triggerToast('Profile updated successfully.');
+      } catch (err: any) {
         console.error('Error updating profile:', err);
-        get().triggerToast('Failed to save changes.');
+        get().triggerToast(err.message || 'Failed to update profile.');
       }
     },
 

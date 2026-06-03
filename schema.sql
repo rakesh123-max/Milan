@@ -185,6 +185,7 @@ CREATE POLICY "Allow user to update own preferences" ON public.user_preferences 
 CREATE POLICY "Allow authenticated to insert swipes" ON public.swipes FOR INSERT WITH CHECK (auth.uid() = swiper_user_id);
 CREATE POLICY "Allow authenticated to read their swipes" ON public.swipes FOR SELECT USING (auth.uid() = swiper_user_id OR auth.uid() = swiped_user_id);
 CREATE POLICY "Allow authenticated to update their swipes" ON public.swipes FOR UPDATE USING (auth.uid() = swiper_user_id);
+CREATE POLICY "Allow authenticated to delete their swipes" ON public.swipes FOR DELETE USING (auth.uid() = swiper_user_id);
 
 CREATE POLICY "Allow authenticated to read matches" ON public.matches FOR SELECT USING (auth.uid() = user_one_id OR auth.uid() = user_two_id);
 CREATE POLICY "Allow authenticated to insert matches" ON public.matches FOR INSERT WITH CHECK (auth.uid() = user_one_id OR auth.uid() = user_two_id);

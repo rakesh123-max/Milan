@@ -62,9 +62,15 @@ export default function SplashView({ onLoginSuccess }: SplashViewProps) {
         const { error: loginError } = await supabase.auth.signInWithPassword({ email, password });
         if (loginError) throw loginError;
       } else {
-        const { error: signupError } = await supabase.auth.signUp({ email, password });
+        const { data, error: signupError } = await supabase.auth.signUp({ email, password });
         if (signupError) throw signupError;
-        // User record insertion is handled automatically by store.ts listener when session is established
+        
+        if (!data.session) {
+          store.triggerToast('Verification email sent! Please check your inbox.');
+          setAuthMode('login');
+          setLoading(false);
+          return;
+        }
       }
       onLoginSuccess();
     } catch (err: any) {

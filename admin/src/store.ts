@@ -157,6 +157,12 @@ export const useAdminStore = create<AdminState>((set) => ({
   },
 
   approveRequest: async (userId: string) => {
+    // Optimistic Update
+    set((state) => ({
+      requests: state.requests.map(r => r.id === userId ? { ...r, status: 'approved', reviewedAt: new Date() } : r),
+      users: state.users.map(u => u.id === userId ? { ...u, verificationStatus: 'approved', isVerified: true } : u)
+    }));
+    
     try {
       const { error: userError } = await supabase.from('users').update({ verification_status: 'approved' }).eq('id', userId);
       if (userError) throw userError;
@@ -173,6 +179,18 @@ export const useAdminStore = create<AdminState>((set) => ({
   },
 
   rejectRequest: async (userId: string, reasons?: string[], note?: string) => {
+    // Optimistic Update
+    set((state) => ({
+      requests: state.requests.map(r => r.id === userId ? { 
+        ...r, 
+        status: 'rejected', 
+        reviewedAt: new Date(),
+        rejectionReasons: reasons || [],
+        rejectionNote: note || ''
+      } : r),
+      users: state.users.map(u => u.id === userId ? { ...u, verificationStatus: 'rejected', isVerified: false } : u)
+    }));
+
     try {
       const { error: userError } = await supabase.from('users').update({ verification_status: 'rejected' }).eq('id', userId);
       if (userError) throw userError;
@@ -191,6 +209,11 @@ export const useAdminStore = create<AdminState>((set) => ({
   },
 
   banUser: async (userId: string, isBanned: boolean) => {
+    // Optimistic Update
+    set((state) => ({
+      users: state.users.map(u => u.id === userId ? { ...u, isBanned } : u)
+    }));
+    
     try {
       const { error } = await supabase.from('users').update({ is_blocked: isBanned }).eq('id', userId);
       if (error) throw error;

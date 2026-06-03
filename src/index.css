@@ -864,3 +864,7 @@ body {
 /* Bottom Sheet Override */
 .light-theme .bottom-sheet { background-color: #ffffff !important; }
 .light-theme .bottom-sheet-handle { background: rgba(73, 75, 214, 0.2) !important; }
+
+.light-theme .gradient-border {
+  background: var(--surface-container-lowest);
+}

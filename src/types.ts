@@ -45,6 +45,7 @@ export interface UserProfile {
   likedProfiles?: string[];
   dislikedProfiles?: string[];
   isUpgraded?: boolean;
+  hasSuperLikedMe?: boolean;
 
   // Chat-related optional fields (injected dynamically)
   lastMessage?: string;

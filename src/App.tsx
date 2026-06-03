@@ -160,6 +160,7 @@ export default function App() {
             profile={currentUser}
             onBack={() => setActiveView('discover')}
             isViewOnly
+            onSave={store.updateProfile}
           />
         );
       case 'privacyPolicy':
@@ -185,7 +186,7 @@ export default function App() {
     <div className={`w-full min-h-[100dvh] bg-background relative overflow-hidden font-sans ${ptSafe}`}>
       
       {/* Top Navigation Bar - Contextual based on activeView */}
-      {showTabBar && activeView !== 'profileDetail' && (
+      {showTabBar && activeView !== 'profileDetail' && activeView !== 'myProfile' && (
         <header className="absolute top-0 left-0 w-full z-40 bg-surface/80 backdrop-blur-xl border-b border-white/5 h-16 flex items-center justify-between px-6">
           <div className="flex items-center gap-2">
             <span className="material-symbols-outlined text-primary material-icons-filled text-2xl shadow-sm">volunteer_activism</span>

@@ -1,4 +1,6 @@
 -- Update matchmaking feed function to strictly filter by gender
+DROP FUNCTION IF EXISTS public.get_matchmaking_feed(uuid, text, text, text, text, integer, integer, integer, integer);
+
 CREATE OR REPLACE FUNCTION public.get_matchmaking_feed(
   current_user_id UUID,
   filter_city TEXT DEFAULT 'All',
@@ -6,7 +8,7 @@ CREATE OR REPLACE FUNCTION public.get_matchmaking_feed(
   filter_community TEXT DEFAULT 'All',
   filter_gender TEXT DEFAULT 'All',
   filter_age_min INT DEFAULT 18,
-  filter_age_max INT DEFAULT 80,
+  filter_age_max INT DEFAULT 35,
   limit_val INT DEFAULT 20,
   offset_val INT DEFAULT 0
 )
@@ -31,7 +33,8 @@ RETURNS TABLE (
   verification_status TEXT,
   profile_completed BOOLEAN,
   compatibility_score INT,
-  priority_level INT
+  priority_level INT,
+  has_super_liked_me BOOLEAN
 ) AS $$
 DECLARE
   current_user_city TEXT;
@@ -92,8 +95,8 @@ BEGIN
     u.verification_status,
     u.profile_completed,
     
-    -- COMPATIBILITY SCORE CALCULATION
-    (
+    -- COMPATIBILITY SCORE CALCULATION (Capped at 99)
+    LEAST((
       -- Age Proximity Score (+30 points for strict within +/- 2 years, +15 for within +/- 5 years, -20 for large differences > 8 years)
       (CASE 
         WHEN abs(u.age - current_user_age) <= 2 THEN 30
@@ -123,11 +126,16 @@ BEGIN
         WHEN u.updated_at >= NOW() - INTERVAL '7 DAYS' THEN 10 
         ELSE 0 
        END)
-    )::INT AS compatibility_score,
+    ), 99)::INT AS compatibility_score,
 
     -- FEED PRIORITIZATION LEVEL
     (
       CASE 
+        -- Priority 0: Super Liked Me
+        WHEN EXISTS (
+          SELECT 1 FROM public.swipes s 
+          WHERE s.swiper_user_id = u.id AND s.swiped_user_id = current_user_id AND s.action = 'super_like'
+        ) THEN 0
         -- Priority 1: Same city users
         WHEN u.city = current_user_city THEN 1
         -- Priority 2: Same state users (checking substring overlap)
@@ -138,7 +146,13 @@ BEGIN
         -- Priority 4: Remaining India
         ELSE 4
       END
-    )::INT AS priority_level
+    )::INT AS priority_level,
+
+    -- SUPER LIKED ME FLAG
+    EXISTS (
+      SELECT 1 FROM public.swipes s 
+      WHERE s.swiper_user_id = u.id AND s.swiped_user_id = current_user_id AND s.action = 'super_like'
+    ) AS has_super_liked_me
 
   FROM public.users u
   WHERE 

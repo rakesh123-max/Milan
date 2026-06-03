@@ -33,7 +33,7 @@ export default function App() {
   return (
     <SafeAreaProvider>
       <SafeAreaView style={styles.container}>
-        <StatusBar barStyle="light-content" backgroundColor="#121214" />
+        <StatusBar barStyle="dark-content" backgroundColor="#f7f6f9" />
 
         {error ? (
           <View style={styles.errorContainer}>
@@ -109,11 +109,11 @@ export default function App() {
 const styles = StyleSheet.create({
   container: {
     flex: 1,
-    backgroundColor: '#121214',
+    backgroundColor: '#f7f6f9',
   },
   webview: {
     flex: 1,
-    backgroundColor: '#121214',
+    backgroundColor: '#f7f6f9',
   },
   loaderContainer: {
     ...StyleSheet.absoluteFillObject,

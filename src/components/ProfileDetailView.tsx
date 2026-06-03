@@ -28,9 +28,13 @@ export default function ProfileDetailView({ profile, onBack, onLike, onDislike, 
     <div className="w-full max-w-lg mx-auto bg-surface min-h-screen pb-24 md:pb-6 relative font-sans animate-fade-in">
       {/* Sticky Header */}
       <header className="fixed top-0 left-0 w-full z-40 bg-gradient-to-b from-black/60 to-transparent pt-safe flex items-center justify-between p-4">
-        <button onClick={onBack} className="w-10 h-10 flex items-center justify-center rounded-full bg-black/40 backdrop-blur-md text-white border border-white/10 hover:bg-black/60 transition-colors btn-haptic z-50">
-          <span className="material-symbols-outlined">arrow_downward</span>
-        </button>
+        {!isViewOnly ? (
+          <button onClick={onBack} className="w-10 h-10 flex items-center justify-center rounded-full bg-black/40 backdrop-blur-md text-white border border-white/10 hover:bg-black/60 transition-colors btn-haptic z-50">
+            <span className="material-symbols-outlined">arrow_downward</span>
+          </button>
+        ) : (
+          <div />
+        )}
         {isViewOnly && (
           <button 
             onClick={() => setShowEditModal(true)} 
@@ -86,7 +90,9 @@ export default function ProfileDetailView({ profile, onBack, onLike, onDislike, 
               {profile.name}
               {profile.isVerified && <span className="material-symbols-outlined text-primary text-xl material-icons-filled shadow-sm">verified</span>}
             </h1>
-            <p className="text-sm font-semibold text-on-surface-variant mt-1">{profile.age} • {profile.city}</p>
+            <p className="text-sm font-semibold text-on-surface-variant mt-1">
+              {[profile.age, profile.city].filter(Boolean).join(' • ')}
+            </p>
           </div>
           
           {/* Animated Compatibility Ring */}
@@ -221,6 +227,7 @@ function ProfileSection({ title, icon, children }: { title: string; icon: string
 // Edit Profile Bottom Sheet Component
 function EditProfileSheet({ profile, onClose, onSave }: { profile: UserProfile; onClose: () => void; onSave: (updates: Record<string, any>) => Promise<void> }) {
   const [form, setForm] = useState({
+    name: profile.name || '',
     about: profile.about || '',
     education: profile.education || '',
     occupation: profile.occupation || '',
@@ -273,6 +280,7 @@ function EditProfileSheet({ profile, onClose, onSave }: { profile: UserProfile; 
           </div>
 
           <div className="space-y-5 pb-8">
+            <EditField label="Name" value={form.name} onChange={(v) => updateField('name', v)} />
             <EditField label="About Me" value={form.about} onChange={(v) => updateField('about', v)} multiline />
             <EditField label="Education" value={form.education} onChange={(v) => updateField('education', v)} />
             <EditField label="Occupation" value={form.occupation} onChange={(v) => updateField('occupation', v)} />

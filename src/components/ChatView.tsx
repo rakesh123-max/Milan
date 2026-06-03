@@ -213,7 +213,7 @@ export default function ChatView({ onBack, onViewProfile }: ChatViewProps) {
   const recentChats = conversations.filter(c => c.lastMessage !== 'Tap to start conversation');
 
   return (
-    <div className="w-full max-w-5xl mx-auto h-[calc(100vh-140px)] md:h-[84vh] bg-[#111b21] flex border border-white/5 rounded-2xl overflow-hidden shadow-2xl relative z-10 animate-scale-in">
+    <div className="w-full max-w-5xl mx-auto h-[calc(100vh-140px)] md:h-[84vh] bg-surface flex border border-outline-variant/20 rounded-2xl overflow-hidden shadow-2xl relative z-10 animate-scale-in">
       
       {!isVerified && (
         <div className="absolute inset-0 z-50 bg-[#0b141a]/95 backdrop-blur-lg flex flex-col items-center justify-center p-6 text-center">
@@ -229,10 +229,10 @@ export default function ChatView({ onBack, onViewProfile }: ChatViewProps) {
       )}
 
       {/* Left Sidebar - Chat List */}
-      <div className={`w-full md:w-80 border-r border-white/5 bg-[#111b21] flex flex-col shrink-0 ${activeChatProfile ? 'hidden md:flex' : 'flex'}`}>
-        <div className="p-4 border-b border-white/5 shrink-0 bg-[#202c33]/40">
+      <div className={`w-full md:w-80 border-r border-outline-variant/20 bg-surface flex flex-col shrink-0 ${activeChatProfile ? 'hidden md:flex' : 'flex'}`}>
+        <div className="p-4 border-b border-outline-variant/20 shrink-0 bg-surface-container/40">
           <div className="flex items-center justify-between mb-4">
-            <h2 className="text-lg font-bold text-white tracking-tight flex items-center gap-2">
+            <h2 className="text-lg font-bold text-on-surface tracking-tight flex items-center gap-2">
               <span className="material-symbols-outlined text-[#00a884] material-icons-filled">forum</span>
               Conversations
             </h2>
@@ -261,7 +261,7 @@ export default function ChatView({ onBack, onViewProfile }: ChatViewProps) {
                     onClick={() => setActiveChatProfile(profile)}
                   >
                     <div className={`w-12 h-12 rounded-full p-[2px] ${activeChatProfile?.id === profile.id ? 'bg-[#00a884]' : 'bg-white/10'}`}>
-                      <img src={profile.imageUrl} alt={profile.name} className="w-full h-full rounded-full object-cover border border-[#111b21]" />
+                      <img src={profile.imageUrl} alt={profile.name} className="w-full h-full rounded-full object-cover border border-surface" />
                     </div>
                     <span className="text-[10px] font-bold text-gray-300 truncate max-w-[50px] text-center">{profile.name.split(' ')[0]}</span>
                   </div>
@@ -271,8 +271,8 @@ export default function ChatView({ onBack, onViewProfile }: ChatViewProps) {
           </div>
         </div>
 
-        <div className="flex-1 overflow-y-auto thin-scrollbar pt-2 bg-[#111b21]">
-          <h3 className="text-[10px] font-black text-gray-400 uppercase tracking-widest px-4 mb-2">Recent Chats</h3>
+        <div className="flex-1 overflow-y-auto thin-scrollbar pt-2 bg-surface">
+          <h3 className="text-[10px] font-black text-on-surface-variant uppercase tracking-widest px-4 mb-2">Recent Chats</h3>
           {isLoadingChats ? (
             <div className="p-4 space-y-4">
               {[1, 2, 3].map(i => (
@@ -307,7 +307,7 @@ export default function ChatView({ onBack, onViewProfile }: ChatViewProps) {
                 >
                   <div className="relative shrink-0">
                     <img src={profile.imageUrl} alt={profile.name} className="w-11 h-11 rounded-full object-cover border border-white/10" />
-                    <span className="absolute bottom-0 right-0 w-2.5 h-2.5 bg-[#25d366] rounded-full border-2 border-[#111b21]" />
+                    <span className="absolute bottom-0 right-0 w-2.5 h-2.5 bg-[#25d366] rounded-full border-2 border-surface" />
                   </div>
                   <div className="flex-1 min-w-0">
                     <div className="flex justify-between items-baseline mb-0.5">
@@ -381,26 +381,26 @@ export default function ChatView({ onBack, onViewProfile }: ChatViewProps) {
             >
               <AnimatePresence>
                 {showMatchCelebration && (
-                  <motion.div
-                    initial={{ opacity: 0, scale: 0.8, y: -20 }}
-                    animate={{ opacity: 1, scale: 1, y: 0 }}
-                    exit={{ opacity: 0, scale: 0.8 }}
-                    className="self-center bg-[#182229] border border-[#00a884]/20 rounded-2xl p-4 text-center my-4 backdrop-blur-md shadow-xl max-w-xs w-full"
+                  <motion.div 
+                    initial={{ scale: 0.8, opacity: 0 }}
+                    animate={{ scale: 1, opacity: 1 }}
+                    exit={{ scale: 0.8, opacity: 0 }}
+                    className="self-center bg-surface-container p-4 text-center my-4 rounded-2xl shadow-xl max-w-xs w-full border border-primary/20"
                   >
-                    <span className="material-symbols-outlined text-4xl text-[#00a884] material-icons-filled mb-2">favorite</span>
-                    <h4 className="font-bold text-white text-lg tracking-tight">It's a Match!</h4>
-                    <p className="text-xs text-gray-400 mt-1">You and {activeChatProfile.name.split(' ')[0]} have liked each other.</p>
+                    <span className="material-symbols-outlined text-4xl text-primary material-icons-filled mb-2">favorite</span>
+                    <h4 className="font-bold text-on-surface text-lg tracking-tight">It's a Match!</h4>
+                    <p className="text-xs text-on-surface-variant mt-1">You and {activeChatProfile.name.split(' ')[0]} have liked each other.</p>
                   </motion.div>
                 )}
               </AnimatePresence>
 
               {messages.length === 0 && !showMatchCelebration ? (
                 <div className="flex-1 flex flex-col items-center justify-center text-center opacity-65 my-10">
-                  <div className="w-16 h-16 rounded-full bg-[#202c33] flex items-center justify-center mb-4 border border-white/5">
-                    <span className="material-symbols-outlined text-[#00a884] text-3xl">waving_hand</span>
+                  <div className="w-16 h-16 rounded-full bg-surface-container flex items-center justify-center mb-4 border border-outline-variant/20">
+                    <span className="material-symbols-outlined text-primary text-3xl">waving_hand</span>
                   </div>
-                  <p className="text-sm font-semibold text-white">Say Namaste to {activeChatProfile.name.split(' ')[0]}</p>
-                  <p className="text-xs text-gray-400 mt-1 max-w-[200px]">Send a message or an icebreaker to start the conversation.</p>
+                  <p className="text-sm font-semibold text-on-surface">Say Namaste to {activeChatProfile.name.split(' ')[0]}</p>
+                  <p className="text-xs text-on-surface-variant mt-1 max-w-[200px]">Send a message or an icebreaker to start the conversation.</p>
                 </div>
               ) : (
                 messages.map((msg, idx) => {

@@ -255,6 +255,33 @@ export default function OnboardingFlow({ state, onChange, onBack, onComplete }: 
         console.warn('Image upload failed. Proceeding without images.', uploadError);
       }
 
+      let profileImageUrl = state.imageUrl || '';
+      let additionalImages: string[] = [];
+
+      try {
+        if (state.photos && state.photos.length > 0) {
+          setUploadStatus('Uploading profile photos...');
+          for (let i = 0; i < state.photos.length; i++) {
+            const photo = state.photos[i];
+            if (photo) {
+              const ext = (photo as File).name?.split('.').pop() || 'jpg';
+              const path = `${fUser.id}/photo_${Date.now()}_${i}.${ext}`;
+              await supabase.storage.from('verification-documents').upload(path, photo);
+              const url = supabase.storage.from('verification-documents').getPublicUrl(path).data.publicUrl;
+              if (profileImageUrl === '' || i === 0) profileImageUrl = url;
+              additionalImages.push(url); // Also push the main photo to additional so it acts as the photo reel
+            }
+          }
+        }
+      } catch (uploadError) {
+        console.warn('Profile image upload failed. Proceeding without images.', uploadError);
+      }
+
+      // Fallback if no photo uploaded but selfie exists
+      if (!profileImageUrl && selfieUrl) {
+        profileImageUrl = selfieUrl;
+      }
+
       setUploadStatus('Saving your profile...');
       
       const { error: updateError } = await supabase.from('users').update({
@@ -273,7 +300,8 @@ export default function OnboardingFlow({ state, onChange, onBack, onComplete }: 
         height: state.height,
         occupation: state.occupation || state.income,
         interests: state.interests,
-        profile_image: selfieUrl || state.imageUrl,
+        profile_image: profileImageUrl,
+        additional_images: additionalImages,
         verification_status: 'pending',
         profile_completed: true
       }).eq('id', fUser.id);
