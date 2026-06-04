@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react';
+import { useState, useEffect, useRef } from 'react';
 import { motion, AnimatePresence } from 'motion/react';
 import { useAppStore } from './store';
 import { UserProfile } from './types';
@@ -100,7 +100,7 @@ export default function App() {
         );
       case 'discover':
         return (
-          <div className="pt-safe mt-6 px-2 md:px-6 w-full h-[calc(100dvh-130px)] flex flex-col items-center">
+          <div className="py-6 px-2 md:px-6 w-full h-full flex flex-col items-center">
             <DiscoverView
               profiles={profiles}
               onSelectProfile={(p) => {
@@ -116,7 +116,7 @@ export default function App() {
         );
       case 'chat':
         return (
-          <div className="pt-safe mt-6 px-2 md:px-6 w-full">
+          <div className="md:py-6 md:px-6 w-full h-full overflow-hidden">
             <ChatView
               onBack={() => setActiveView('discover')}
               onViewProfile={(p) => {
@@ -131,7 +131,7 @@ export default function App() {
         return null;
       case 'premium':
         return (
-          <div className="pt-safe mt-10 px-4 w-full overflow-y-auto h-[calc(100vh-80px)] pb-24 thin-scrollbar">
+          <div className="py-6 px-4 w-full h-full">
             <PremiumView
               onUpgradeSuccess={() => {
                 store.triggerToast('Welcome to Premium!');
@@ -160,7 +160,6 @@ export default function App() {
             profile={currentUser}
             onBack={() => setActiveView('discover')}
             isViewOnly
-            onSave={store.updateProfile}
           />
         );
       case 'privacyPolicy':
@@ -169,7 +168,7 @@ export default function App() {
         return <TermsOfServiceView />;
       case 'settings':
         return (
-          <div className="pt-safe mt-10 px-4 w-full overflow-y-auto h-[calc(100vh-80px)] pb-24 thin-scrollbar">
+          <div className="py-6 px-4 w-full h-full overflow-y-auto thin-scrollbar">
             <SettingsView />
           </div>
         );
@@ -178,26 +177,39 @@ export default function App() {
     }
   };
 
-  // Safe area helper for native mobile rendering padding
-  const ptSafe = 'pt-[env(safe-area-inset-top,0px)]';
-  const showTabBar = ['discover', 'chat', 'premium', 'myProfile', 'settings'].includes(activeView);
+  // Read exact native safe area inset from the Expo wrapper URL if available
+  const urlParams = new URLSearchParams(window.location.search);
+  const nativeTopInset = urlParams.get('topInset');
+  const safeAreaStyle = nativeTopInset ? { paddingTop: `${nativeTopInset}px` } : {};
+  // Fallback to CSS env() if not running in the custom Expo wrapper (e.g. mobile browser)
+  const ptSafeClass = nativeTopInset ? '' : 'pt-[env(safe-area-inset-top,0px)]';
+  
+  const showTabBar = ['discover', 'chat', 'premium', 'myProfile', 'settings'].includes(activeView) && !(activeView === 'chat' && store.activeChatProfile);
 
   return (
-    <div className={`w-full min-h-[100dvh] bg-background relative overflow-hidden font-sans ${ptSafe}`}>
+    <div className="fixed inset-0 bg-background flex flex-col overflow-hidden font-sans">
       
       {/* Top Navigation Bar - Contextual based on activeView */}
       {showTabBar && activeView !== 'profileDetail' && activeView !== 'myProfile' && (
-        <header className="absolute top-0 left-0 w-full z-40 bg-surface/80 backdrop-blur-xl border-b border-white/5 h-16 flex items-center justify-between px-6">
+        <header style={safeAreaStyle} className={`shrink-0 w-full z-40 bg-surface/80 backdrop-blur-xl border-b border-white/5 flex items-center justify-between px-4 py-3 ${ptSafeClass}`}>
           <div className="flex items-center gap-2">
             <span className="material-symbols-outlined text-primary material-icons-filled text-2xl shadow-sm">volunteer_activism</span>
             <span className="text-lg font-black text-on-surface tracking-tight hidden sm:block">Hook</span>
           </div>
-          <div className="flex gap-4 items-center">
+          <div className="flex gap-3 items-center">
             {currentUser?.role === 'admin' && (
               <button onClick={() => setShowAdmin(true)} className="w-9 h-9 rounded-full bg-error/20 flex items-center justify-center text-error hover:bg-error/30 transition-colors btn-haptic">
                 <span className="material-symbols-outlined text-[18px]">admin_panel_settings</span>
               </button>
             )}
+            <button 
+              className="w-9 h-9 rounded-full bg-on-surface/5 flex items-center justify-center text-on-surface-variant hover:text-on-surface hover:bg-on-surface/10 transition-colors btn-haptic relative"
+              onClick={() => store.triggerToast('No new notifications')}
+            >
+              <span className="material-symbols-outlined text-[18px]">notifications</span>
+              {/* Fake red dot for notifications */}
+              <span className="absolute top-2 right-2 w-2 h-2 bg-error rounded-full border border-surface"></span>
+            </button>
             <button onClick={() => setActiveView('premium')} className="bg-gradient-to-r from-primary to-secondary px-4 py-1.5 rounded-full text-on-primary-fixed text-[11px] font-bold uppercase tracking-widest shadow-md shadow-primary/20 btn-haptic flex items-center gap-1">
               <span className="material-symbols-outlined text-[14px] material-icons-filled">workspace_premium</span>
               Premium
@@ -207,22 +219,24 @@ export default function App() {
       )}
 
       {/* Main View Container */}
-      <AnimatePresence mode="wait">
-        <motion.div
-          key={activeView}
-          initial={{ opacity: 0, x: 20 }}
-          animate={{ opacity: 1, x: 0 }}
-          exit={{ opacity: 0, x: -20 }}
-          transition={{ duration: 0.3, ease: [0.4, 0, 0.2, 1] }}
-          className="w-full h-full"
-        >
-          {renderActiveView()}
-        </motion.div>
-      </AnimatePresence>
+      <div className="flex-1 relative overflow-hidden bg-background">
+        <AnimatePresence mode="wait">
+          <motion.div
+            key={activeView}
+            initial={{ opacity: 0, x: 20 }}
+            animate={{ opacity: 1, x: 0 }}
+            exit={{ opacity: 0, x: -20 }}
+            transition={{ duration: 0.3, ease: [0.4, 0, 0.2, 1] }}
+            className="absolute inset-0 w-full h-full overflow-y-auto"
+          >
+            {renderActiveView()}
+          </motion.div>
+        </AnimatePresence>
+      </div>
 
       {/* iOS-style Bottom Tab Bar */}
       {showTabBar && (
-        <nav className="tab-bar px-6 py-3 flex justify-around items-center">
+        <nav className="tab-bar shrink-0 flex justify-around items-center px-6 py-3">
           <TabButton icon="travel_explore" label="Discover" isActive={activeView === 'discover' || activeView === 'profileDetail'} onClick={() => setActiveView('discover')} />
           <TabButton icon="forum" label="Chats" isActive={activeView === 'chat'} onClick={() => setActiveView('chat')} badge={store.conversations.reduce((sum, c: any) => sum + (c.unreadCount || 0), 0)} />
           <TabButton icon="person" label="Profile" isActive={activeView === 'myProfile'} onClick={() => setActiveView('myProfile')} />

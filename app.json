@@ -16,7 +16,13 @@
       "permissions": [
         "android.permission.CAMERA",
         "android.permission.RECORD_AUDIO"
-      ]
+      ],
+      "package": "com.hook.android"
+    },
+    "extra": {
+      "eas": {
+        "projectId": "c645f8ff-f13e-4193-b64e-aea5add408ab"
+      }
     }
   }
 }

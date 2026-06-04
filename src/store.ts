@@ -37,7 +37,7 @@ interface AppState {
 
   // Discover & Swiping
   fetchDiscoverProfiles: () => Promise<void>;
-  likeProfile: (profile: UserProfile) => Promise<void>;
+  likeProfile: (profile: UserProfile, isSuperLike?: boolean) => Promise<void>;
   dislikeProfile: (profile: UserProfile) => Promise<void>;
   superLikeProfile: (profile: UserProfile) => Promise<void>;
 
@@ -310,7 +310,11 @@ export const useAppStore = create<AppState>((set, get) => {
         }
       }
 
-      set({ activeView: view });
+      if (view !== 'chat') {
+        set({ activeView: view, activeChatProfile: null });
+      } else {
+        set({ activeView: view });
+      }
     },
 
     setOnboardingState: (updates) =>
@@ -545,15 +549,42 @@ export const useAppStore = create<AppState>((set, get) => {
             const otherUser = m.user_one_id === sUser.id ? m.user_two : m.user_one;
             const chatInfo = (m.chats as any)?.[0] || m.chats || {};
             const chatId = chatInfo.id;
+            
+            // Calculate a synthetic compatibility score if they matched, since we don't have the feed RPC calculation here.
+            // A match implies a high score, so we can calculate it or default to a high value.
+            const ageDiff = Math.abs((otherUser.age || 25) - (sUser.user_metadata?.age || 25));
+            let simScore = 60; // Base match score
+            if (otherUser.city === sUser.user_metadata?.city) simScore += 20;
+            if (otherUser.community === sUser.user_metadata?.community) simScore += 15;
+            if (ageDiff <= 3) simScore += 10;
+            simScore = Math.min(simScore, 99);
+
             fetchedProfiles.push({
               id: otherUser.id,
               name: otherUser.full_name,
-              imageUrl: otherUser.profile_image,
+              gender: otherUser.gender,
               city: otherUser.city,
+              imageUrl: otherUser.profile_image,
+              verificationStatus: otherUser.verification_status,
+              photos: otherUser.additional_images || [],
+              age: otherUser.age,
+              height: otherUser.height,
+              education: otherUser.education,
+              occupation: otherUser.occupation,
+              gothra: otherUser.gothra,
+              nativePlace: otherUser.native_place,
+              subCommunity: otherUser.community,
+              about: otherUser.bio,
+              marriageIntent: otherUser.relationship_intention,
+              diet: otherUser.lifestyle_preferences,
+              profileCompleted: otherUser.profile_completed,
+              compatibilityPct: simScore, // Synthetic score for chat view
+              familyFather: otherUser.father_name,
+              interests: otherUser.interests || [],
+              // Chat specific fields
               lastMessage: chatInfo.last_message || 'Tap to start conversation',
               lastMessageAt: chatInfo.last_message_at ? new Date(chatInfo.last_message_at) : null,
               unreadCount: chatId ? (unreadCountsMap[chatId] || 0) : 0,
-              familyFather: otherUser.father_name,
             } as any);
           });
 
@@ -565,10 +596,6 @@ export const useAppStore = create<AppState>((set, get) => {
           });
 
           set({ conversations: fetchedProfiles, isLoadingChats: false });
-
-          if (fetchedProfiles.length > 0 && !get().activeChatProfile) {
-            set({ activeChatProfile: fetchedProfiles[0] });
-          }
         } else {
           set({ conversations: [], isLoadingChats: false });
         }

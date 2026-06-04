@@ -25,7 +25,7 @@ export default function ProfileDetailView({ profile, onBack, onLike, onDislike, 
   };
 
   return (
-    <div className="w-full max-w-lg mx-auto bg-surface min-h-screen pb-24 md:pb-6 relative font-sans animate-fade-in">
+    <div className="w-full max-w-lg mx-auto bg-surface h-full overflow-y-auto pb-24 md:pb-6 relative font-sans animate-fade-in thin-scrollbar">
       {/* Sticky Header */}
       <header className="fixed top-0 left-0 w-full z-40 bg-gradient-to-b from-black/60 to-transparent pt-safe flex items-center justify-between p-4">
         {!isViewOnly ? (

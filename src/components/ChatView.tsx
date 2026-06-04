@@ -213,7 +213,7 @@ export default function ChatView({ onBack, onViewProfile }: ChatViewProps) {
   const recentChats = conversations.filter(c => c.lastMessage !== 'Tap to start conversation');
 
   return (
-    <div className="w-full max-w-5xl mx-auto h-[calc(100vh-140px)] md:h-[84vh] bg-surface flex border border-outline-variant/20 rounded-2xl overflow-hidden shadow-2xl relative z-10 animate-scale-in">
+    <div className="w-full max-w-5xl mx-auto h-full md:h-[84vh] bg-surface flex md:border border-outline-variant/20 md:rounded-2xl overflow-hidden md:shadow-2xl relative z-10 animate-fade-slide-up">
       
       {!isVerified && (
         <div className="absolute inset-0 z-50 bg-[#0b141a]/95 backdrop-blur-lg flex flex-col items-center justify-center p-6 text-center">
@@ -333,11 +333,11 @@ export default function ChatView({ onBack, onViewProfile }: ChatViewProps) {
       </div>
 
       {/* Right Area - Active Chat */}
-      <div className={`flex-1 flex flex-col bg-[#0b141a] relative ${activeChatProfile ? 'flex' : 'hidden md:flex'}`}>
+      <div className={`flex-1 flex flex-col bg-surface-container-lowest md:bg-surface-container relative ${activeChatProfile ? 'fixed inset-0 z-50 md:relative md:inset-auto md:z-auto flex' : 'hidden md:flex'}`}>
         {activeChatProfile ? (
           <>
-            {/* Chat Header - WhatsApp style */}
-            <header className="p-3 bg-[#202c33] border-b border-white/5 flex items-center justify-between shrink-0 z-20 shadow-md">
+            {/* Chat Header */}
+            <header className="p-3 bg-surface md:bg-surface-container-low border-b border-outline-variant/20 flex items-center justify-between shrink-0 z-20 shadow-sm">
               <div className="flex items-center gap-3">
                 <button 
                   onClick={() => setActiveChatProfile(null)} 
@@ -356,17 +356,8 @@ export default function ChatView({ onBack, onViewProfile }: ChatViewProps) {
                     {activeChatProfile.name}
                     {activeChatProfile.isVerified && <span className="material-symbols-outlined text-[#00a884] text-[14px] material-icons-filled">verified</span>}
                   </h3>
-                  <p className="text-[10px] text-gray-400 font-medium">{activeChatProfile.city} • {activeChatProfile.compatibilityPct || 85}% Match</p>
+                  <p className="text-[10px] text-on-surface-variant font-medium">{activeChatProfile.city} • {activeChatProfile.compatibilityPct || 85}% Match</p>
                 </div>
-              </div>
-              
-              <div className="flex gap-1">
-                <button className="w-9 h-9 rounded-full hover:bg-white/5 flex items-center justify-center text-gray-300 hover:text-white transition-colors">
-                  <span className="material-symbols-outlined text-lg">call</span>
-                </button>
-                <button className="w-9 h-9 rounded-full hover:bg-white/5 flex items-center justify-center text-gray-300 hover:text-white transition-colors">
-                  <span className="material-symbols-outlined text-lg">videocam</span>
-                </button>
               </div>
             </header>
 
@@ -410,7 +401,7 @@ export default function ChatView({ onBack, onViewProfile }: ChatViewProps) {
                   if (isSystem) {
                     return (
                       <div key={msg.id} className="flex justify-center my-3.5 animate-fade-slide-up">
-                        <div className="bg-[#182229] px-4 py-1.5 rounded-lg border border-white/5 text-[10px] font-semibold text-gray-400 text-center max-w-[80%] uppercase tracking-wide">
+                        <div className="bg-surface-variant px-4 py-1.5 rounded-lg border border-outline-variant/20 text-[10px] font-semibold text-on-surface-variant text-center max-w-[80%] uppercase tracking-wide">
                           {msg.text}
                         </div>
                       </div>
@@ -422,7 +413,7 @@ export default function ChatView({ onBack, onViewProfile }: ChatViewProps) {
                   return (
                     <div key={msg.id} className={`flex flex-col ${isUser ? 'items-end' : 'items-start'} animate-fade-slide-up`}>
                       {showTime && (
-                        <span className="text-[9px] font-semibold text-gray-500 self-center my-2 bg-[#182229] px-2 py-0.5 rounded border border-white/5">
+                        <span className="text-[9px] font-semibold text-on-surface-variant/60 self-center my-2 bg-surface-variant/50 px-2 py-0.5 rounded border border-outline-variant/10">
                           {formatMessageTime(msg.timestamp)}
                         </span>
                       )}
@@ -430,19 +421,19 @@ export default function ChatView({ onBack, onViewProfile }: ChatViewProps) {
                       <div
                         className={`max-w-[75%] md:max-w-[65%] px-3.5 py-2.5 text-[13.5px] md:text-sm font-normal leading-relaxed relative group rounded-2xl shadow-sm ${
                           isUser
-                            ? 'bg-[#005c4b] text-white rounded-tr-none self-end'
-                            : 'bg-[#202c33] text-gray-100 rounded-tl-none border border-white/5 self-start'
+                            ? 'bg-primary-container text-on-primary-container rounded-tr-none self-end'
+                            : 'bg-surface text-on-surface border border-outline-variant/20 rounded-tl-none self-start'
                         }`}
                       >
                         <p className="pr-12 inline break-words whitespace-pre-wrap">{msg.text}</p>
                         
                         {/* Time & Read Status - aligned inside bubble bottom right */}
                         <div className="absolute bottom-1 right-2 flex items-center gap-1 select-none pointer-events-none opacity-60">
-                          <span className="text-[9px] text-gray-300 font-sans">
+                          <span className={`text-[9px] font-sans ${isUser ? 'text-on-primary-container/70' : 'text-on-surface-variant/70'}`}>
                             {msg.timestamp.toLocaleTimeString([], { hour: '2-digit', minute: '2-digit', hour12: false })}
                           </span>
                           {isUser && (
-                            <span className={msg.isRead ? 'text-[#53bdeb]' : 'text-gray-300'}>
+                            <span className={msg.isRead ? 'text-primary' : 'text-on-primary-container/60'}>
                               <span className="material-symbols-outlined text-[14px] material-icons-filled">
                                 {msg.isRead ? 'done_all' : 'check'}
                               </span>
@@ -456,10 +447,10 @@ export default function ChatView({ onBack, onViewProfile }: ChatViewProps) {
               )}
               {isTyping && (
                 <div className="flex items-start animate-fade-slide-up">
-                  <div className="bg-[#202c33] rounded-2xl rounded-tl-none border border-white/5 px-4 py-3 flex gap-1 items-center h-9">
-                    <span className="w-1.5 h-1.5 bg-gray-400 rounded-full animate-bounce" style={{ animationDelay: '0ms' }} />
-                    <span className="w-1.5 h-1.5 bg-gray-400 rounded-full animate-bounce" style={{ animationDelay: '150ms' }} />
-                    <span className="w-1.5 h-1.5 bg-gray-400 rounded-full animate-bounce" style={{ animationDelay: '300ms' }} />
+                  <div className="bg-surface rounded-2xl rounded-tl-none border border-outline-variant/20 px-4 py-3 flex gap-1 items-center h-9">
+                    <span className="w-1.5 h-1.5 bg-on-surface-variant/50 rounded-full animate-bounce" style={{ animationDelay: '0ms' }} />
+                    <span className="w-1.5 h-1.5 bg-on-surface-variant/50 rounded-full animate-bounce" style={{ animationDelay: '150ms' }} />
+                    <span className="w-1.5 h-1.5 bg-on-surface-variant/50 rounded-full animate-bounce" style={{ animationDelay: '300ms' }} />
                   </div>
                 </div>
               )}
@@ -467,9 +458,9 @@ export default function ChatView({ onBack, onViewProfile }: ChatViewProps) {
             </div>
 
             {/* Input Area */}
-            <div className="p-3 bg-[#202c33] shrink-0 z-20 border-t border-white/5">
-              <div className="flex items-end gap-2 bg-[#2a3942] rounded-xl p-1.5 border border-transparent focus-within:border-[#00a884]/30 focus-within:shadow-[0_0_8px_rgba(0,168,132,0.15)] transition-all">
-                <button className="w-9 h-9 shrink-0 flex items-center justify-center text-gray-300 hover:text-white rounded-full transition-colors mb-0.5">
+            <div className="p-3 bg-surface md:bg-surface-container-low shrink-0 z-20 border-t border-outline-variant/20 pb-4 md:pb-3">
+              <div className="flex items-end gap-2 bg-surface-container rounded-xl p-1.5 border border-outline-variant/20 focus-within:border-primary/50 focus-within:shadow-[0_0_8px_rgba(var(--color-primary-rgb),0.15)] transition-all">
+                <button className="w-9 h-9 shrink-0 flex items-center justify-center text-on-surface-variant hover:text-primary rounded-full transition-colors mb-0.5">
                   <span className="material-symbols-outlined text-[20px]">add_circle</span>
                 </button>
                 <input
@@ -478,12 +469,12 @@ export default function ChatView({ onBack, onViewProfile }: ChatViewProps) {
                   onChange={handleInputChange}
                   onKeyDown={handleKeyPress}
                   placeholder="Type a message..."
-                  className="flex-1 bg-transparent text-sm font-medium text-white placeholder-gray-400 focus:outline-none min-h-[38px] px-2 pb-0.5"
+                  className="flex-1 bg-transparent text-sm font-medium text-on-surface placeholder-on-surface-variant/50 focus:outline-none min-h-[38px] px-2 pb-0.5"
                 />
                 <button
                   onClick={handleSend}
                   disabled={!inputText.trim()}
-                  className="w-9 h-9 shrink-0 flex items-center justify-center bg-[#00a884] text-white rounded-full disabled:opacity-40 disabled:bg-[#202c33] disabled:text-gray-400 transition-all mb-0.5"
+                  className="w-9 h-9 shrink-0 flex items-center justify-center bg-primary text-on-primary rounded-full disabled:opacity-40 disabled:bg-surface-variant disabled:text-on-surface-variant transition-all mb-0.5"
                 >
                   <span className="material-symbols-outlined text-[18px] material-icons-filled ml-0.5">send</span>
                 </button>

@@ -207,20 +207,24 @@ export default function DiscoverView({
             </div>
 
             <div
-              className="absolute bottom-0 left-0 w-full p-6 pt-24 bg-gradient-to-t from-[rgba(0,0,0,0.9)] via-[rgba(0,0,0,0.6)] to-transparent z-10 flex flex-col justify-end pointer-events-none select-none"
+              className="absolute bottom-0 left-0 w-full p-4 pt-20 bg-gradient-to-t from-[rgba(0,0,0,0.95)] via-[rgba(0,0,0,0.6)] to-transparent z-10 flex flex-col justify-end pointer-events-none select-none"
             >
-              <div className="inline-flex items-center gap-1 bg-tertiary-container text-on-tertiary-container px-3 py-1.5 rounded-full self-start mb-3 backdrop-blur-md select-none">
-                <span className="material-symbols-outlined text-xs material-icons-filled">favorite</span>
-                <span className="text-xs font-bold font-sans tracking-wide">{profile.compatibilityPct}% Compatibility</span>
-              </div>
-              <div className="mb-2">
-                <h2 className="text-3xl font-bold text-[#ffffff] flex items-center gap-1.5 tracking-tight">
-                  {profile.name.split(' ')[0]}, {profile.age}
-                  {profile.isVerified && <span className="material-symbols-outlined text-primary text-xl material-icons-filled shadow-sm">verified</span>}
-                </h2>
-                <p className="text-sm text-[#e0e0e0] font-medium mt-1">
-                  {profile.occupation} • {profile.city}
-                </p>
+              <div className="flex items-end justify-between w-full mb-2">
+                <div className="flex flex-col">
+                  <h2 className="text-3xl font-bold text-[#ffffff] flex items-center gap-1.5 tracking-tight">
+                    {profile.name.split(' ')[0]}, {profile.age}
+                    {profile.isVerified && <span className="material-symbols-outlined text-primary text-xl material-icons-filled shadow-sm">verified</span>}
+                  </h2>
+                  <p className="text-sm text-[#e0e0e0] font-medium mt-1">
+                    {profile.occupation} • {profile.city}
+                  </p>
+                </div>
+
+                {/* Circular compatibility score */}
+                <div className="flex flex-col items-center justify-center w-[52px] h-[52px] rounded-full bg-tertiary-container/90 backdrop-blur-md shadow-lg border border-white/10 shrink-0 select-none">
+                  <span className="text-[13px] font-black text-on-tertiary-container leading-none tracking-tighter">{profile.compatibilityPct}%</span>
+                  <span className="material-symbols-outlined text-[10px] text-primary material-icons-filled mt-0.5">favorite</span>
+                </div>
               </div>
 
               <div className="flex justify-between items-center mt-3 border-t border-[rgba(255,255,255,0.1)] pt-3">
@@ -239,9 +243,9 @@ export default function DiscoverView({
   };
 
   return (
-    <main className="w-full max-w-md mx-auto flex flex-col items-center justify-start pb-4 md:pb-6 font-sans animate-fade-in relative z-10 h-full">
+    <main className="w-full max-w-md mx-auto flex flex-col items-center justify-start font-sans animate-fade-in relative z-10 h-full">
       {/* Horizontal Scrollable Filters Bar */}
-      <section className="w-full flex gap-2 overflow-x-auto no-scrollbar py-2.5 mb-4 border-b border-white/5 shrink-0 px-4">
+      <section className="w-full flex gap-2 overflow-x-auto no-scrollbar py-1 border-b border-white/5 shrink-0 px-4">
         <button
           onClick={() => setShowFilterModal(true)}
           className="pill-selector border-white/10 text-on-surface hover:text-white shrink-0"
@@ -260,7 +264,7 @@ export default function DiscoverView({
       </section>
 
       {/* Discovery Active Deck Screen */}
-      <div className="relative w-full flex-1 min-h-0 mb-4 md:mb-6 px-4">
+      <div className="relative w-full flex-1 min-h-0 px-2 mt-0">
         {isLoadingProfiles ? (
           <div className="absolute inset-0 rounded-2xl skeleton-pulse skeleton-card shadow-lg" />
         ) : !activeProfile ? (
@@ -292,7 +296,7 @@ export default function DiscoverView({
       </div>
 
       {/* Bottom Action Bar - Below card stack */}
-      <section className="w-full flex justify-center items-center gap-5 md:gap-6 py-2 px-4 z-40 shrink-0">
+      <section className="w-full shrink-0 flex justify-center items-center gap-5 md:gap-6 py-2 px-4 z-40 bg-background">
         <button
           disabled={!activeProfile || isLoadingProfiles}
           onClick={triggerDislike}
@@ -303,14 +307,14 @@ export default function DiscoverView({
         <button
           disabled={!activeProfile || isLoadingProfiles}
           onClick={triggerSuperLike}
-          className="w-12 h-12 rounded-full glass-card border border-white/10 flex justify-center items-center text-secondary hover:bg-secondary/10 hover:border-secondary/30 transition-all active:scale-90 shadow-lg disabled:opacity-40 disabled:cursor-not-allowed btn-haptic"
+          className="w-12 h-12 rounded-full glass-card border border-white/10 flex justify-center items-center text-yellow-500 hover:bg-yellow-500/10 hover:border-yellow-500/30 transition-all active:scale-90 shadow-lg disabled:opacity-40 disabled:cursor-not-allowed btn-haptic"
         >
           <span className="material-symbols-outlined text-2xl material-icons-filled">star</span>
         </button>
         <button
           disabled={!activeProfile || isLoadingProfiles}
           onClick={triggerLike}
-          className="w-14 h-14 rounded-full glass-card border border-white/10 flex justify-center items-center text-success hover:bg-success/10 hover:border-success/30 transition-all active:scale-90 shadow-[0_0_20px_rgba(40,199,111,0.2)] disabled:opacity-40 disabled:cursor-not-allowed btn-haptic"
+          className="w-14 h-14 rounded-full glass-card border border-white/10 flex justify-center items-center text-primary hover:bg-primary/10 hover:border-primary/30 transition-all active:scale-90 shadow-[0_0_20px_rgba(73,75,214,0.2)] disabled:opacity-40 disabled:cursor-not-allowed btn-haptic"
         >
           <span className="material-symbols-outlined text-3xl material-icons-filled">favorite</span>
         </button>
