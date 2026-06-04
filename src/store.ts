@@ -17,6 +17,7 @@ interface AppState {
   matchModalUser: UserProfile | null;
   globalAlert: string | null;
   isUpgraded: boolean;
+  theme: 'light' | 'dark';
   onboardingState: OnboardingState;
   discoverFilters: DiscoverFilters;
 
@@ -45,6 +46,7 @@ interface AppState {
   fetchConversations: () => void;
   setActiveChatProfile: (profile: UserProfile | null) => void;
   markMessagesAsRead: (chatId: string) => Promise<void>;
+  toggleTheme: () => void;
 
   // Internal
   handleAuthChange: (sUser: SupabaseUser | null) => Promise<void>;
@@ -107,6 +109,7 @@ export const useAppStore = create<AppState>((set, get) => {
     matchModalUser: null,
     globalAlert: null,
     isUpgraded: false,
+    theme: 'light',
     isLoadingProfiles: false,
     isLoadingChats: false,
     onboardingState: { ...defaultOnboardingState },
@@ -272,7 +275,7 @@ export const useAppStore = create<AppState>((set, get) => {
         set({ authLoading: false });
 
         // Set up real-time listener for this user
-        profileSubscription = supabase.channel(`public:users:id=eq.${sUser.id}`)
+        profileSubscription = supabase.channel(`public:users:id=eq.${sUser.id}-${Date.now()}`)
           .on('postgres_changes', { event: 'UPDATE', schema: 'public', table: 'users', filter: `id=eq.${sUser.id}` }, (payload) => {
              // Re-run the auth change to sync logic
              get().handleAuthChange(sUser);
@@ -588,14 +591,28 @@ export const useAppStore = create<AppState>((set, get) => {
             } as any);
           });
 
+          // Deduplicate based on profile ID (in case of duplicate match records)
+          const uniqueProfilesMap = new Map();
+          fetchedProfiles.forEach(p => {
+            if (!uniqueProfilesMap.has(p.id)) {
+              uniqueProfilesMap.set(p.id, p);
+            } else {
+              const existing = uniqueProfilesMap.get(p.id);
+              if (p.lastMessageAt && (!existing.lastMessageAt || p.lastMessageAt > existing.lastMessageAt)) {
+                uniqueProfilesMap.set(p.id, p);
+              }
+            }
+          });
+          const deduplicatedProfiles = Array.from(uniqueProfilesMap.values());
+
           // Sort by last message time
-          fetchedProfiles.sort((a: any, b: any) => {
+          deduplicatedProfiles.sort((a: any, b: any) => {
             if (!a.lastMessageAt) return 1;
             if (!b.lastMessageAt) return -1;
             return b.lastMessageAt.getTime() - a.lastMessageAt.getTime();
           });
 
-          set({ conversations: fetchedProfiles, isLoadingChats: false });
+          set({ conversations: deduplicatedProfiles, isLoadingChats: false });
         } else {
           set({ conversations: [], isLoadingChats: false });
         }
@@ -603,7 +620,7 @@ export const useAppStore = create<AppState>((set, get) => {
 
       await fetchChats();
 
-      conversationsSubscription = supabase.channel(`public:matches-and-chats`)
+      conversationsSubscription = supabase.channel(`public:matches-and-chats-${Date.now()}`)
         .on('postgres_changes', { event: '*', schema: 'public', table: 'matches' }, () => {
           fetchChats();
         })
@@ -630,6 +647,11 @@ export const useAppStore = create<AppState>((set, get) => {
       } catch (err) {
         console.error('Error marking messages as read:', err);
       }
+    },
+
+    toggleTheme: () => {
+      const currentTheme = get().theme;
+      set({ theme: currentTheme === 'light' ? 'dark' : 'light' });
     },
 
     setActiveChatProfile: (profile) => set({ activeChatProfile: profile }),

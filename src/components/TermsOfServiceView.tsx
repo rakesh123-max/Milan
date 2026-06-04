@@ -1,6 +1,12 @@
+import React from 'react';
+import { View, Text, ScrollView, TouchableOpacity, StyleSheet } from 'react-native';
+import { Ionicons } from '@expo/vector-icons';
 import { useAppStore } from '../store';
+import { useTheme } from '../theme';
 
 export default function TermsOfServiceView() {
+  const colors = useTheme();
+  const s = React.useMemo(() => useStyles(colors), [colors]);
   const store = useAppStore();
 
   const handleBack = () => {
@@ -17,104 +23,123 @@ export default function TermsOfServiceView() {
 
   const sections = [
     {
-      icon: 'date_range',
+      icon: 'calendar-outline',
       title: 'Minimum Age Requirement (18+)',
       content: 'Hook is designed exclusively for marriage matchmaking and mature relationship discovery. You must be strictly 18 years of age or older to register an account, utilize the app, or swipe on profiles. By signing up, you represent and warrant that you meet this requirement. Any account discovered to be operated by a minor will be immediately deleted.'
     },
     {
-      icon: 'gavel',
+      icon: 'hammer-outline',
       title: 'Fake Information Prohibition',
       content: 'All profile fields (including Gothra, sub-community, career, and income) must be accurate, truthful, and representative of your real-world identity. Providing intentionally misleading, exaggerated, or false information is strictly prohibited. Falsified details compromise community trust and will lead to an immediate ban.'
     },
     {
-      icon: 'person_search',
+      icon: 'person-outline',
       title: 'Impersonation & Catfishing Ban',
       content: 'Impersonating another person, creating fake accounts, or engaging in "catfishing" (using photos that are not of yourself or fabricating an identity) is an absolute violation of our community standards. We enforce strict live selfie comparison logic to ensure you match your uploaded documentation.'
     },
     {
-      icon: 'block',
+      icon: 'close-circle-outline',
       title: 'Harassment & Abuse Policy',
       content: 'Hook maintains a zero-tolerance policy against cyberbullying, harassment, hate speech, stalking, unsolicited offensive media, threats, or abuse of any kind. You must treat all matched partners with absolute respect. Reporting a user for abusive behavior initiates a swift review, and verified harassment will result in permanent banishment.'
     },
     {
-      icon: 'verified_user',
+      icon: 'shield-checkmark-outline',
       title: 'Identity Verification Requirements',
       content: 'To unlock discover feeds, mutual matching, and messaging, all users are required to submit a valid government ID (Front & Back) and a live webcam selfie. Feeds are only accessible to accounts whose identities have been manually reviewed and verified by Hook administrators. This ensures an authentic, secure environment.'
     },
     {
-      icon: 'sentiment_very_dissatisfied',
+      icon: 'sad-outline',
       title: 'Account Suspension & Bans',
       content: 'Hook reserves the absolute right to suspend, terminate, or permanently disable your account at any time if you violate these Terms of Service. If an account is suspended or banned for severe safety breaches (such as harassment or identity fraud), the user will be blacklisted from re-signing up, and all match associations will be permanently dissolved.'
     },
     {
-      icon: 'admin_panel_settings',
+      icon: 'cog-outline',
       title: 'Moderation & Administrative Rights',
       content: 'Hook administrators reserve full executive rights to audit, review, hide, or delete profiles that fail to meet our community standard. We reserve the right to reject submitted verification documents if they are blurry, suspicious, or do not match the live selfie, with or without notice.'
     },
     {
-      icon: 'copyright',
+      icon: 'business-outline',
       title: 'Platform Ownership',
       content: 'The Hook application, codebase, visual designs, brand names, and platform services are the sole property of our company. You agree not to copy, reverse-engineer, scrape, or maliciously flood the API endpoints of our services.'
     }
   ];
 
   return (
-    <div className="w-full min-h-screen bg-background text-on-background py-8 px-4 font-sans relative overflow-y-auto no-scrollbar pb-32">
-      {/* Background decoration */}
-      <div className="absolute top-0 left-1/2 -translate-x-1/2 w-full max-w-lg h-[400px] bg-gradient-to-b from-primary/10 to-transparent pointer-events-none blur-3xl z-0" />
-
-      <div className="relative z-10 w-full max-w-2xl mx-auto stagger-children">
+    <View style={s.container}>
+      <ScrollView contentContainerStyle={s.content}>
+        
         {/* Header */}
-        <div className="flex items-center justify-between mb-8">
-          <button
-            onClick={handleBack}
-            className="btn-haptic flex items-center gap-1.5 text-on-surface-variant hover:text-white text-xs font-bold bg-surface-container/60 hover:bg-surface-container border border-white/5 px-4 py-2.5 rounded-xl transition-all"
-          >
-            <span className="material-symbols-outlined text-base">arrow_back</span>
-            Back
-          </button>
-          <span className="text-[10px] font-bold text-primary uppercase tracking-widest bg-primary/10 border border-primary/20 px-3 py-1 rounded-full">
-            Version 1.0.0
-          </span>
-        </div>
+        <View style={s.headerRow}>
+          <TouchableOpacity onPress={handleBack} style={s.backBtn}>
+            <Ionicons name="arrow-back" size={16} color={colors.onSurfaceVariant} style={{ marginRight: 6 }} />
+            <Text style={s.backText}>Back</Text>
+          </TouchableOpacity>
+          <View style={s.versionBadge}>
+            <Text style={s.versionText}>VERSION 1.0.0</Text>
+          </View>
+        </View>
 
         {/* Title Section */}
-        <div className="text-center mb-10">
-          <div className="w-14 h-14 mx-auto bg-primary/10 rounded-2xl flex items-center justify-center mb-4 border border-primary/20 shadow-lg shadow-primary/5">
-            <span className="material-symbols-outlined text-primary text-2xl material-icons-filled">gavel</span>
-          </div>
-          <h1 className="text-2xl md:text-3xl font-black text-white tracking-tight mb-2">Terms of Service</h1>
-          <p className="text-xs text-on-surface-variant max-w-md mx-auto leading-relaxed">
+        <View style={s.titleSection}>
+          <View style={s.iconBox}>
+            <Ionicons name="hammer" size={24} color={colors.primary} />
+          </View>
+          <Text style={s.mainTitle}>Terms of Service</Text>
+          <Text style={s.mainSub}>
             By accessing Hook, you join a sacred community. These terms outline our mutual agreement and community rules.
-          </p>
-        </div>
+          </Text>
+        </View>
 
         {/* TOS Sections */}
-        <div className="space-y-4">
+        <View style={s.sectionsWrap}>
           {sections.map((section, index) => (
-            <div key={index} className="glass-card rounded-2xl p-5 border border-white/5 transition-all duration-300 hover:border-primary/15 hover:bg-surface-container/20">
-              <div className="flex items-center gap-3 mb-3">
-                <div className="w-8 h-8 rounded-xl bg-primary/10 flex items-center justify-center shrink-0 border border-primary/15">
-                  <span className="material-symbols-outlined text-primary text-lg">{section.icon}</span>
-                </div>
-                <h3 className="text-sm font-bold text-white tracking-wide">{section.title}</h3>
-              </div>
-              <p className="text-xs text-on-surface-variant leading-relaxed font-medium pl-11">
-                {section.content}
-              </p>
-            </div>
+            <View key={index} style={s.sectionCard}>
+              <View style={s.sectionHeader}>
+                <View style={s.sectionIconBox}>
+                  <Ionicons name={section.icon as any} size={18} color={colors.primary} />
+                </View>
+                <Text style={s.sectionTitle}>{section.title}</Text>
+              </View>
+              <Text style={s.sectionContent}>{section.content}</Text>
+            </View>
           ))}
-        </div>
+        </View>
 
         {/* Legal Acknowledgment */}
-        <div className="mt-8 p-4 bg-tertiary-container/5 border border-tertiary/15 rounded-2xl flex gap-3.5">
-          <span className="material-symbols-outlined text-tertiary text-xl mt-0.5">policy</span>
-          <div className="text-[10px] leading-relaxed text-on-surface-variant font-medium">
-            <span className="font-bold text-white block mb-0.5">Enforceable Legal Agreement</span>
-            These Terms of Service constitute a legally binding agreement between you and Hook. Failing to comply with these rules constitutes a breach of contract and will result in immediate, irreversible suspension.
-          </div>
-        </div>
-      </div>
-    </div>
+        <View style={s.disclaimerBox}>
+          <Ionicons name="document-text" size={20} color={colors.tertiary} style={{ marginRight: 12, marginTop: 2 }} />
+          <View style={{ flex: 1 }}>
+            <Text style={s.disclaimerTitle}>Enforceable Legal Agreement</Text>
+            <Text style={s.disclaimerText}>
+              These Terms of Service constitute a legally binding agreement between you and Hook. Failing to comply with these rules constitutes a breach of contract and will result in immediate, irreversible suspension.
+            </Text>
+          </View>
+        </View>
+
+      </ScrollView>
+    </View>
   );
 }
+
+const useStyles = (colors: any) => StyleSheet.create({
+  container: { flex: 1, backgroundColor: colors.background },
+  content: { padding: 16, paddingBottom: 100 },
+  headerRow: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', marginBottom: 32, marginTop: 16 },
+  backBtn: { flexDirection: 'row', alignItems: 'center', backgroundColor: 'rgba(0,0,0,0.05)', paddingHorizontal: 16, paddingVertical: 10, borderRadius: 12, borderWidth: 1, borderColor: 'rgba(0,0,0,0.05)' },
+  backText: { color: colors.onSurfaceVariant, fontSize: 12, fontWeight: '700' },
+  versionBadge: { backgroundColor: 'rgba(255,126,95,0.1)', borderWidth: 1, borderColor: 'rgba(255,126,95,0.2)', paddingHorizontal: 12, paddingVertical: 4, borderRadius: 9999 },
+  versionText: { color: colors.primary, fontSize: 10, fontWeight: '700', letterSpacing: 1 },
+  titleSection: { alignItems: 'center', marginBottom: 40 },
+  iconBox: { width: 56, height: 56, borderRadius: 16, backgroundColor: 'rgba(255,126,95,0.1)', borderWidth: 1, borderColor: 'rgba(255,126,95,0.2)', alignItems: 'center', justifyContent: 'center', marginBottom: 16 },
+  mainTitle: { fontSize: 28, fontWeight: '900', color: colors.white, marginBottom: 8, letterSpacing: -0.5 },
+  mainSub: { fontSize: 12, color: colors.onSurfaceVariant, textAlign: 'center', lineHeight: 18, maxWidth: 300 },
+  sectionsWrap: { gap: 16 },
+  sectionCard: { backgroundColor: colors.surface, borderRadius: 16, padding: 20, borderWidth: 1, borderColor: colors.borderLight },
+  sectionHeader: { flexDirection: 'row', alignItems: 'center', marginBottom: 12 },
+  sectionIconBox: { width: 32, height: 32, borderRadius: 10, backgroundColor: 'rgba(255,126,95,0.1)', borderWidth: 1, borderColor: 'rgba(255,126,95,0.15)', alignItems: 'center', justifyContent: 'center', marginRight: 12 },
+  sectionTitle: { fontSize: 14, fontWeight: '700', color: colors.white, letterSpacing: 0.5 },
+  sectionContent: { fontSize: 12, color: colors.onSurfaceVariant, lineHeight: 20, fontWeight: '500', paddingLeft: 44 },
+  disclaimerBox: { marginTop: 32, padding: 16, backgroundColor: 'rgba(192,193,255,0.05)', borderWidth: 1, borderColor: 'rgba(192,193,255,0.15)', borderRadius: 16, flexDirection: 'row' },
+  disclaimerTitle: { fontSize: 12, fontWeight: '700', color: colors.white, marginBottom: 4 },
+  disclaimerText: { fontSize: 10, color: colors.onSurfaceVariant, lineHeight: 16, fontWeight: '500' }
+});

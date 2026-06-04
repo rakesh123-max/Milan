@@ -1,14 +1,20 @@
-import { useState, useEffect } from 'react';
-import { motion, AnimatePresence } from 'motion/react';
+import React from 'react';
+import { useState } from 'react';
+import { View, Text, StyleSheet, ImageBackground, TouchableOpacity, TextInput, ActivityIndicator, KeyboardAvoidingView, Platform, ScrollView } from 'react-native';
 import { supabase } from '../supabase';
 import { useAppStore } from '../store';
+import { SafeAreaView } from 'react-native-safe-area-context';
+import { Ionicons } from '@expo/vector-icons';
+import { useTheme } from '../theme';
 
 interface SplashViewProps {
   onLoginSuccess: () => void;
-  onExploreDemo?: () => void; // Keeping for layout structure but removing actual mock data usage
+  onExploreDemo?: () => void;
 }
 
 export default function SplashView({ onLoginSuccess }: SplashViewProps) {
+  const colors = useTheme();
+  const s = React.useMemo(() => useStyles(colors), [colors]);
   const store = useAppStore();
   const [showAuthModal, setShowAuthModal] = useState(false);
   const [authMode, setAuthMode] = useState<'login' | 'signup'>('login');
@@ -18,28 +24,6 @@ export default function SplashView({ onLoginSuccess }: SplashViewProps) {
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState('');
   const [shakeError, setShakeError] = useState(false);
-  
-  const [stats, setStats] = useState(0);
-
-  // Animated stats counter
-  useEffect(() => {
-    let start = 0;
-    const target = 12450;
-    const duration = 2000;
-    const increment = target / (duration / 16);
-    
-    const timer = setInterval(() => {
-      start += increment;
-      if (start >= target) {
-        setStats(target);
-        clearInterval(timer);
-      } else {
-        setStats(Math.floor(start));
-      }
-    }, 16);
-    
-    return () => clearInterval(timer);
-  }, []);
 
   const triggerError = (msg: string) => {
     setError(msg);
@@ -47,8 +31,7 @@ export default function SplashView({ onLoginSuccess }: SplashViewProps) {
     setTimeout(() => setShakeError(false), 500);
   };
 
-  const handleAuth = async (e: React.FormEvent) => {
-    e.preventDefault();
+  const handleAuth = async () => {
     if (!email || !password) {
       triggerError('Please enter both email and password.');
       return;
@@ -104,205 +87,169 @@ export default function SplashView({ onLoginSuccess }: SplashViewProps) {
   };
 
   return (
-    <div className="relative w-full h-screen overflow-hidden bg-background font-sans">
-      {/* Dynamic Background */}
-      <motion.div
-        initial={{ scale: 1.1, opacity: 0 }}
-        animate={{ scale: 1, opacity: 1 }}
-        transition={{ duration: 1.5, ease: "easeOut" }}
-        className="absolute inset-0"
-      >
-        <div className="absolute inset-0 bg-[url('https://images.unsplash.com/photo-1583391733956-3750e0ff4e8b?q=80&w=1080&auto=format&fit=crop')] bg-cover bg-center opacity-40 mix-blend-luminosity animate-subtle-zoom" />
-        <div className="absolute inset-0 hero-overlay" />
-      </motion.div>
-
-      {/* Main Content */}
-      <div className="relative z-10 w-full h-full flex flex-col items-center justify-between py-12 px-6">
-        
-        {/* Header - Staggered entrance */}
-        <motion.div 
-          initial="hidden"
-          animate="visible"
-          variants={{
-            hidden: { opacity: 0 },
-            visible: { opacity: 1, transition: { staggerChildren: 0.2 } }
-          }}
-          className="text-center mt-[15vh]"
+    <ImageBackground
+      source={{ uri: 'https://images.unsplash.com/photo-1583391733956-3750e0ff4e8b?q=80&w=1080&auto=format&fit=crop' }}
+      style={s.bgImage}
+      imageStyle={{ opacity: 0.4 }}
+    >
+      <SafeAreaView style={{ flex: 1 }}>
+        <KeyboardAvoidingView 
+          behavior={Platform.OS === 'ios' ? 'padding' : 'height'}
+          style={{ flex: 1 }}
         >
-          <motion.div 
-            variants={{ hidden: { opacity: 0, y: -20 }, visible: { opacity: 1, y: 0 } }}
-            className="w-20 h-20 mx-auto rounded-3xl bg-primary/20 backdrop-blur-md flex items-center justify-center border border-primary/30 mb-6 shadow-[0_0_40px_rgba(192,193,255,0.15)]"
+          <ScrollView 
+            contentContainerStyle={s.container} 
+            style={{ flex: 1, width: '100%' }}
+            keyboardShouldPersistTaps="handled"
           >
-            <span className="material-symbols-outlined text-primary text-4xl material-icons-filled">volunteer_activism</span>
-          </motion.div>
-          
-          <motion.h1 
-            variants={{ hidden: { opacity: 0, y: 20 }, visible: { opacity: 1, y: 0 } }}
-            className="text-4xl md:text-5xl font-black text-white tracking-tight mb-4"
-          >
-            Hook - <span className="text-primary">Marwadi Dating</span>
-          </motion.h1>
-          
-          <motion.p 
-            variants={{ hidden: { opacity: 0, y: 20 }, visible: { opacity: 1, y: 0 } }}
-            className="text-sm md:text-base text-on-surface-variant max-w-[280px] mx-auto font-medium leading-relaxed"
-          >
-            Curated matchmaking for the modern Marwadi community. Authentic, Verified, and Private.
-          </motion.p>
-        </motion.div>
-
-        {/* Bottom Actions */}
-        <div className="w-full max-w-sm space-y-6 animate-fade-slide-up" style={{ animationDelay: '0.8s' }}>
-          
-          {/* Stats Ticker */}
-          <div className="text-center pb-4 border-b border-white/10">
-            <p className="text-primary text-xl font-black font-mono tracking-tight">{stats.toLocaleString()}+</p>
-            <p className="text-[10px] text-on-surface-variant uppercase font-bold tracking-widest mt-0.5">Verified Profiles</p>
-          </div>
-
-          <div className="space-y-3">
-            <button
-              onClick={() => { setAuthMode('signup'); setShowAuthModal(true); }}
-              className="w-full btn-primary btn-haptic text-sm py-4 rounded-xl"
-            >
-              Create Account
-            </button>
+          {/* Header */}
+          <View style={s.headerSection}>
+            <View style={s.logoBox}>
+              <Ionicons name="heart" size={36} color={colors.primary} />
+            </View>
             
-            <button
-              onClick={() => { setAuthMode('login'); setShowAuthModal(true); }}
-              className="w-full btn-ghost btn-haptic text-sm py-4 rounded-xl"
-            >
-              Sign In
-            </button>
-          </div>
-
-          <p className="text-center text-[10px] text-on-surface-variant font-medium opacity-60">
-            By continuing, you agree to our{' '}
-            <button
-              onClick={() => store.setActiveView('termsOfService')}
-              className="text-primary hover:underline font-bold bg-transparent border-none p-0 cursor-pointer inline-block"
-            >
-              Terms of Service
-            </button>{' '}
-            and{' '}
-            <button
-              onClick={() => store.setActiveView('privacyPolicy')}
-              className="text-primary hover:underline font-bold bg-transparent border-none p-0 cursor-pointer inline-block"
-            >
-              Privacy Policy
-            </button>.
-          </p>
-        </div>
-      </div>
-
-      {/* Auth Bottom Sheet */}
-      <AnimatePresence>
-        {showAuthModal && (
-          <>
-            <motion.div
-              initial={{ opacity: 0 }}
-              animate={{ opacity: 1 }}
-              exit={{ opacity: 0 }}
-              className="bottom-sheet-overlay"
-              onClick={() => setShowAuthModal(false)}
-            />
+            <Text style={s.title}>
+              Hook - <Text style={s.titleAccent}>Marwadi Dating</Text>
+            </Text>
             
-            <motion.div
-              initial={{ y: '100%' }}
-              animate={{ y: 0 }}
-              exit={{ y: '100%' }}
-              transition={{ type: 'spring', damping: 25, stiffness: 200 }}
-              className="bottom-sheet p-6 pt-2 h-[80vh] flex flex-col rounded-t-[32px] bg-surface border-t border-white/10"
-            >
-              <div className="bottom-sheet-handle w-12 h-1.5 bg-white/20 mb-8" />
-              
-              <div className="flex justify-between items-center mb-8">
-                <h2 className="text-2xl font-black text-white">
-                  {authMode === 'login' ? 'Welcome Back' : 'Join the Community'}
-                </h2>
-                <button onClick={() => setShowAuthModal(false)} className="w-8 h-8 rounded-full bg-white/5 flex items-center justify-center text-on-surface-variant btn-haptic">
-                  <span className="material-symbols-outlined text-sm">close</span>
-                </button>
-              </div>
+            <Text style={s.subtitle}>
+              Curated matchmaking for the modern Marwadi community. Authentic, Verified, and Private.
+            </Text>
+          </View>
 
-              {/* Error Alert */}
-              <AnimatePresence>
-                {error && (
-                  <motion.div 
-                    initial={{ opacity: 0, height: 0 }} 
-                    animate={{ opacity: 1, height: 'auto' }} 
-                    exit={{ opacity: 0, height: 0 }}
-                    className={`bg-error/10 border border-error/20 rounded-xl p-3 mb-6 text-error text-xs font-semibold flex gap-2 items-center ${shakeError ? 'animate-shake-error' : ''}`}
-                  >
-                    <span className="material-symbols-outlined text-sm">error</span>
-                    {error}
-                  </motion.div>
-                )}
-              </AnimatePresence>
+          {/* Bottom Action Area */}
+          <View style={s.bottomSection}>
+            {!showAuthModal ? (
+              <View style={s.ctaContainer}>
+                <View style={s.statsRow}>
+                  <View style={s.statItem}>
+                    <Text style={s.statValue}>12K+</Text>
+                    <Text style={s.statLabel}>PROFILES</Text>
+                  </View>
+                  <View style={s.statDivider} />
+                  <View style={s.statItem}>
+                    <Text style={s.statValue}>100%</Text>
+                    <Text style={s.statLabel}>VERIFIED</Text>
+                  </View>
+                </View>
 
-              <form onSubmit={handleAuth} className="space-y-5 flex-1 overflow-y-auto thin-scrollbar pb-safe">
-                <div className="input-group-float">
-                  <input
-                    type="email"
-                    value={email}
-                    onChange={(e) => setEmail(e.target.value)}
-                    placeholder=" "
-                    className="input-premium h-14 bg-surface-container-high border-white/10"
-                    autoComplete="email"
-                  />
-                  <label>Email Address</label>
-                </div>
-                
-                <div className="input-group-float">
-                  <input
-                    type="password"
-                    value={password}
-                    onChange={(e) => setPassword(e.target.value)}
-                    placeholder=" "
-                    className="input-premium h-14 bg-surface-container-high border-white/10"
-                    autoComplete={authMode === 'login' ? 'current-password' : 'new-password'}
-                  />
-                  <label>Password</label>
-                </div>
+                <TouchableOpacity 
+                  onPress={() => setShowAuthModal(true)}
+                  style={s.ctaButton}
+                >
+                  <Text style={s.ctaButtonText}>Continue with Email</Text>
+                </TouchableOpacity>
+
+                <Text style={s.disclaimer}>
+                  By continuing, you agree to our Terms of Service and Privacy Policy.
+                </Text>
+              </View>
+            ) : (
+              <View style={s.authModal}>
+                <View style={s.authHeader}>
+                  <Text style={s.authTitle}>
+                    {authMode === 'login' ? 'Welcome Back' : 'Create Account'}
+                  </Text>
+                  <TouchableOpacity onPress={() => setShowAuthModal(false)}>
+                    <Ionicons name="close" size={24} color={colors.onSurfaceVariant} />
+                  </TouchableOpacity>
+                </View>
+
+                <TextInput
+                  value={email}
+                  onChangeText={setEmail}
+                  placeholder="Email Address"
+                  placeholderTextColor={colors.onSurfaceVariant}
+                  autoCapitalize="none"
+                  keyboardType="email-address"
+                  style={s.input}
+                />
+
+                <TextInput
+                  value={password}
+                  onChangeText={setPassword}
+                  placeholder="Password"
+                  placeholderTextColor={colors.onSurfaceVariant}
+                  secureTextEntry
+                  style={[s.input, { marginBottom: 8 }]}
+                />
 
                 {authMode === 'login' && (
-                  <div className="flex justify-end">
-                    <button type="button" onClick={handleResetPassword} className="text-xs font-bold text-primary hover:underline btn-haptic">
-                      Forgot Password?
-                    </button>
-                  </div>
+                  <TouchableOpacity onPress={handleResetPassword} style={s.forgotBtn}>
+                    <Text style={s.forgotText}>Forgot Password?</Text>
+                  </TouchableOpacity>
                 )}
 
-                <button
-                  type="submit"
+                {error ? (
+                  <Text style={s.errorText}>{error}</Text>
+                ) : <View style={{ height: 16, marginBottom: 16 }} />}
+
+                <TouchableOpacity 
+                  onPress={handleAuth}
                   disabled={loading}
-                  className="w-full btn-primary btn-haptic py-4 h-14 rounded-xl mt-4 flex justify-center items-center gap-2"
+                  style={s.submitButton}
                 >
                   {loading ? (
-                    <span className="material-symbols-outlined animate-spin text-lg">progress_activity</span>
+                    <ActivityIndicator color={colors.white} />
                   ) : (
-                    <>
-                      {authMode === 'login' ? 'Sign In' : 'Continue'}
-                      <span className="material-symbols-outlined text-lg">arrow_forward</span>
-                    </>
+                    <Text style={s.submitButtonText}>
+                      {authMode === 'login' ? 'Login' : 'Sign Up'}
+                    </Text>
                   )}
-                </button>
+                </TouchableOpacity>
 
-                <div className="text-center mt-6">
-                  <button
-                    type="button"
-                    onClick={() => { setAuthMode(authMode === 'login' ? 'signup' : 'login'); setError(''); }}
-                    className="text-xs font-semibold text-on-surface-variant hover:text-white transition-colors"
-                  >
+                <TouchableOpacity 
+                  onPress={() => {
+                    setAuthMode(authMode === 'login' ? 'signup' : 'login');
+                    setError('');
+                  }}
+                  style={s.switchBtn}
+                >
+                  <Text style={s.switchText}>
                     {authMode === 'login' ? "Don't have an account? " : "Already have an account? "}
-                    <span className="text-primary font-bold">{authMode === 'login' ? 'Sign Up' : 'Log In'}</span>
-                  </button>
-                </div>
-              </form>
-            </motion.div>
-          </>
-        )}
-      </AnimatePresence>
-    </div>
+                    <Text style={s.switchTextAccent}>
+                      {authMode === 'login' ? 'Sign Up' : 'Login'}
+                    </Text>
+                  </Text>
+                </TouchableOpacity>
+              </View>
+            )}
+          </View>
+        </ScrollView>
+      </KeyboardAvoidingView>
+      </SafeAreaView>
+    </ImageBackground>
   );
 }
+
+const useStyles = (colors: any) => StyleSheet.create({
+  bgImage: { flex: 1, backgroundColor: colors.background },
+  container: { flexGrow: 1, padding: 24, justifyContent: 'space-between', alignItems: 'center' },
+  headerSection: { alignItems: 'center', marginTop: '15%' },
+  logoBox: { width: 80, height: 80, borderRadius: 24, backgroundColor: colors.primaryContainer, alignItems: 'center', justifyContent: 'center', borderWidth: 1, borderColor: 'rgba(255,126,95,0.3)', marginBottom: 24 },
+  title: { fontSize: 36, fontWeight: '900', color: colors.white, textAlign: 'center', marginBottom: 16 },
+  titleAccent: { color: colors.primary },
+  subtitle: { fontSize: 14, color: colors.onSurfaceVariant, textAlign: 'center', maxWidth: 280 },
+  bottomSection: { width: '100%' },
+  ctaContainer: { width: '100%', alignItems: 'center' },
+  statsRow: { flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 16, marginBottom: 40, width: '100%', paddingHorizontal: 24 },
+  statItem: { alignItems: 'center' },
+  statValue: { fontSize: 30, fontWeight: '900', color: colors.white },
+  statLabel: { fontSize: 10, color: colors.primary, fontWeight: '700', letterSpacing: 2 },
+  statDivider: { width: 1, height: 32, backgroundColor: 'rgba(0,0,0,0.2)' },
+  ctaButton: { width: '100%', backgroundColor: colors.primary, paddingVertical: 16, borderRadius: 16, alignItems: 'center', elevation: 4 },
+  ctaButtonText: { color: colors.onPrimary, fontWeight: '900', fontSize: 18 },
+  disclaimer: { fontSize: 12, color: colors.onSurfaceVariant, textAlign: 'center', marginTop: 24 },
+  authModal: { width: '100%', backgroundColor: colors.surface, padding: 24, borderRadius: 32, borderTopWidth: 1, borderTopColor: colors.border },
+  authHeader: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', marginBottom: 24 },
+  authTitle: { fontSize: 24, fontWeight: '900', color: colors.white },
+  input: { width: '100%', backgroundColor: colors.background, borderWidth: 1, borderColor: colors.border, color: colors.white, paddingHorizontal: 16, paddingVertical: 16, borderRadius: 12, marginBottom: 16, fontSize: 16 },
+  forgotBtn: { alignSelf: 'flex-end', marginBottom: 16 },
+  forgotText: { fontSize: 12, color: colors.primary, fontWeight: '700' },
+  errorText: { color: colors.error, fontSize: 12, textAlign: 'center', marginBottom: 16 },
+  submitButton: { width: '100%', backgroundColor: colors.primary, paddingVertical: 16, borderRadius: 12, alignItems: 'center', elevation: 4, marginBottom: 16 },
+  submitButtonText: { color: colors.onPrimary, fontWeight: '900', fontSize: 18 },
+  switchBtn: { alignItems: 'center' },
+  switchText: { fontSize: 14, color: colors.onSurfaceVariant },
+  switchTextAccent: { color: colors.primary, fontWeight: '700' },
+});

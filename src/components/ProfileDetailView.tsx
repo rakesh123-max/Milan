@@ -1,7 +1,12 @@
-import { useState } from 'react';
-import { motion, AnimatePresence } from 'motion/react';
+import React, { useState } from 'react';
+import { View, Text, TouchableOpacity, Image, ScrollView, Modal, TextInput, KeyboardAvoidingView, Platform, Dimensions, StyleSheet } from 'react-native';
+import { Ionicons } from '@expo/vector-icons';
 import { UserProfile } from '../types';
 import { useAppStore } from '../store';
+import { LinearGradient } from 'expo-linear-gradient';
+import { useTheme } from '../theme';
+
+const SCREEN_WIDTH = Dimensions.get('window').width;
 
 interface ProfileDetailViewProps {
   profile: UserProfile;
@@ -12,320 +17,249 @@ interface ProfileDetailViewProps {
 }
 
 export default function ProfileDetailView({ profile, onBack, onLike, onDislike, isViewOnly }: ProfileDetailViewProps) {
+  const colors = useTheme();
+  const s = React.useMemo(() => useStyles(colors), [colors]);
   const store = useAppStore();
   const [currentPhotoIdx, setCurrentPhotoIdx] = useState(0);
   const [showEditModal, setShowEditModal] = useState(false);
   const photos = profile.photos && profile.photos.length > 0 ? profile.photos : [profile.imageUrl];
 
-  const handleNextPhoto = () => {
-    if (currentPhotoIdx < photos.length - 1) setCurrentPhotoIdx(p => p + 1);
-  };
-  const handlePrevPhoto = () => {
-    if (currentPhotoIdx > 0) setCurrentPhotoIdx(p => p - 1);
+  const handlePhotoTap = (e: any) => {
+    const isRightHalf = e.nativeEvent.locationX > SCREEN_WIDTH / 2;
+    if (isRightHalf) { if (currentPhotoIdx < photos.length - 1) setCurrentPhotoIdx(p => p + 1); }
+    else { if (currentPhotoIdx > 0) setCurrentPhotoIdx(p => p - 1); }
   };
 
   return (
-    <div className="w-full max-w-lg mx-auto bg-surface h-full overflow-y-auto pb-24 md:pb-6 relative font-sans animate-fade-in thin-scrollbar">
+    <View style={s.container}>
       {/* Sticky Header */}
-      <header className="fixed top-0 left-0 w-full z-40 bg-gradient-to-b from-black/60 to-transparent pt-safe flex items-center justify-between p-4">
+      <View style={s.stickyHeader}>
         {!isViewOnly ? (
-          <button onClick={onBack} className="w-10 h-10 flex items-center justify-center rounded-full bg-black/40 backdrop-blur-md text-white border border-white/10 hover:bg-black/60 transition-colors btn-haptic z-50">
-            <span className="material-symbols-outlined">arrow_downward</span>
-          </button>
-        ) : (
-          <div />
-        )}
+          <TouchableOpacity onPress={onBack} style={s.backBtn}>
+            <Ionicons name="arrow-down" size={24} color={colors.white} />
+          </TouchableOpacity>
+        ) : <View />}
         {isViewOnly && (
-          <button 
-            onClick={() => setShowEditModal(true)} 
-            className="flex items-center gap-1.5 px-4 py-2 rounded-full bg-primary/20 backdrop-blur-md text-primary border border-primary/30 hover:bg-primary/30 transition-colors btn-haptic z-50 text-xs font-bold uppercase tracking-wider"
-          >
-            <span className="material-symbols-outlined text-sm">edit</span>
-            Edit
-          </button>
+          <TouchableOpacity onPress={() => setShowEditModal(true)} style={s.editBtn}>
+            <Ionicons name="pencil" size={16} color={colors.primary} />
+            <Text style={s.editBtnText}>EDIT</Text>
+          </TouchableOpacity>
         )}
-      </header>
+      </View>
 
-      {/* Parallax Hero Image Gallery */}
-      <div className="relative w-full aspect-[3/4] bg-surface-container overflow-hidden">
-        <AnimatePresence initial={false}>
-          <motion.img
-            key={currentPhotoIdx}
-            src={photos[currentPhotoIdx]}
-            alt={profile.name}
-            initial={{ opacity: 0 }}
-            animate={{ opacity: 1 }}
-            exit={{ opacity: 0 }}
-            transition={{ duration: 0.3 }}
-            className="absolute inset-0 w-full h-full object-cover"
-          />
-        </AnimatePresence>
+      <ScrollView contentContainerStyle={{ paddingBottom: 120 }} bounces={false} showsVerticalScrollIndicator={false}>
         
-        {/* Photo Navigation Overlay */}
-        <div className="absolute inset-0 z-20 flex">
-          <div className="w-1/2 h-full cursor-pointer" onClick={handlePrevPhoto} />
-          <div className="w-1/2 h-full cursor-pointer" onClick={handleNextPhoto} />
-        </div>
-
-        {/* Photo Indicators */}
-        {photos.length > 1 && (
-          <div className="absolute top-safe mt-16 left-4 right-4 z-30 flex gap-1.5 opacity-90">
-            {photos.map((_, idx) => (
-              <div key={idx} className={`flex-1 h-1 rounded-full ${idx === currentPhotoIdx ? 'bg-white shadow-[0_0_8px_rgba(255,255,255,0.8)]' : 'bg-white/40'}`} />
-            ))}
-          </div>
-        )}
-
-        {/* Gradient Overlay for Text */}
-        <div className="absolute bottom-0 left-0 w-full h-1/2 bg-gradient-to-t from-surface via-surface/80 to-transparent z-10 pointer-events-none" />
-      </div>
-
-      {/* Profile Content */}
-      <div className="px-5 -mt-20 relative z-20">
-        
-        {/* Header Block */}
-        <div className="mb-6 flex justify-between items-end">
-          <div>
-            <h1 className="text-3xl font-bold text-on-surface tracking-tight flex items-center gap-1.5">
-              {profile.name}
-              {profile.isVerified && <span className="material-symbols-outlined text-primary text-xl material-icons-filled shadow-sm">verified</span>}
-            </h1>
-            <p className="text-sm font-semibold text-on-surface-variant mt-1">
-              {[profile.age, profile.city].filter(Boolean).join(' • ')}
-            </p>
-          </div>
-          
-          {/* Animated Compatibility Ring */}
-          {!isViewOnly && (
-            <div className="relative w-16 h-16 flex items-center justify-center shrink-0">
-              <svg className="absolute inset-0 w-full h-full compat-ring" viewBox="0 0 100 100">
-                <defs>
-                  <linearGradient id="compatGradient" x1="0%" y1="0%" x2="100%" y2="100%">
-                    <stop offset="0%" stopColor="#8083ff" />
-                    <stop offset="100%" stopColor="#dbb8ff" />
-                  </linearGradient>
-                </defs>
-                <circle cx="50" cy="50" r="45" className="compat-ring-track" />
-                <circle cx="50" cy="50" r="45" className="compat-ring-fill" strokeDashoffset={283 - (283 * profile.compatibilityPct) / 100} />
-              </svg>
-              <div className="flex flex-col items-center">
-                <span className="text-sm font-black text-on-surface">{profile.compatibilityPct}%</span>
-                <span className="text-[7px] font-bold text-on-surface-variant uppercase tracking-widest">Match</span>
-              </div>
-            </div>
+        {/* Hero Image */}
+        <View style={s.heroWrap}>
+          <Image source={{ uri: photos[currentPhotoIdx] }} style={StyleSheet.absoluteFillObject} resizeMode="cover" />
+          <TouchableOpacity activeOpacity={1} onPress={handlePhotoTap} style={[StyleSheet.absoluteFillObject, { zIndex: 20 }]} />
+          {photos.length > 1 && (
+            <View style={s.dotRow}>
+              {photos.map((_, idx) => (
+                <View key={idx} style={[s.dot, idx === currentPhotoIdx ? s.dotActive : s.dotInactive]} />
+              ))}
+            </View>
           )}
-        </div>
+          <LinearGradient colors={['transparent', 'rgba(0,0,0,0.8)']} style={s.heroGradient} />
+        </View>
 
-        <div className="space-y-4 pb-8">
+        {/* Profile Content */}
+        <View style={s.profileContent}>
+          <View style={s.headerBlock}>
+            <View style={{ flex: 1 }}>
+              <View style={{ flexDirection: 'row', alignItems: 'center' }}>
+                <Text style={s.profileName}>{profile.name}</Text>
+                {profile.isVerified && <Ionicons name="checkmark-circle" size={28} color={colors.primary} />}
+              </View>
+              <Text style={s.profileMeta}>{[profile.age, profile.city].filter(Boolean).join(' • ')}</Text>
+            </View>
+            {!isViewOnly && (
+              <View style={s.compatRing}>
+                <Text style={s.compatPct}>{profile.compatibilityPct}%</Text>
+                <Text style={s.compatLabel}>MATCH</Text>
+              </View>
+            )}
+          </View>
+
           {/* Tags */}
-          <div className="flex flex-wrap gap-2">
-            <div className="flex items-center gap-1.5 bg-surface-container-high px-3 py-1.5 rounded-full border border-white/5">
-              <span className="material-symbols-outlined text-xs text-primary">work</span>
-              <span className="text-[11px] font-bold text-on-surface">{profile.occupation}</span>
-            </div>
-            <div className="flex items-center gap-1.5 bg-surface-container-high px-3 py-1.5 rounded-full border border-white/5">
-              <span className="material-symbols-outlined text-xs text-primary">school</span>
-              <span className="text-[11px] font-bold text-on-surface truncate max-w-[150px]">{profile.education}</span>
-            </div>
-            <div className="flex items-center gap-1.5 bg-surface-container-high px-3 py-1.5 rounded-full border border-white/5">
-              <span className="material-symbols-outlined text-xs text-primary">height</span>
-              <span className="text-[11px] font-bold text-on-surface">{profile.height}</span>
-            </div>
-          </div>
+          <View style={s.tagRow}>
+            <View style={s.tag}><Ionicons name="briefcase" size={12} color={colors.primary} /><Text style={s.tagText}>{profile.occupation}</Text></View>
+            <View style={s.tag}><Ionicons name="school" size={12} color={colors.primary} /><Text style={[s.tagText, { maxWidth: 150 }]} numberOfLines={1}>{profile.education}</Text></View>
+            <View style={s.tag}><Ionicons name="resize" size={12} color={colors.primary} /><Text style={s.tagText}>{profile.height}</Text></View>
+          </View>
 
-          {/* Hinge Style Prompts & Details */}
-          
+          {/* About */}
           <ProfileSection title="About Me" icon="person">
-            <p className="text-lg text-on-surface font-medium leading-relaxed italic border-l-4 border-primary pl-4">{profile.about}</p>
+            <Text style={s.aboutText}>{profile.about}</Text>
           </ProfileSection>
 
-          <ProfileSection title="Marwadi Heritage" icon="history_edu">
-            <div className="grid grid-cols-2 gap-y-4 gap-x-4">
-              <div><span className="text-[11px] text-on-surface-variant/70 uppercase font-bold tracking-widest block mb-1">Sub-community</span><span className="text-base font-semibold text-on-surface">{profile.subCommunity}</span></div>
-              <div><span className="text-[11px] text-on-surface-variant/70 uppercase font-bold tracking-widest block mb-1">Gothra</span><span className="text-base font-semibold text-on-surface">{profile.gothra}</span></div>
-              <div className="col-span-2"><span className="text-[11px] text-on-surface-variant/70 uppercase font-bold tracking-widest block mb-1">Native Place</span><span className="text-base font-semibold text-on-surface">{profile.nativePlace}</span></div>
-            </div>
+          {/* Heritage */}
+          <ProfileSection title="Marwadi Heritage" icon="book">
+            <View style={{ flexDirection: 'row', flexWrap: 'wrap' }}>
+              <View style={s.detailHalf}><Text style={s.detailLabel}>SUB-COMMUNITY</Text><Text style={s.detailValue}>{profile.subCommunity}</Text></View>
+              <View style={s.detailHalf}><Text style={s.detailLabel}>GOTHRA</Text><Text style={s.detailValue}>{profile.gothra}</Text></View>
+              <View style={{ width: '100%' }}><Text style={s.detailLabel}>NATIVE PLACE</Text><Text style={s.detailValue}>{profile.nativePlace}</Text></View>
+            </View>
           </ProfileSection>
 
-          <ProfileSection title="Family Background" icon="family_restroom">
-            <div className="space-y-4">
-              <div><span className="text-[11px] text-on-surface-variant/70 uppercase font-bold tracking-widest block mb-1">Father</span><span className="text-base font-semibold text-on-surface">{profile.familyFather}</span></div>
-              {profile.familyMother && <div><span className="text-[11px] text-on-surface-variant/70 uppercase font-bold tracking-widest block mb-1">Mother</span><span className="text-base font-semibold text-on-surface">{profile.familyMother}</span></div>}
-              {profile.familySiblings && <div><span className="text-[11px] text-on-surface-variant/70 uppercase font-bold tracking-widest block mb-1">Siblings</span><span className="text-base font-semibold text-on-surface">{profile.familySiblings}</span></div>}
-              <div><span className="text-[11px] text-on-surface-variant/70 uppercase font-bold tracking-widest block mb-1">Family Values</span><span className="text-base font-semibold text-on-surface">{profile.familyValues}</span></div>
-            </div>
+          {/* Family */}
+          <ProfileSection title="Family Background" icon="people">
+            <View style={{ marginBottom: 16 }}><Text style={s.detailLabel}>FATHER</Text><Text style={s.detailValue}>{profile.familyFather}</Text></View>
+            {profile.familyMother ? <View style={{ marginBottom: 16 }}><Text style={s.detailLabel}>MOTHER</Text><Text style={s.detailValue}>{profile.familyMother}</Text></View> : null}
+            {profile.familySiblings ? <View style={{ marginBottom: 16 }}><Text style={s.detailLabel}>SIBLINGS</Text><Text style={s.detailValue}>{profile.familySiblings}</Text></View> : null}
+            <View><Text style={s.detailLabel}>FAMILY VALUES</Text><Text style={s.detailValue}>{profile.familyValues}</Text></View>
           </ProfileSection>
 
-          <ProfileSection title="Lifestyle & Intent" icon="spa">
-            <div className="space-y-4">
-              <div><span className="text-[11px] text-on-surface-variant/70 uppercase font-bold tracking-widest block mb-1">Diet</span><span className="text-base font-semibold text-on-surface">{profile.diet}</span></div>
-              {profile.fitness && <div><span className="text-[11px] text-on-surface-variant/70 uppercase font-bold tracking-widest block mb-1">Fitness</span><span className="text-base font-semibold text-on-surface">{profile.fitness}</span></div>}
-              <div><span className="text-[11px] text-on-surface-variant/70 uppercase font-bold tracking-widest block mb-1">Intent</span><span className="text-base font-semibold text-on-surface">{profile.marriageIntent}</span></div>
-            </div>
+          {/* Lifestyle */}
+          <ProfileSection title="Lifestyle & Intent" icon="leaf">
+            <View style={{ marginBottom: 16 }}><Text style={s.detailLabel}>DIET</Text><Text style={s.detailValue}>{profile.diet}</Text></View>
+            {profile.fitness ? <View style={{ marginBottom: 16 }}><Text style={s.detailLabel}>FITNESS</Text><Text style={s.detailValue}>{profile.fitness}</Text></View> : null}
+            <View><Text style={s.detailLabel}>INTENT</Text><Text style={s.detailValue}>{profile.marriageIntent}</Text></View>
           </ProfileSection>
 
+          {/* Interests */}
           {profile.interests && profile.interests.length > 0 && (
-            <div className="pt-6">
-              <h3 className="text-sm font-black text-on-surface-variant uppercase tracking-widest mb-4 flex items-center gap-2">
-                <span className="material-symbols-outlined text-primary text-base">interests</span> Interests
-              </h3>
-              <div className="flex flex-wrap gap-2.5">
+            <View style={{ paddingTop: 24 }}>
+              <View style={{ flexDirection: 'row', alignItems: 'center', marginBottom: 16 }}>
+                <Ionicons name="heart" size={16} color={colors.primary} />
+                <Text style={[s.sectionTitle, { marginLeft: 8 }]}>INTERESTS</Text>
+              </View>
+              <View style={s.interestRow}>
                 {profile.interests.map(i => (
-                  <span key={i} className="chip bg-surface-container-high border-white/5 py-2 px-4 text-sm">{i}</span>
+                  <View key={i} style={s.interestChip}><Text style={s.interestText}>{i}</Text></View>
                 ))}
-              </div>
-            </div>
+              </View>
+            </View>
           )}
+        </View>
+      </ScrollView>
 
-        </div>
-      </div>
-
-      {/* Sticky Bottom Actions (only if not view-only mode) */}
+      {/* Bottom Actions */}
       {!isViewOnly && onLike && onDislike && (
-        <div className="fixed bottom-0 left-0 w-full p-4 md:pb-6 bg-gradient-to-t from-surface via-surface/90 to-transparent z-40 flex justify-center gap-6 items-center">
-          <button onClick={() => { onDislike(profile); onBack(); }} className="w-16 h-16 rounded-full glass-card border border-white/10 flex justify-center items-center text-error hover:bg-error/10 hover:border-error/30 transition-all active:scale-90 shadow-xl btn-haptic">
-            <span className="material-symbols-outlined text-3xl font-bold">close</span>
-          </button>
-          
-          <button onClick={() => { onLike(profile); onBack(); }} className="w-16 h-16 rounded-full bg-success text-on-surface-container-highest flex justify-center items-center shadow-[0_4px_20px_rgba(74,222,128,0.3)] hover:scale-105 transition-all active:scale-90 btn-haptic">
-            <span className="material-symbols-outlined text-3xl font-black material-icons-filled">favorite</span>
-          </button>
-        </div>
+        <LinearGradient colors={['transparent', 'rgba(0,0,0,0.8)', 'rgba(0,0,0,1)']} style={s.bottomActions}>
+          <TouchableOpacity onPress={() => { onDislike(profile); onBack(); }} style={s.bottomBtnDislike}>
+            <Ionicons name="close" size={32} color={colors.error} />
+          </TouchableOpacity>
+          <TouchableOpacity onPress={() => { onLike(profile); onBack(); }} style={s.bottomBtnLike}>
+            <Ionicons name="heart" size={32} color={colors.white} />
+          </TouchableOpacity>
+        </LinearGradient>
       )}
 
-      {/* Edit Profile Bottom Sheet */}
-      <AnimatePresence>
-        {showEditModal && isViewOnly && (
-          <EditProfileSheet 
-            profile={profile} 
-            onClose={() => setShowEditModal(false)} 
-            onSave={async (updates) => {
-              await store.updateProfile(updates);
-              setShowEditModal(false);
-            }}
-          />
-        )}
-      </AnimatePresence>
-    </div>
+      {/* Edit Modal */}
+      <Modal visible={showEditModal && !!isViewOnly} transparent animationType="slide">
+        <KeyboardAvoidingView behavior={Platform.OS === 'ios' ? 'padding' : 'height'} style={s.editModalOverlay}>
+          <View style={s.editModalContent}>
+            <View style={{ padding: 24 }}>
+              <View style={s.editModalHandle} />
+              <View style={s.editModalHeader}>
+                <Text style={s.editModalTitle}>Edit Profile</Text>
+                <TouchableOpacity onPress={() => setShowEditModal(false)}>
+                  <Ionicons name="close" size={24} color={colors.onSurfaceVariant} />
+                </TouchableOpacity>
+              </View>
+              <ScrollView showsVerticalScrollIndicator={false} contentContainerStyle={{ paddingBottom: 40 }}>
+                <EditProfileForm profile={profile} onSave={async (updates) => { await store.updateProfile(updates); setShowEditModal(false); }} />
+              </ScrollView>
+            </View>
+          </View>
+        </KeyboardAvoidingView>
+      </Modal>
+    </View>
   );
 }
 
-function ProfileSection({ title, icon, children }: { title: string; icon: string; children: React.ReactNode }) {
+function ProfileSection({ title, icon, children }: { title: string; icon: any; children: React.ReactNode }) {
+  const colors = useTheme();
+  const s = React.useMemo(() => useStyles(colors), [colors]);
   return (
-    <div className="bg-surface-container-lowest/60 border border-outline-variant/20 rounded-3xl p-6 transition-all">
-      <div className="flex items-center gap-2 mb-4">
-        <span className="material-symbols-outlined text-primary text-xl material-icons-filled">{icon}</span>
-        <h3 className="text-sm font-black text-on-surface uppercase tracking-widest">{title}</h3>
-      </div>
-      <div>
-        {children}
-      </div>
-    </div>
+    <View style={s.section}>
+      <View style={{ flexDirection: 'row', alignItems: 'center', marginBottom: 24 }}>
+        <Ionicons name={icon} size={20} color={colors.primary} />
+        <Text style={[s.sectionTitle, { marginLeft: 8 }]}>{title}</Text>
+      </View>
+      <View>{children}</View>
+    </View>
   );
 }
 
-// Edit Profile Bottom Sheet Component
-function EditProfileSheet({ profile, onClose, onSave }: { profile: UserProfile; onClose: () => void; onSave: (updates: Record<string, any>) => Promise<void> }) {
+function EditProfileForm({ profile, onSave }: { profile: UserProfile; onSave: (updates: Record<string, any>) => Promise<void> }) {
+  const colors = useTheme();
+  const s = React.useMemo(() => useStyles(colors), [colors]);
   const [form, setForm] = useState({
-    name: profile.name || '',
-    about: profile.about || '',
-    education: profile.education || '',
-    occupation: profile.occupation || '',
-    height: profile.height || '',
-    city: profile.city || '',
-    nativePlace: profile.nativePlace || '',
-    gothra: profile.gothra || '',
-    subCommunity: profile.subCommunity || '',
-    diet: profile.diet || '',
-    marriageIntent: profile.marriageIntent || '',
-    fitness: profile.fitness || '',
+    name: profile.name || '', about: profile.about || '', education: profile.education || '',
+    occupation: profile.occupation || '', height: profile.height || '', city: profile.city || '',
+    nativePlace: profile.nativePlace || '', gothra: profile.gothra || '', subCommunity: profile.subCommunity || '',
+    diet: profile.diet || '', marriageIntent: profile.marriageIntent || '', fitness: profile.fitness || '',
   });
   const [isSaving, setIsSaving] = useState(false);
-
-  const handleSave = async () => {
-    setIsSaving(true);
-    await onSave(form);
-    setIsSaving(false);
-  };
-
-  const updateField = (key: string, value: string) => {
-    setForm(prev => ({ ...prev, [key]: value }));
-  };
+  const handleSave = async () => { setIsSaving(true); await onSave(form); setIsSaving(false); };
+  const updateField = (key: string, value: string) => setForm(prev => ({ ...prev, [key]: value }));
 
   return (
-    <>
-      <motion.div
-        initial={{ opacity: 0 }}
-        animate={{ opacity: 1 }}
-        exit={{ opacity: 0 }}
-        className="fixed inset-0 z-50 bg-black/65 backdrop-blur-sm"
-        onClick={onClose}
-      />
-      <motion.div
-        initial={{ y: '100%' }}
-        animate={{ y: 0 }}
-        exit={{ y: '100%' }}
-        transition={{ type: 'spring', damping: 25, stiffness: 200 }}
-        className="fixed bottom-0 left-0 right-0 z-51 bg-surface-container-low rounded-t-3xl border-t border-outline-variant/20 max-h-[85vh] overflow-y-auto no-scrollbar"
-      >
-        <div className="p-6 pt-2">
-          {/* Handle */}
-          <div className="w-9 h-1 rounded-full bg-outline-variant/40 mx-auto mb-4 mt-2" />
-
-          <div className="flex justify-between items-center mb-6">
-            <h3 className="text-lg font-bold text-on-surface">Edit Profile</h3>
-            <button onClick={onClose} className="text-on-surface-variant hover:text-on-surface btn-haptic">
-              <span className="material-symbols-outlined">close</span>
-            </button>
-          </div>
-
-          <div className="space-y-5 pb-8">
-            <EditField label="Name" value={form.name} onChange={(v) => updateField('name', v)} />
-            <EditField label="About Me" value={form.about} onChange={(v) => updateField('about', v)} multiline />
-            <EditField label="Education" value={form.education} onChange={(v) => updateField('education', v)} />
-            <EditField label="Occupation" value={form.occupation} onChange={(v) => updateField('occupation', v)} />
-            <EditField label="Height" value={form.height} onChange={(v) => updateField('height', v)} />
-            <EditField label="City" value={form.city} onChange={(v) => updateField('city', v)} />
-            <EditField label="Native Place" value={form.nativePlace} onChange={(v) => updateField('nativePlace', v)} />
-            <EditField label="Gothra" value={form.gothra} onChange={(v) => updateField('gothra', v)} />
-            <EditField label="Sub-Community" value={form.subCommunity} onChange={(v) => updateField('subCommunity', v)} />
-            <EditField label="Diet / Lifestyle" value={form.diet} onChange={(v) => updateField('diet', v)} />
-            <EditField label="Relationship Intent" value={form.marriageIntent} onChange={(v) => updateField('marriageIntent', v)} />
-            <EditField label="Fitness" value={form.fitness} onChange={(v) => updateField('fitness', v)} />
-
-            <button
-              onClick={handleSave}
-              disabled={isSaving}
-              className="w-full btn-primary btn-haptic py-4 rounded-xl font-bold uppercase tracking-widest text-xs mt-4 disabled:opacity-50"
-            >
-              {isSaving ? 'Saving...' : 'Save Changes'}
-            </button>
-          </div>
-        </div>
-      </motion.div>
-    </>
+    <View>
+      {['name','about','education','occupation','height','city','nativePlace','gothra','subCommunity','diet','marriageIntent','fitness'].map(key => (
+        <EditField key={key} label={key.replace(/([A-Z])/g, ' $1').toUpperCase()} value={(form as any)[key]} onChange={(v) => updateField(key, v)} multiline={key === 'about'} />
+      ))}
+      <TouchableOpacity onPress={handleSave} disabled={isSaving} style={[s.saveBtn, isSaving && { opacity: 0.5 }]}>
+        <Text style={s.saveBtnText}>{isSaving ? 'SAVING...' : 'SAVE CHANGES'}</Text>
+      </TouchableOpacity>
+    </View>
   );
 }
 
 function EditField({ label, value, onChange, multiline }: { label: string; value: string; onChange: (v: string) => void; multiline?: boolean }) {
+  const colors = useTheme();
+  const s = React.useMemo(() => useStyles(colors), [colors]);
   return (
-    <div className="space-y-1.5">
-      <label className="text-[10px] font-bold text-on-surface-variant uppercase tracking-wider block">{label}</label>
-      {multiline ? (
-        <textarea
-          value={value}
-          onChange={(e) => onChange(e.target.value)}
-          rows={3}
-          className="input-premium resize-none"
-        />
-      ) : (
-        <input
-          type="text"
-          value={value}
-          onChange={(e) => onChange(e.target.value)}
-          className="input-premium"
-        />
-      )}
-    </div>
+    <View style={{ marginBottom: 16 }}>
+      <Text style={s.editLabel}>{label}</Text>
+      <TextInput value={value} onChangeText={onChange} multiline={multiline} numberOfLines={multiline ? 4 : 1} placeholderTextColor={colors.onSurfaceVariant} style={[s.editInput, multiline && { height: 96, textAlignVertical: 'top' }]} />
+    </View>
   );
 }
+
+const useStyles = (colors: any) => StyleSheet.create({
+  container: { flex: 1, backgroundColor: colors.background },
+  stickyHeader: { position: 'absolute', top: 48, left: 0, right: 0, zIndex: 40, flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', paddingHorizontal: 16 },
+  backBtn: { width: 48, height: 48, borderRadius: 24, backgroundColor: 'rgba(0,0,0,0.6)', alignItems: 'center', justifyContent: 'center', borderWidth: 1, borderColor: 'rgba(0,0,0,0.2)' },
+  editBtn: { flexDirection: 'row', alignItems: 'center', backgroundColor: colors.primaryContainer, paddingHorizontal: 20, paddingVertical: 10, borderRadius: 9999, borderWidth: 1, borderColor: 'rgba(255,126,95,0.4)' },
+  editBtnText: { color: colors.primary, fontWeight: '700', fontSize: 12, letterSpacing: 2, marginLeft: 8 },
+  heroWrap: { width: '100%', aspectRatio: 3 / 4, backgroundColor: colors.surfaceContainer, position: 'relative' },
+  dotRow: { position: 'absolute', top: 112, left: 16, right: 16, zIndex: 30, flexDirection: 'row', gap: 8 },
+  dot: { flex: 1, height: 4, borderRadius: 2 },
+  dotActive: { backgroundColor: colors.staticWhite },
+  dotInactive: { backgroundColor: 'rgba(255,255,255,0.4)' },
+  heroGradient: { position: 'absolute', bottom: 0, left: 0, right: 0, height: 160, zIndex: 10 },
+  profileContent: { paddingHorizontal: 24, marginTop: -40, position: 'relative', zIndex: 20 },
+  headerBlock: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'flex-end', marginBottom: 32 },
+  profileName: { fontSize: 36, fontWeight: '900', color: colors.primary, marginRight: 8, letterSpacing: -0.5 },
+  profileMeta: { fontSize: 14, fontWeight: '600', color: colors.onSurfaceVariant, marginTop: 4 },
+  compatRing: { width: 64, height: 64, borderRadius: 32, backgroundColor: colors.surfaceContainer, borderWidth: 4, borderColor: colors.primary, alignItems: 'center', justifyContent: 'center' },
+  compatPct: { fontSize: 18, fontWeight: '900', color: colors.white },
+  compatLabel: { fontSize: 8, fontWeight: '700', color: colors.primary },
+  tagRow: { flexDirection: 'row', flexWrap: 'wrap', gap: 8, marginBottom: 16 },
+  tag: { flexDirection: 'row', alignItems: 'center', backgroundColor: colors.surfaceContainer, paddingHorizontal: 12, paddingVertical: 6, borderRadius: 9999, borderWidth: 1, borderColor: colors.border },
+  tagText: { fontSize: 11, fontWeight: '700', color: colors.white, marginLeft: 6 },
+  section: { backgroundColor: colors.surface, borderWidth: 1, borderColor: colors.border, borderRadius: 24, padding: 24, marginBottom: 16 },
+  sectionTitle: { fontSize: 14, fontWeight: '900', color: colors.onSurfaceVariant, letterSpacing: 2 },
+  aboutText: { fontSize: 16, color: colors.white, fontWeight: '500', lineHeight: 24, fontStyle: 'italic', borderLeftWidth: 4, borderLeftColor: colors.primary, paddingLeft: 16 },
+  detailHalf: { width: '50%', marginBottom: 16 },
+  detailLabel: { fontSize: 11, color: colors.onSurfaceVariant, fontWeight: '700', letterSpacing: 2, marginBottom: 4 },
+  detailValue: { fontSize: 16, fontWeight: '600', color: colors.white },
+  interestRow: { flexDirection: 'row', flexWrap: 'wrap', gap: 8 },
+  interestChip: { backgroundColor: colors.surfaceContainer, borderWidth: 1, borderColor: colors.borderLight, paddingVertical: 8, paddingHorizontal: 16, borderRadius: 9999, marginBottom: 8 },
+  interestText: { fontSize: 14, color: colors.white },
+  bottomActions: { position: 'absolute', bottom: 0, left: 0, right: 0, padding: 16, paddingBottom: 32, flexDirection: 'row', justifyContent: 'center', alignItems: 'center', zIndex: 40 },
+  bottomBtnDislike: { width: 64, height: 64, borderRadius: 32, backgroundColor: colors.surfaceContainer, borderWidth: 1, borderColor: colors.border, alignItems: 'center', justifyContent: 'center', marginRight: 24 },
+  bottomBtnLike: { width: 64, height: 64, borderRadius: 32, backgroundColor: colors.success, alignItems: 'center', justifyContent: 'center', elevation: 4 },
+  editModalOverlay: { flex: 1, justifyContent: 'flex-end', backgroundColor: 'rgba(0,0,0,0.6)' },
+  editModalContent: { backgroundColor: colors.surfaceContainer, borderTopLeftRadius: 24, borderTopRightRadius: 24, maxHeight: '85%', borderTopWidth: 1, borderTopColor: colors.border },
+  editModalHandle: { width: 48, height: 6, borderRadius: 3, backgroundColor: 'rgba(0,0,0,0.2)', alignSelf: 'center', marginBottom: 24 },
+  editModalHeader: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', marginBottom: 24 },
+  editModalTitle: { fontSize: 20, fontWeight: '700', color: colors.white },
+  editLabel: { fontSize: 10, fontWeight: '700', color: colors.onSurfaceVariant, letterSpacing: 2, marginBottom: 8 },
+  editInput: { backgroundColor: colors.background, borderWidth: 1, borderColor: colors.border, color: colors.white, paddingHorizontal: 16, paddingVertical: 12, borderRadius: 12, fontSize: 14 },
+  saveBtn: { width: '100%', paddingVertical: 16, borderRadius: 12, marginTop: 24, alignItems: 'center', backgroundColor: colors.primary },
+  saveBtnText: { color: colors.white, fontWeight: '700', letterSpacing: 2 },
+});

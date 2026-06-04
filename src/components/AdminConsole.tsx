@@ -1,7 +1,9 @@
-import { useState, useEffect } from 'react';
-import { motion, AnimatePresence } from 'motion/react';
+import React, { useState, useEffect } from 'react';
+import { View, Text, ScrollView, TouchableOpacity, Image, Modal, StyleSheet, Dimensions } from 'react-native';
+import { Ionicons } from '@expo/vector-icons';
 import { supabase } from '../supabase';
 import { useAppStore } from '../store';
+import { useTheme } from '../theme';
 
 interface VerificationRequest {
   id: string;
@@ -16,7 +18,11 @@ interface AdminConsoleProps {
   onClose: () => void;
 }
 
+const { width } = Dimensions.get('window');
+
 export default function AdminConsole({ onClose }: AdminConsoleProps) {
+  const colors = useTheme();
+  const s = React.useMemo(() => useStyles(colors), [colors]);
   const store = useAppStore();
   const [requests, setRequests] = useState<VerificationRequest[]>([]);
   const [activeTab, setActiveTab] = useState<'pending' | 'history'>('pending');
@@ -29,7 +35,7 @@ export default function AdminConsole({ onClose }: AdminConsoleProps) {
         setRequests(data.map((d: any) => ({
           id: d.user_id,
           frontIdUrl: d.document_image_url,
-          backIdUrl: '', // not in new schema, but UI can show placeholder
+          backIdUrl: d.back_document_image_url || '',
           selfieUrl: d.selfie_image_url,
           status: d.status,
           submittedAt: new Date(d.created_at)
@@ -39,7 +45,7 @@ export default function AdminConsole({ onClose }: AdminConsoleProps) {
     
     fetchRequests();
 
-    const sub = supabase.channel('public:verification_documents')
+    const sub = supabase.channel(`public:verification_documents-${Date.now()}`)
       .on('postgres_changes', { event: '*', schema: 'public', table: 'verification_documents' }, () => {
         fetchRequests();
       }).subscribe();
@@ -64,140 +70,178 @@ export default function AdminConsole({ onClose }: AdminConsoleProps) {
   const stats = getStats();
 
   return (
-    <div className="fixed inset-0 z-[200] bg-background flex flex-col font-sans">
-      {/* Lightbox */}
-      <AnimatePresence>
-        {lightboxImg && (
-          <motion.div 
-            initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }}
-            className="fixed inset-0 z-[250] bg-black/90 flex flex-col items-center justify-center p-4"
-            onClick={() => setLightboxImg(null)}
-          >
-            <button className="absolute top-6 right-6 w-12 h-12 rounded-full bg-white/10 flex items-center justify-center text-white hover:bg-white/20 transition-colors">
-              <span className="material-symbols-outlined text-2xl">close</span>
-            </button>
-            <img src={lightboxImg} alt="Enlarged" className="max-w-full max-h-[85vh] object-contain rounded-lg" />
-          </motion.div>
-        )}
-      </AnimatePresence>
+    <View style={s.container}>
+      {/* Lightbox Modal */}
+      <Modal visible={!!lightboxImg} transparent animationType="fade" onRequestClose={() => setLightboxImg(null)}>
+        <View style={s.lightboxOverlay}>
+          <TouchableOpacity onPress={() => setLightboxImg(null)} style={s.lightboxClose}>
+            <Ionicons name="close" size={24} color={colors.white} />
+          </TouchableOpacity>
+          {lightboxImg && <Image source={{ uri: lightboxImg }} style={s.lightboxImg} resizeMode="contain" />}
+        </View>
+      </Modal>
 
-      <header className="p-4 border-b border-white/10 bg-surface-container-high flex justify-between items-center shrink-0">
-        <div className="flex items-center gap-3">
-          <div className="w-10 h-10 rounded-xl bg-error/20 text-error flex items-center justify-center border border-error/30">
-            <span className="material-symbols-outlined">admin_panel_settings</span>
-          </div>
-          <div>
-            <h1 className="text-sm font-bold text-white tracking-wide uppercase">Curator Console</h1>
-            <p className="text-[10px] text-on-surface-variant font-medium">Production Environment</p>
-          </div>
-        </div>
-        <button onClick={onClose} className="btn-haptic px-4 py-2 border border-white/20 rounded-lg text-xs font-bold hover:bg-white/5">
-          Exit Console
-        </button>
-      </header>
+      {/* Header */}
+      <View style={s.header}>
+        <View style={s.headerLeft}>
+          <View style={s.headerIconBox}>
+            <Ionicons name="shield" size={24} color={colors.error} />
+          </View>
+          <View>
+            <Text style={s.headerTitle}>Curator Console</Text>
+            <Text style={s.headerSub}>Production Environment</Text>
+          </View>
+        </View>
+        <TouchableOpacity onPress={onClose} style={s.exitBtn}>
+          <Text style={s.exitBtnText}>EXIT</Text>
+        </TouchableOpacity>
+      </View>
 
       {/* Stats Dash */}
-      <div className="grid grid-cols-4 gap-4 p-6 bg-surface-container shrink-0 border-b border-white/5">
-        <div className="glass-card p-4 rounded-xl border border-white/5">
-          <span className="text-[10px] uppercase font-bold text-on-surface-variant">Total Users</span>
-          <p className="text-2xl font-black text-white">{stats.total}</p>
-        </div>
-        <div className="glass-card p-4 rounded-xl border border-primary/20 bg-primary/5">
-          <span className="text-[10px] uppercase font-bold text-primary">Queue</span>
-          <p className="text-2xl font-black text-white">{stats.pending}</p>
-        </div>
-        <div className="glass-card p-4 rounded-xl border border-success/20 bg-success/5">
-          <span className="text-[10px] uppercase font-bold text-success">Approved</span>
-          <p className="text-2xl font-black text-white">{stats.approved}</p>
-        </div>
-        <div className="glass-card p-4 rounded-xl border border-error/20 bg-error/5">
-          <span className="text-[10px] uppercase font-bold text-error">Rejected</span>
-          <p className="text-2xl font-black text-white">{stats.rejected}</p>
-        </div>
-      </div>
+      <View style={s.statsRow}>
+        <View style={[s.statCard, { borderColor: 'rgba(0,0,0,0.05)' }]}>
+          <Text style={s.statLabel}>Total Users</Text>
+          <Text style={s.statValue}>{stats.total}</Text>
+        </View>
+        <View style={[s.statCard, { borderColor: 'rgba(255,126,95,0.2)', backgroundColor: 'rgba(255,126,95,0.05)' }]}>
+          <Text style={[s.statLabel, { color: colors.primary }]}>Queue</Text>
+          <Text style={s.statValue}>{stats.pending}</Text>
+        </View>
+        <View style={[s.statCard, { borderColor: 'rgba(74,222,128,0.2)', backgroundColor: 'rgba(74,222,128,0.05)' }]}>
+          <Text style={[s.statLabel, { color: colors.success }]}>Approved</Text>
+          <Text style={s.statValue}>{stats.approved}</Text>
+        </View>
+        <View style={[s.statCard, { borderColor: 'rgba(255,100,100,0.2)', backgroundColor: 'rgba(255,100,100,0.05)' }]}>
+          <Text style={[s.statLabel, { color: colors.error }]}>Rejected</Text>
+          <Text style={s.statValue}>{stats.rejected}</Text>
+        </View>
+      </View>
 
-      <div className="flex-1 overflow-hidden flex flex-col">
-        <div className="flex px-6 pt-4 gap-6 border-b border-white/5 shrink-0">
-          <button
-            onClick={() => setActiveTab('pending')}
-            className={`pb-3 text-xs font-bold uppercase tracking-wider relative transition-colors ${activeTab === 'pending' ? 'text-primary' : 'text-on-surface-variant hover:text-white'}`}
-          >
-            Pending Reviews
-            {activeTab === 'pending' && <span className="absolute bottom-0 left-0 w-full h-0.5 bg-primary rounded-t-full" />}
-          </button>
-          <button
-            onClick={() => setActiveTab('history')}
-            className={`pb-3 text-xs font-bold uppercase tracking-wider relative transition-colors ${activeTab === 'history' ? 'text-white' : 'text-on-surface-variant hover:text-white'}`}
-          >
-            History Log
-            {activeTab === 'history' && <span className="absolute bottom-0 left-0 w-full h-0.5 bg-white rounded-t-full" />}
-          </button>
-        </div>
+      <View style={{ flex: 1 }}>
+        {/* Tabs */}
+        <View style={s.tabRow}>
+          <TouchableOpacity onPress={() => setActiveTab('pending')} style={[s.tab, activeTab === 'pending' && s.tabActive]}>
+            <Text style={[s.tabText, activeTab === 'pending' && s.tabTextActive]}>PENDING REVIEWS</Text>
+          </TouchableOpacity>
+          <TouchableOpacity onPress={() => setActiveTab('history')} style={[s.tab, activeTab === 'history' && s.tabActive]}>
+            <Text style={[s.tabText, activeTab === 'history' && s.tabTextActive]}>HISTORY LOG</Text>
+          </TouchableOpacity>
+        </View>
 
-        <div className="flex-1 overflow-y-auto p-6 space-y-6 thin-scrollbar">
+        {/* List */}
+        <ScrollView style={s.scroll} contentContainerStyle={s.scrollContent}>
           {displayList.length === 0 ? (
-            <div className="h-full flex flex-col items-center justify-center text-on-surface-variant opacity-50">
-              <span className="material-symbols-outlined text-4xl mb-2">task</span>
-              <p className="text-sm font-bold uppercase tracking-widest">No Records Found</p>
-            </div>
+            <View style={s.emptyState}>
+              <Ionicons name="document-text" size={48} color={colors.onSurfaceVariant} style={{ opacity: 0.5, marginBottom: 8 }} />
+              <Text style={s.emptyText}>NO RECORDS FOUND</Text>
+            </View>
           ) : (
             displayList.map(req => (
-              <div key={req.id} className="glass-card rounded-2xl border border-white/10 overflow-hidden flex flex-col md:flex-row">
-                <div className="p-4 bg-surface-container-high border-r border-white/5 shrink-0 flex flex-col justify-center items-center gap-2 md:w-48">
-                  <span className="text-[10px] font-bold text-on-surface-variant uppercase text-center break-all w-full">{req.id}</span>
-                  <div className={`px-3 py-1 rounded-full text-[10px] font-bold uppercase tracking-widest ${
-                    req.status === 'pending' ? 'bg-primary/20 text-primary border border-primary/30' :
-                    req.status === 'approved' ? 'bg-success/20 text-success border border-success/30' :
-                    'bg-error/20 text-error border border-error/30'
-                  }`}>
-                    {req.status}
-                  </div>
-                  {req.submittedAt && (
-                    <span className="text-[9px] text-on-surface-variant/70 mt-2">
-                      {req.submittedAt.toLocaleString()}
-                    </span>
-                  )}
-                </div>
+              <View key={req.id} style={s.reqCard}>
+                {/* User Info */}
+                <View style={s.reqInfo}>
+                  <Text style={s.reqId} numberOfLines={1}>{req.id}</Text>
+                  <View style={[s.reqStatusBadge, req.status === 'pending' ? s.badgePending : req.status === 'approved' ? s.badgeApproved : s.badgeRejected]}>
+                    <Text style={[s.reqStatusText, req.status === 'pending' ? s.badgeTextPending : req.status === 'approved' ? s.badgeTextApproved : s.badgeTextRejected]}>
+                      {req.status}
+                    </Text>
+                  </View>
+                  {req.submittedAt && <Text style={s.reqDate}>{req.submittedAt.toLocaleString()}</Text>}
+                </View>
 
-                <div className="p-5 flex-1 grid grid-cols-3 gap-4 bg-surface-container-low/50">
-                  <div className="space-y-2 cursor-zoom-in group" onClick={() => setLightboxImg(req.frontIdUrl)}>
-                    <span className="text-[10px] font-bold text-on-surface-variant uppercase block">ID Front</span>
-                    <div className="aspect-[3/2] bg-surface-container rounded-lg border border-white/5 overflow-hidden group-hover:border-primary/50 transition-colors">
-                      {req.frontIdUrl ? <img src={req.frontIdUrl} alt="Front ID" className="w-full h-full object-cover" /> : <div className="w-full h-full flex items-center justify-center"><span className="material-symbols-outlined opacity-30">image</span></div>}
-                    </div>
-                  </div>
-                  <div className="space-y-2 cursor-zoom-in group" onClick={() => setLightboxImg(req.backIdUrl)}>
-                    <span className="text-[10px] font-bold text-on-surface-variant uppercase block">ID Back</span>
-                    <div className="aspect-[3/2] bg-surface-container rounded-lg border border-white/5 overflow-hidden group-hover:border-primary/50 transition-colors">
-                      {req.backIdUrl ? <img src={req.backIdUrl} alt="Back ID" className="w-full h-full object-cover" /> : <div className="w-full h-full flex items-center justify-center"><span className="material-symbols-outlined opacity-30">image</span></div>}
-                    </div>
-                  </div>
-                  <div className="space-y-2 cursor-zoom-in group" onClick={() => setLightboxImg(req.selfieUrl)}>
-                    <span className="text-[10px] font-bold text-on-surface-variant uppercase block">Live Selfie</span>
-                    <div className="aspect-[3/4] bg-surface-container rounded-lg border border-white/5 overflow-hidden group-hover:border-primary/50 transition-colors max-h-[150px]">
-                      {req.selfieUrl ? <img src={req.selfieUrl} alt="Selfie" className="w-full h-full object-cover" /> : <div className="w-full h-full flex items-center justify-center"><span className="material-symbols-outlined opacity-30">face</span></div>}
-                    </div>
-                  </div>
-                </div>
+                {/* Images */}
+                <View style={s.reqImagesRow}>
+                  <TouchableOpacity onPress={() => setLightboxImg(req.frontIdUrl)} style={s.imgBoxWrap}>
+                    <Text style={s.imgBoxLabel}>ID FRONT</Text>
+                    <View style={[s.imgBox, { aspectRatio: 3/2 }]}>
+                      {req.frontIdUrl ? <Image source={{ uri: req.frontIdUrl }} style={StyleSheet.absoluteFillObject} /> : <Ionicons name="image" size={24} color={colors.onSurfaceVariant} style={{ opacity: 0.3 }} />}
+                    </View>
+                  </TouchableOpacity>
+                  <TouchableOpacity onPress={() => setLightboxImg(req.backIdUrl)} style={s.imgBoxWrap}>
+                    <Text style={s.imgBoxLabel}>ID BACK</Text>
+                    <View style={[s.imgBox, { aspectRatio: 3/2 }]}>
+                      {req.backIdUrl ? <Image source={{ uri: req.backIdUrl }} style={StyleSheet.absoluteFillObject} /> : <Ionicons name="image" size={24} color={colors.onSurfaceVariant} style={{ opacity: 0.3 }} />}
+                    </View>
+                  </TouchableOpacity>
+                  <TouchableOpacity onPress={() => setLightboxImg(req.selfieUrl)} style={s.imgBoxWrap}>
+                    <Text style={s.imgBoxLabel}>LIVE SELFIE</Text>
+                    <View style={[s.imgBox, { aspectRatio: 3/4 }]}>
+                      {req.selfieUrl ? <Image source={{ uri: req.selfieUrl }} style={StyleSheet.absoluteFillObject} /> : <Ionicons name="person" size={24} color={colors.onSurfaceVariant} style={{ opacity: 0.3 }} />}
+                    </View>
+                  </TouchableOpacity>
+                </View>
 
+                {/* Actions */}
                 {req.status === 'pending' && (
-                  <div className="p-5 flex flex-col justify-center gap-3 bg-surface-container-high md:w-48 border-l border-white/5 shrink-0">
-                    <button onClick={() => store.approveVerification(req.id)} className="w-full py-3 bg-success/10 hover:bg-success/20 border border-success/30 rounded-xl text-success text-xs font-bold uppercase btn-haptic flex items-center justify-center gap-2">
-                      <span className="material-symbols-outlined text-[18px]">check_circle</span> Approve
-                    </button>
-                    <button onClick={() => store.rejectVerification(req.id)} className="w-full py-3 bg-error/10 hover:bg-error/20 border border-error/30 rounded-xl text-error text-xs font-bold uppercase btn-haptic flex items-center justify-center gap-2">
-                      <span className="material-symbols-outlined text-[18px]">cancel</span> Reject
-                    </button>
-                    <button onClick={() => store.banUser(req.id)} className="w-full py-2 bg-transparent hover:bg-white/5 border border-white/10 rounded-lg text-on-surface-variant text-[10px] font-bold uppercase mt-2 btn-haptic">
-                      Ban Account
-                    </button>
-                  </div>
+                  <View style={s.reqActions}>
+                    <TouchableOpacity onPress={() => store.approveVerification(req.id)} style={s.btnApprove}>
+                      <Ionicons name="checkmark-circle" size={16} color={colors.success} style={{ marginRight: 6 }} />
+                      <Text style={s.btnTextApprove}>APPROVE</Text>
+                    </TouchableOpacity>
+                    <TouchableOpacity onPress={() => store.rejectVerification(req.id)} style={s.btnReject}>
+                      <Ionicons name="close-circle" size={16} color={colors.error} style={{ marginRight: 6 }} />
+                      <Text style={s.btnTextReject}>REJECT</Text>
+                    </TouchableOpacity>
+                    <TouchableOpacity onPress={() => store.banUser(req.id)} style={s.btnBan}>
+                      <Text style={s.btnTextBan}>BAN ACCOUNT</Text>
+                    </TouchableOpacity>
+                  </View>
                 )}
-              </div>
+              </View>
             ))
           )}
-        </div>
-      </div>
-    </div>
+        </ScrollView>
+      </View>
+    </View>
   );
 }
+
+const useStyles = (colors: any) => StyleSheet.create({
+  container: { flex: 1, backgroundColor: colors.background, zIndex: 200, ...StyleSheet.absoluteFillObject },
+  lightboxOverlay: { flex: 1, backgroundColor: 'rgba(0,0,0,0.9)', justifyContent: 'center', alignItems: 'center', padding: 16 },
+  lightboxClose: { position: 'absolute', top: 40, right: 20, width: 48, height: 48, borderRadius: 24, backgroundColor: 'rgba(0,0,0,0.1)', alignItems: 'center', justifyContent: 'center', zIndex: 260 },
+  lightboxImg: { width: '100%', height: '80%', borderRadius: 16 },
+  header: { padding: 16, borderBottomWidth: 1, borderBottomColor: 'rgba(0,0,0,0.1)', backgroundColor: colors.surfaceContainerHigh, flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center' },
+  headerLeft: { flexDirection: 'row', alignItems: 'center' },
+  headerIconBox: { width: 40, height: 40, borderRadius: 12, backgroundColor: 'rgba(255,100,100,0.2)', borderWidth: 1, borderColor: 'rgba(255,100,100,0.3)', alignItems: 'center', justifyContent: 'center', marginRight: 12 },
+  headerTitle: { fontSize: 14, fontWeight: '700', color: colors.white, textTransform: 'uppercase', letterSpacing: 0.5 },
+  headerSub: { fontSize: 10, fontWeight: '500', color: colors.onSurfaceVariant },
+  exitBtn: { paddingHorizontal: 16, paddingVertical: 8, borderWidth: 1, borderColor: 'rgba(0,0,0,0.2)', borderRadius: 8 },
+  exitBtnText: { fontSize: 12, fontWeight: '700', color: colors.white },
+  statsRow: { flexDirection: 'row', flexWrap: 'wrap', padding: 16, backgroundColor: colors.surfaceContainer, borderBottomWidth: 1, borderBottomColor: 'rgba(0,0,0,0.05)', gap: 8 },
+  statCard: { flex: 1, minWidth: (width - 48) / 4, padding: 12, borderRadius: 12, borderWidth: 1, backgroundColor: colors.surface },
+  statLabel: { fontSize: 9, fontWeight: '700', color: colors.onSurfaceVariant, textTransform: 'uppercase', marginBottom: 4 },
+  statValue: { fontSize: 20, fontWeight: '900', color: colors.white },
+  tabRow: { flexDirection: 'row', paddingHorizontal: 24, paddingTop: 16, borderBottomWidth: 1, borderBottomColor: 'rgba(0,0,0,0.05)' },
+  tab: { paddingVertical: 12, marginRight: 24, borderBottomWidth: 2, borderBottomColor: 'transparent' },
+  tabActive: { borderBottomColor: colors.white },
+  tabText: { fontSize: 12, fontWeight: '700', color: colors.onSurfaceVariant, letterSpacing: 1 },
+  tabTextActive: { color: colors.white },
+  scroll: { flex: 1 },
+  scrollContent: { padding: 24, paddingBottom: 100, gap: 24 },
+  emptyState: { flex: 1, alignItems: 'center', justifyContent: 'center', marginTop: 100 },
+  emptyText: { fontSize: 12, fontWeight: '700', color: colors.onSurfaceVariant, letterSpacing: 2, opacity: 0.5 },
+  reqCard: { backgroundColor: colors.surface, borderRadius: 16, borderWidth: 1, borderColor: 'rgba(0,0,0,0.1)', overflow: 'hidden' },
+  reqInfo: { padding: 16, backgroundColor: colors.surfaceContainerHigh, borderBottomWidth: 1, borderBottomColor: 'rgba(0,0,0,0.05)', flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' },
+  reqId: { fontSize: 10, fontWeight: '700', color: colors.onSurfaceVariant, width: 100 },
+  reqStatusBadge: { paddingHorizontal: 12, paddingVertical: 4, borderRadius: 9999, borderWidth: 1 },
+  badgePending: { backgroundColor: 'rgba(255,126,95,0.2)', borderColor: 'rgba(255,126,95,0.3)' },
+  badgeApproved: { backgroundColor: 'rgba(74,222,128,0.2)', borderColor: 'rgba(74,222,128,0.3)' },
+  badgeRejected: { backgroundColor: 'rgba(255,100,100,0.2)', borderColor: 'rgba(255,100,100,0.3)' },
+  reqStatusText: { fontSize: 9, fontWeight: '900', letterSpacing: 1, textTransform: 'uppercase' },
+  badgeTextPending: { color: colors.primary },
+  badgeTextApproved: { color: colors.success },
+  badgeTextRejected: { color: colors.error },
+  reqDate: { fontSize: 9, color: 'rgba(160,160,160,0.7)' },
+  reqImagesRow: { flexDirection: 'row', padding: 16, gap: 12, backgroundColor: 'rgba(34,34,37,0.5)' },
+  imgBoxWrap: { flex: 1 },
+  imgBoxLabel: { fontSize: 10, fontWeight: '700', color: colors.onSurfaceVariant, letterSpacing: 1, marginBottom: 8 },
+  imgBox: { backgroundColor: colors.surfaceContainer, borderRadius: 8, borderWidth: 1, borderColor: 'rgba(0,0,0,0.05)', overflow: 'hidden', alignItems: 'center', justifyContent: 'center' },
+  reqActions: { padding: 16, borderTopWidth: 1, borderTopColor: 'rgba(0,0,0,0.05)', backgroundColor: colors.surfaceContainerHigh, flexDirection: 'row', gap: 12 },
+  btnApprove: { flex: 1, flexDirection: 'row', alignItems: 'center', justifyContent: 'center', backgroundColor: 'rgba(74,222,128,0.1)', borderWidth: 1, borderColor: 'rgba(74,222,128,0.3)', paddingVertical: 12, borderRadius: 12 },
+  btnTextApprove: { color: colors.success, fontSize: 10, fontWeight: '900', letterSpacing: 1 },
+  btnReject: { flex: 1, flexDirection: 'row', alignItems: 'center', justifyContent: 'center', backgroundColor: 'rgba(255,100,100,0.1)', borderWidth: 1, borderColor: 'rgba(255,100,100,0.3)', paddingVertical: 12, borderRadius: 12 },
+  btnTextReject: { color: colors.error, fontSize: 10, fontWeight: '900', letterSpacing: 1 },
+  btnBan: { paddingHorizontal: 16, alignItems: 'center', justifyContent: 'center', borderWidth: 1, borderColor: 'rgba(0,0,0,0.1)', borderRadius: 12 },
+  btnTextBan: { color: colors.onSurfaceVariant, fontSize: 10, fontWeight: '900', letterSpacing: 1 },
+});

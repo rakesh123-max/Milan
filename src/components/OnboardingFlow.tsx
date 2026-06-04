@@ -1,8 +1,10 @@
-import React, { useState, useRef, useEffect } from 'react';
-import { motion, AnimatePresence } from 'motion/react';
+import React, { useState } from 'react';
+import { View, Text, TextInput, TouchableOpacity, ScrollView, Image, ActivityIndicator, KeyboardAvoidingView, Platform, Alert, StyleSheet } from 'react-native';
+import { Ionicons } from '@expo/vector-icons';
+import * as ImagePicker from 'expo-image-picker';
 import { OnboardingState } from '../types';
 import { supabase } from '../supabase';
-import { useAppStore } from '../store';
+import { useTheme } from '../theme';
 
 interface OnboardingFlowProps {
   state: OnboardingState;
@@ -14,15 +16,15 @@ interface OnboardingFlowProps {
 const TOTAL_STEPS = 9;
 
 const STEP_META = [
-  { icon: 'gavel', title: 'Legal Agreement', subtitle: 'Consent and compliance terms' },
+  { icon: 'document-text', title: 'Legal Agreement', subtitle: 'Consent and compliance terms' },
   { icon: 'person', title: 'Basic Identity', subtitle: 'Tell us about yourself' },
-  { icon: 'location_on', title: 'Location & Career', subtitle: 'Where you are and what you do' },
-  { icon: 'family_restroom', title: 'Community Heritage', subtitle: 'Your roots and lineage' },
-  { icon: 'spa', title: 'Lifestyle & Values', subtitle: 'How you live and what matters' },
-  { icon: 'interests', title: 'Interests', subtitle: 'What makes you, you' },
-  { icon: 'photo_library', title: 'Your Photos', subtitle: 'Show your best self' },
-  { icon: 'verified_user', title: 'Verification', subtitle: 'Prove your identity' },
-  { icon: 'check_circle', title: 'Review & Submit', subtitle: 'Almost there!' },
+  { icon: 'location', title: 'Location & Career', subtitle: 'Where you are and what you do' },
+  { icon: 'people', title: 'Community Heritage', subtitle: 'Your roots and lineage' },
+  { icon: 'leaf', title: 'Lifestyle & Values', subtitle: 'How you live and what matters' },
+  { icon: 'heart', title: 'Interests', subtitle: 'What makes you, you' },
+  { icon: 'images', title: 'Your Photos', subtitle: 'Show your best self' },
+  { icon: 'shield-checkmark', title: 'Verification', subtitle: 'Prove your identity' },
+  { icon: 'checkmark-circle', title: 'Review & Submit', subtitle: 'Almost there!' },
 ];
 
 const INTEREST_OPTIONS = [
@@ -41,36 +43,17 @@ const MARRIAGE_OPTIONS = [
 ];
 
 export default function OnboardingFlow({ state, onChange, onBack, onComplete }: OnboardingFlowProps) {
+  const colors = useTheme();
+  const s = React.useMemo(() => useStyles(colors), [colors]);
   const [step, setStep] = useState(state.currentStep || 1);
-  const [direction, setDirection] = useState(1); // 1 = forward, -1 = back
   const [error, setError] = useState('');
-  const [shakeError, setShakeError] = useState(false);
-
-  // Step 7 camera
-  const [cameraActive, setCameraActive] = useState(false);
-  const [cameraStream, setCameraStream] = useState<MediaStream | null>(null);
-  const [capturedSelfie, setCapturedSelfie] = useState<string | null>(state.selfieImage || null);
-  const [frontFileName, setFrontFileName] = useState('');
-  const [backFileName, setBackFileName] = useState('');
-  const videoRef = useRef<HTMLVideoElement | null>(null);
-  const canvasRef = useRef<HTMLCanvasElement | null>(null);
-
+  
   // Step 8 uploading
   const [uploading, setUploading] = useState(false);
   const [uploadStatus, setUploadStatus] = useState('');
 
-  useEffect(() => {
-    return () => {
-      if (cameraStream) {
-        cameraStream.getTracks().forEach((track) => track.stop());
-      }
-    };
-  }, [cameraStream]);
-
   const triggerError = (msg: string) => {
     setError(msg);
-    setShakeError(true);
-    setTimeout(() => setShakeError(false), 600);
   };
 
   const validateStep = (): boolean => {
@@ -144,16 +127,14 @@ export default function OnboardingFlow({ state, onChange, onBack, onComplete }: 
     }
 
     if (step < TOTAL_STEPS) {
-      setDirection(1);
       const nextStep = step + 1;
       setStep(nextStep);
       onChange({ currentStep: nextStep });
     }
   };
 
-  const goBack = () => {
+  const goBackStep = () => {
     if (step > 1) {
-      setDirection(-1);
       const prevStep = step - 1;
       setStep(prevStep);
       onChange({ currentStep: prevStep });
@@ -162,50 +143,14 @@ export default function OnboardingFlow({ state, onChange, onBack, onComplete }: 
     }
   };
 
-  // Camera Functions
-  const startCamera = async () => {
-    try {
-      if (cameraStream) cameraStream.getTracks().forEach((t) => t.stop());
-      const stream = await navigator.mediaDevices.getUserMedia({
-        video: { width: 400, height: 400, facingMode: 'user' },
-        audio: false,
-      });
-      setCameraStream(stream);
-      setCameraActive(true);
-      if (videoRef.current) {
-        videoRef.current.srcObject = stream;
-        videoRef.current.play();
-      }
-    } catch {
-      // Fallback simulated selfie
-      const img = 'https://images.unsplash.com/photo-1507003211169-0a1dd7228f2d?q=80&w=350&auto=format&fit=crop';
-      setCapturedSelfie(img);
-      onChange({ selfieTaken: true, selfieImage: img });
-    }
+  const uploadLocalFile = async (uri: string, path: string) => {
+    const res = await fetch(uri);
+    const blob = await res.blob();
+    const { error } = await supabase.storage.from('verification-documents').upload(path, blob, { contentType: blob.type || 'image/jpeg' });
+    if (error) throw error;
+    return supabase.storage.from('verification-documents').getPublicUrl(path).data.publicUrl;
   };
 
-  const captureSelfie = () => {
-    if (videoRef.current && canvasRef.current) {
-      const video = videoRef.current;
-      const canvas = canvasRef.current;
-      const ctx = canvas.getContext('2d');
-      if (ctx) {
-        canvas.width = video.videoWidth || 400;
-        canvas.height = video.videoHeight || 400;
-        ctx.translate(canvas.width, 0);
-        ctx.scale(-1, 1);
-        ctx.drawImage(video, 0, 0, canvas.width, canvas.height);
-        const dataUri = canvas.toDataURL('image/jpeg');
-        setCapturedSelfie(dataUri);
-        onChange({ selfieTaken: true, selfieImage: dataUri });
-        if (cameraStream) cameraStream.getTracks().forEach((t) => t.stop());
-        setCameraStream(null);
-        setCameraActive(false);
-      }
-    }
-  };
-
-  // Final Submit
   const handleFinalSubmit = async () => {
     const { data: { session } } = await supabase.auth.getSession();
     const fUser = session?.user;
@@ -224,32 +169,17 @@ export default function OnboardingFlow({ state, onChange, onBack, onComplete }: 
       try {
         if (state.idFrontFile) {
           setUploadStatus('Uploading ID (Front)...');
-          const ext = state.idFrontFile.name.split('.').pop();
-          const path = `${fUser.id}/front_id_${Date.now()}.${ext}`;
-          await supabase.storage.from('verification-documents').upload(path, state.idFrontFile);
-          frontUrl = supabase.storage.from('verification-documents').getPublicUrl(path).data.publicUrl;
+          frontUrl = await uploadLocalFile(state.idFrontFile as any, `${fUser.id}/front_id_${Date.now()}.jpg`);
         }
 
         if (state.idBackFile) {
           setUploadStatus('Uploading ID (Back)...');
-          const ext = state.idBackFile.name.split('.').pop();
-          const path = `${fUser.id}/back_id_${Date.now()}.${ext}`;
-          await supabase.storage.from('verification-documents').upload(path, state.idBackFile);
-          backUrl = supabase.storage.from('verification-documents').getPublicUrl(path).data.publicUrl;
+          backUrl = await uploadLocalFile(state.idBackFile as any, `${fUser.id}/back_id_${Date.now()}.jpg`);
         }
 
-        if (state.selfieImage && state.selfieImage.startsWith('data:image')) {
+        if (state.selfieImage) {
           setUploadStatus('Processing selfie...');
-          const base64Data = state.selfieImage.split(',')[1];
-          const path = `${fUser.id}/selfie_${Date.now()}.jpg`;
-          
-          // Convert base64 to Blob/File or just use decode logic if necessary, 
-          // Supabase JS allows Buffer/Blob/File. Let's convert base64 to Blob.
-          const res = await fetch(state.selfieImage);
-          const blob = await res.blob();
-
-          await supabase.storage.from('verification-documents').upload(path, blob, { contentType: 'image/jpeg' });
-          selfieUrl = supabase.storage.from('verification-documents').getPublicUrl(path).data.publicUrl;
+          selfieUrl = await uploadLocalFile(state.selfieImage, `${fUser.id}/selfie_${Date.now()}.jpg`);
         }
       } catch (uploadError) {
         console.warn('Image upload failed. Proceeding without images.', uploadError);
@@ -262,14 +192,11 @@ export default function OnboardingFlow({ state, onChange, onBack, onComplete }: 
         if (state.photos && state.photos.length > 0) {
           setUploadStatus('Uploading profile photos...');
           for (let i = 0; i < state.photos.length; i++) {
-            const photo = state.photos[i];
-            if (photo) {
-              const ext = (photo as File).name?.split('.').pop() || 'jpg';
-              const path = `${fUser.id}/photo_${Date.now()}_${i}.${ext}`;
-              await supabase.storage.from('verification-documents').upload(path, photo);
-              const url = supabase.storage.from('verification-documents').getPublicUrl(path).data.publicUrl;
+            const photoUri = state.photos[i] as any;
+            if (photoUri) {
+              const url = await uploadLocalFile(photoUri, `${fUser.id}/photo_${Date.now()}_${i}.jpg`);
               if (profileImageUrl === '' || i === 0) profileImageUrl = url;
-              additionalImages.push(url); // Also push the main photo to additional so it acts as the photo reel
+              additionalImages.push(url);
             }
           }
         }
@@ -277,7 +204,6 @@ export default function OnboardingFlow({ state, onChange, onBack, onComplete }: 
         console.warn('Profile image upload failed. Proceeding without images.', uploadError);
       }
 
-      // Fallback if no photo uploaded but selfie exists
       if (!profileImageUrl && selfieUrl) {
         profileImageUrl = selfieUrl;
       }
@@ -310,7 +236,6 @@ export default function OnboardingFlow({ state, onChange, onBack, onComplete }: 
 
       setUploadStatus('Queuing verification...');
       
-      // Verification queue mapped to verification_documents table
       await supabase.from('verification_documents').insert({
         user_id: fUser.id,
         document_type: 'ID Card',
@@ -338,708 +263,438 @@ export default function OnboardingFlow({ state, onChange, onBack, onComplete }: 
     }
   };
 
-  const progress = (step / TOTAL_STEPS) * 100;
   const meta = STEP_META[step - 1];
 
-  const slideVariants = {
-    enter: (d: number) => ({
-      x: d > 0 ? 300 : -300,
-      opacity: 0,
-    }),
-    center: {
-      x: 0,
-      opacity: 1,
-    },
-    exit: (d: number) => ({
-      x: d > 0 ? -300 : 300,
-      opacity: 0,
-    }),
-  };
-
-  // Uploading overlay
   if (uploading) {
     return (
-      <div className="fixed inset-0 z-[105] bg-background/95 backdrop-blur-md flex flex-col items-center justify-center">
-        <div className="relative mb-6 scale-110">
-          <div className="w-24 h-24 border-4 border-primary/20 border-t-primary rounded-full animate-spin" />
-          <span className="material-symbols-outlined absolute inset-0 flex items-center justify-center text-primary text-4xl material-icons-filled animate-pulse">
-            shield
-          </span>
-        </div>
-        <h3 className="font-sans text-lg font-bold text-white mb-2">Setting Up Your Profile</h3>
-        <p className="text-sm text-primary font-medium tracking-wide animate-pulse">{uploadStatus}</p>
-      </div>
+      <View style={s.uploadingContainer}>
+        <ActivityIndicator size="large" color={colors.primary} />
+        <Text style={s.uploadingTitle}>Setting Up Your Profile</Text>
+        <Text style={s.uploadingStatus}>{uploadStatus}</Text>
+      </View>
     );
   }
 
   return (
-    <div className="w-full max-w-lg mx-auto py-4 font-sans relative pb-8">
-      <canvas ref={canvasRef} className="hidden" />
+    <KeyboardAvoidingView 
+      behavior={Platform.OS === 'ios' ? 'padding' : 'height'}
+      style={s.container}
+    >
+      <ScrollView style={s.scroll} contentContainerStyle={s.scrollContent}>
+        
+        {/* Progress Header */}
+        <View style={s.header}>
+          <View style={s.headerTop}>
+            <TouchableOpacity onPress={goBackStep} style={s.backBtn}>
+              <Ionicons name="arrow-back" size={20} color={colors.onSurfaceVariant} />
+              <Text style={s.backText}>{step === 1 ? 'Exit' : 'Back'}</Text>
+            </TouchableOpacity>
+            <Text style={s.progressText}>{step} / {TOTAL_STEPS}</Text>
+          </View>
 
-      {/* Progress Header */}
-      <div className="mb-6 animate-fade-slide-down">
-        <div className="flex items-center justify-between mb-3">
-          <button onClick={goBack} className="btn-haptic flex items-center gap-1 text-on-surface-variant hover:text-white text-xs font-semibold p-1">
-            <span className="material-symbols-outlined text-base">arrow_back</span>
-            {step === 1 ? 'Exit' : 'Back'}
-          </button>
-          <span className="text-xs font-bold text-on-surface-variant tracking-wider">
-            {step} / {TOTAL_STEPS}
-          </span>
-        </div>
+          <View style={s.progressBar}>
+            <View style={[s.progressFill, { width: `${(step / TOTAL_STEPS) * 100}%` }]} />
+          </View>
 
-        {/* Animated Progress Bar */}
-        <div className="h-1.5 w-full bg-surface-container rounded-full overflow-hidden">
-          <motion.div
-            className="h-full rounded-full"
-            style={{ background: 'linear-gradient(90deg, #494bd6, #c0c1ff)' }}
-            animate={{ width: `${progress}%` }}
-            transition={{ duration: 0.4, ease: [0.4, 0, 0.2, 1] }}
-          />
-        </div>
+          <View style={s.stepMeta}>
+            <View style={s.stepIconBox}>
+              <Ionicons name={meta.icon as any} size={24} color={colors.primary} />
+            </View>
+            <View style={s.stepMetaTexts}>
+              <Text style={s.stepTitle}>{meta.title}</Text>
+              <Text style={s.stepSubtitle}>{meta.subtitle}</Text>
+            </View>
+          </View>
+        </View>
 
-        {/* Step Title */}
-        <div className="mt-4 flex items-center gap-3">
-          <div className="w-10 h-10 rounded-xl bg-primary/10 flex items-center justify-center shrink-0">
-            <span className="material-symbols-outlined text-primary text-lg material-icons-filled">{meta.icon}</span>
-          </div>
-          <div>
-            <h1 className="text-lg font-bold text-white tracking-tight">{meta.title}</h1>
-            <p className="text-xs text-on-surface-variant font-medium">{meta.subtitle}</p>
-          </div>
-        </div>
-      </div>
+        {error ? (
+          <View style={s.errorBox}>
+            <Text style={s.errorText}>{error}</Text>
+          </View>
+        ) : null}
 
-      {/* Error */}
-      <AnimatePresence>
-        {error && (
-          <motion.div
-            initial={{ opacity: 0, height: 0 }}
-            animate={{ opacity: 1, height: 'auto' }}
-            exit={{ opacity: 0, height: 0 }}
-            className={`mb-4 bg-error/10 border border-error/20 text-error rounded-xl p-3 text-xs font-semibold ${shakeError ? 'animate-shake-error' : ''}`}
-          >
-            {error}
-          </motion.div>
-        )}
-      </AnimatePresence>
+        <View style={s.card}>
+          {step === 1 && <StepConsent state={state} onChange={onChange} />}
+          {step === 2 && <Step1 state={state} onChange={onChange} />}
+          {step === 3 && <Step2 state={state} onChange={onChange} />}
+          {step === 4 && <Step3 state={state} onChange={onChange} />}
+          {step === 5 && <Step4 state={state} onChange={onChange} />}
+          {step === 6 && <Step5 state={state} onChange={onChange} toggleInterest={toggleInterest} />}
+          {step === 7 && <Step6 state={state} onChange={onChange} />}
+          {step === 8 && <Step7 state={state} onChange={onChange} />}
+          {step === 9 && <Step8 state={state} />}
+        </View>
 
-      {/* Step Content */}
-      <div className="relative overflow-hidden min-h-[380px]">
-        <AnimatePresence mode="wait" custom={direction}>
-          <motion.div
-            key={step}
-            custom={direction}
-            variants={slideVariants}
-            initial="enter"
-            animate="center"
-            exit="exit"
-            transition={{ duration: 0.35, ease: [0.4, 0, 0.2, 1] }}
-            className="glass-card rounded-2xl p-6"
-          >
-            {step === 1 && <StepConsent state={state} onChange={onChange} />}
-            {step === 2 && <Step1 state={state} onChange={onChange} />}
-            {step === 3 && <Step2 state={state} onChange={onChange} />}
-            {step === 4 && <Step3 state={state} onChange={onChange} />}
-            {step === 5 && <Step4 state={state} onChange={onChange} />}
-            {step === 6 && <Step5 state={state} onChange={onChange} toggleInterest={toggleInterest} />}
-            {step === 7 && <Step6 state={state} onChange={onChange} />}
-            {step === 8 && (
-              <Step7
-                state={state}
-                onChange={onChange}
-                cameraActive={cameraActive}
-                capturedSelfie={capturedSelfie}
-                videoRef={videoRef}
-                startCamera={startCamera}
-                captureSelfie={captureSelfie}
-                frontFileName={frontFileName}
-                backFileName={backFileName}
-                setFrontFileName={setFrontFileName}
-                setBackFileName={setBackFileName}
-              />
-            )}
-            {step === 9 && <Step8 state={state} />}
-          </motion.div>
-        </AnimatePresence>
-      </div>
+        <View style={s.footer}>
+          {step < TOTAL_STEPS ? (
+            <TouchableOpacity onPress={goNext} style={s.primaryBtn}>
+              <Text style={s.primaryBtnText}>Continue</Text>
+              <Ionicons name="arrow-forward" size={20} color={colors.white} />
+            </TouchableOpacity>
+          ) : (
+            <TouchableOpacity onPress={handleFinalSubmit} style={s.primaryBtn}>
+              <Ionicons name="shield-checkmark" size={20} color={colors.white} style={{ marginRight: 8 }} />
+              <Text style={s.primaryBtnText}>Submit for Verification</Text>
+            </TouchableOpacity>
+          )}
+        </View>
 
-      {/* Bottom Action */}
-      <div className="mt-6 flex justify-end">
-        {step < TOTAL_STEPS ? (
-          <button onClick={goNext} className="btn-primary btn-haptic flex items-center gap-2">
-            Continue
-            <span className="material-symbols-outlined text-base">arrow_forward</span>
-          </button>
-        ) : (
-          <button onClick={handleFinalSubmit} className="btn-primary btn-haptic flex items-center gap-2 w-full justify-center">
-            <span className="material-symbols-outlined text-base material-icons-filled">verified_user</span>
-            Submit for Verification
-          </button>
-        )}
-      </div>
-
-      {/* Privacy Badge */}
-      <div className="mt-6 flex items-center justify-center gap-1.5 opacity-50">
-        <span className="material-symbols-outlined text-sm material-icons-filled">lock</span>
-        <span className="text-[10px] font-semibold tracking-wide">Your data is encrypted and secure</span>
-      </div>
-    </div>
+      </ScrollView>
+    </KeyboardAvoidingView>
   );
 }
 
-/* ============================================
-   INDIVIDUAL STEP COMPONENTS
-   ============================================ */
-
 function FieldLabel({ children }: { children: React.ReactNode }) {
-  return <label className="text-[10px] font-bold text-on-surface-variant uppercase tracking-wider mb-1 block">{children}</label>;
+  const colors = useTheme();
+  const s = React.useMemo(() => useStyles(colors), [colors]);
+  return <Text style={s.fieldLabel}>{children}</Text>;
 }
+
 function StepConsent({ state, onChange }: { state: OnboardingState; onChange: (u: Partial<OnboardingState>) => void }) {
-  const store = useAppStore();
-  
+  const colors = useTheme();
+  const s = React.useMemo(() => useStyles(colors), [colors]);
+  const toggleConsent = (field: keyof OnboardingState) => {
+    onChange({ [field]: !state[field] });
+  };
+
   return (
-    <div className="space-y-6 stagger-children">
-      <div className="p-4 bg-primary/5 border border-primary/10 rounded-2xl flex items-start gap-3">
-        <span className="material-symbols-outlined text-primary text-xl mt-0.5 material-icons-filled">gavel</span>
-        <div>
-          <h3 className="text-xs font-bold text-white mb-1 uppercase tracking-wider">Legal Compliance & Consent</h3>
-          <p className="text-[10px] text-on-surface-variant leading-relaxed">
-            Hook is a trusted community matchmaking platform. To ensure safety, authenticity, and compliance, please review and accept our policies.
-          </p>
-        </div>
-      </div>
+    <View>
+      <TouchableOpacity onPress={() => toggleConsent('privacyAccepted')} style={s.consentRow}>
+        <Ionicons name={state.privacyAccepted ? "checkbox" : "square-outline"} size={24} color={state.privacyAccepted ? colors.primary : colors.onSurfaceVariant} />
+        <View style={s.consentTexts}>
+          <Text style={s.consentTitle}>I accept the Privacy Policy</Text>
+          <Text style={s.consentSub}>Governs how we collect and store your data.</Text>
+        </View>
+      </TouchableOpacity>
 
-      <div className="space-y-4">
-        {/* Checkbox 1: Privacy Policy */}
-        <label className="flex items-start gap-3 cursor-pointer group p-3 bg-surface-container/45 hover:bg-surface-container border border-white/5 rounded-xl transition-all">
-          <input
-            type="checkbox"
-            checked={!!state.privacyAccepted}
-            onChange={(e) => onChange({ privacyAccepted: e.target.checked })}
-            className="w-4 h-4 rounded border-white/20 text-primary bg-background focus:ring-primary/20 accent-primary shrink-0 mt-0.5"
-          />
-          <div className="text-[11px] leading-relaxed">
-            <span className="font-semibold text-on-surface">I read and accept the </span>
-            <button
-              type="button"
-              onClick={() => store.setActiveView('privacyPolicy')}
-              className="text-primary hover:underline font-bold inline-block"
-            >
-              Privacy Policy (v1.0.0)
-            </button>
-            <span className="text-on-surface-variant block text-[9px] mt-0.5">
-              Governs how we collect, store and process your profile, chat history, and uploaded photos.
-            </span>
-          </div>
-        </label>
+      <TouchableOpacity onPress={() => toggleConsent('termsAccepted')} style={s.consentRow}>
+        <Ionicons name={state.termsAccepted ? "checkbox" : "square-outline"} size={24} color={state.termsAccepted ? colors.primary : colors.onSurfaceVariant} />
+        <View style={s.consentTexts}>
+          <Text style={s.consentTitle}>I accept the Terms of Service</Text>
+          <Text style={s.consentSub}>Enforces 18+ limit and bans harassment.</Text>
+        </View>
+      </TouchableOpacity>
 
-        {/* Checkbox 2: Terms of Service */}
-        <label className="flex items-start gap-3 cursor-pointer group p-3 bg-surface-container/45 hover:bg-surface-container border border-white/5 rounded-xl transition-all">
-          <input
-            type="checkbox"
-            checked={!!state.termsAccepted}
-            onChange={(e) => onChange({ termsAccepted: e.target.checked })}
-            className="w-4 h-4 rounded border-white/20 text-primary bg-background focus:ring-primary/20 accent-primary shrink-0 mt-0.5"
-          />
-          <div className="text-[11px] leading-relaxed">
-            <span className="font-semibold text-on-surface">I read and accept the </span>
-            <button
-              type="button"
-              onClick={() => store.setActiveView('termsOfService')}
-              className="text-primary hover:underline font-bold inline-block"
-            >
-              Terms of Service (v1.0.0)
-            </button>
-            <span className="text-on-surface-variant block text-[9px] mt-0.5">
-              Enforces 18+ age limit, bans harassment/fake data, and outlines verification workflows.
-            </span>
-          </div>
-        </label>
-
-        {/* Checkbox 3: Verification Acknowledgment */}
-        <label className="flex items-start gap-3 cursor-pointer group p-3 bg-surface-container/45 hover:bg-surface-container border border-white/5 rounded-xl transition-all">
-          <input
-            type="checkbox"
-            checked={!!state.verificationAcknowledged}
-            onChange={(e) => onChange({ verificationAcknowledged: e.target.checked })}
-            className="w-4 h-4 rounded border-white/20 text-primary bg-background focus:ring-primary/20 accent-primary shrink-0 mt-0.5"
-          />
-          <div className="text-[11px] leading-relaxed">
-            <span className="font-semibold text-on-surface">I acknowledge identity verification </span>
-            <span className="text-on-surface-variant block text-[9px] mt-0.5">
-              I agree that my uploaded government ID and selfie will be manually reviewed by Hook administrators. Fake documents will lead to immediate account suspension.
-            </span>
-          </div>
-        </label>
-      </div>
-
-      <div className="p-3 bg-tertiary-container/8 border border-tertiary/15 rounded-xl flex gap-2">
-        <span className="material-symbols-outlined text-tertiary text-sm mt-0.5">security</span>
-        <p className="text-[9px] text-on-surface-variant leading-relaxed">
-          Your consent is stored securely in our database alongside policy versions and a cryptographic timestamp.
-        </p>
-      </div>
-    </div>
+      <TouchableOpacity onPress={() => toggleConsent('verificationAcknowledged')} style={s.consentRow}>
+        <Ionicons name={state.verificationAcknowledged ? "checkbox" : "square-outline"} size={24} color={state.verificationAcknowledged ? colors.primary : colors.onSurfaceVariant} />
+        <View style={s.consentTexts}>
+          <Text style={s.consentTitle}>I acknowledge identity verification</Text>
+          <Text style={s.consentSub}>I agree my uploaded ID and selfie will be reviewed.</Text>
+        </View>
+      </TouchableOpacity>
+    </View>
   );
 }
 
 function Step1({ state, onChange }: { state: OnboardingState; onChange: (u: Partial<OnboardingState>) => void }) {
+  const colors = useTheme();
+  const s = React.useMemo(() => useStyles(colors), [colors]);
   return (
-    <div className="space-y-5 stagger-children">
-      <div>
+    <View>
+      <View style={s.fieldGroup}>
         <FieldLabel>Full Name *</FieldLabel>
-        <input
-          type="text"
-          value={state.fullName || ''}
-          onChange={(e) => onChange({ fullName: e.target.value })}
-          placeholder="Your first and last name"
-          className="input-premium"
-        />
-      </div>
-      <div className="grid grid-cols-2 gap-4">
-        <div>
-          <FieldLabel>Age *</FieldLabel>
-          <input
-            type="number"
-            value={state.age || ''}
-            onChange={(e) => onChange({ age: Number(e.target.value) })}
-            min="18"
-            max="80"
-            className="input-premium"
-          />
-        </div>
-        <div>
-          <FieldLabel>Gender *</FieldLabel>
-          <div className="flex gap-2 mt-1">
-            {(['Male', 'Female', 'Other'] as const).map((g) => (
-              <button
-                key={g}
-                type="button"
-                onClick={() => onChange({ gender: g })}
-                className={`flex-1 py-3 rounded-xl text-xs font-bold btn-haptic transition-all ${
-                  state.gender === g
-                    ? 'bg-primary/15 border-primary text-primary border-1.5'
-                    : 'bg-surface-container border border-white/10 text-on-surface-variant hover:text-white'
-                }`}
-              >
-                {g}
-              </button>
-            ))}
-          </div>
-        </div>
-      </div>
-      <div>
+        <TextInput value={state.fullName || ''} onChangeText={(t) => onChange({ fullName: t })} placeholder="Your first and last name" placeholderTextColor={colors.onSurfaceVariant} style={s.input} />
+      </View>
+      <View style={s.fieldGroup}>
+        <FieldLabel>Age *</FieldLabel>
+        <TextInput value={state.age ? state.age.toString() : ''} onChangeText={(t) => onChange({ age: parseInt(t) || 0 })} placeholder="e.g., 25" keyboardType="numeric" placeholderTextColor={colors.onSurfaceVariant} style={s.input} />
+      </View>
+      <View style={s.fieldGroup}>
+        <FieldLabel>Gender *</FieldLabel>
+        <View style={s.chipRow}>
+          {(['Male', 'Female', 'Other'] as const).map((g) => (
+            <TouchableOpacity key={g} onPress={() => onChange({ gender: g as "Male" | "Female" | "Other" })} style={[s.chip, state.gender === g ? s.chipActive : s.chipInactive]}>
+              <Text style={[s.chipText, state.gender === g && s.chipTextActive]}>{g}</Text>
+            </TouchableOpacity>
+          ))}
+        </View>
+      </View>
+      <View style={s.fieldGroup}>
         <FieldLabel>Height</FieldLabel>
-        <input
-          type="text"
-          value={state.height || ''}
-          onChange={(e) => onChange({ height: e.target.value })}
-          placeholder="e.g., 5'8&quot;"
-          className="input-premium"
-        />
-      </div>
-    </div>
+        <TextInput value={state.height || ''} onChangeText={(t) => onChange({ height: t })} placeholder="e.g., 5'8&quot;" placeholderTextColor={colors.onSurfaceVariant} style={s.input} />
+      </View>
+    </View>
   );
 }
 
 function Step2({ state, onChange }: { state: OnboardingState; onChange: (u: Partial<OnboardingState>) => void }) {
+  const colors = useTheme();
+  const s = React.useMemo(() => useStyles(colors), [colors]);
   return (
-    <div className="space-y-5 stagger-children">
-      <div>
-        <FieldLabel>Current City *</FieldLabel>
-        <input type="text" value={state.city || ''} onChange={(e) => onChange({ city: e.target.value })} placeholder="e.g., Mumbai" className="input-premium" />
-      </div>
-      <div>
-        <FieldLabel>Education *</FieldLabel>
-        <input type="text" value={state.education || ''} onChange={(e) => onChange({ education: e.target.value })} placeholder="e.g., MBA, IIM Ahmedabad" className="input-premium" />
-      </div>
-      <div>
-        <FieldLabel>Occupation *</FieldLabel>
-        <input type="text" value={state.occupation || ''} onChange={(e) => onChange({ occupation: e.target.value })} placeholder="e.g., Software Architect" className="input-premium" />
-      </div>
-      <div className="grid grid-cols-2 gap-4">
-        <div>
-          <FieldLabel>Phone Number</FieldLabel>
-          <input type="tel" value={state.phoneNumber || ''} onChange={(e) => onChange({ phoneNumber: e.target.value })} placeholder="+91 XXXXX XXXXX" className="input-premium" />
-        </div>
-        <div>
-          <FieldLabel>Annual Income</FieldLabel>
-          <input type="text" value={state.income || ''} onChange={(e) => onChange({ income: e.target.value })} placeholder="e.g., ₹25 LPA" className="input-premium" />
-        </div>
-      </div>
-    </div>
+    <View>
+      <View style={s.fieldGroup}><FieldLabel>Current City *</FieldLabel><TextInput value={state.city || ''} onChangeText={(t) => onChange({ city: t })} placeholder="e.g., Mumbai" placeholderTextColor={colors.onSurfaceVariant} style={s.input} /></View>
+      <View style={s.fieldGroup}><FieldLabel>Education *</FieldLabel><TextInput value={state.education || ''} onChangeText={(t) => onChange({ education: t })} placeholder="e.g., MBA" placeholderTextColor={colors.onSurfaceVariant} style={s.input} /></View>
+      <View style={s.fieldGroup}><FieldLabel>Occupation *</FieldLabel><TextInput value={state.occupation || ''} onChangeText={(t) => onChange({ occupation: t })} placeholder="e.g., Software Architect" placeholderTextColor={colors.onSurfaceVariant} style={s.input} /></View>
+      <View style={s.fieldGroup}><FieldLabel>Phone Number</FieldLabel><TextInput value={state.phoneNumber || ''} onChangeText={(t) => onChange({ phoneNumber: t })} keyboardType="phone-pad" placeholder="+91 XXXXX XXXXX" placeholderTextColor={colors.onSurfaceVariant} style={s.input} /></View>
+      <View style={s.fieldGroup}><FieldLabel>Annual Income</FieldLabel><TextInput value={state.income || ''} onChangeText={(t) => onChange({ income: t })} placeholder="e.g., ₹25 LPA" placeholderTextColor={colors.onSurfaceVariant} style={s.input} /></View>
+    </View>
   );
 }
 
 function Step3({ state, onChange }: { state: OnboardingState; onChange: (u: Partial<OnboardingState>) => void }) {
-  const [showTooltip, setShowTooltip] = useState(false);
+  const colors = useTheme();
+  const s = React.useMemo(() => useStyles(colors), [colors]);
   return (
-    <div className="space-y-5 stagger-children">
-      <div>
-        <FieldLabel>Father's Name *</FieldLabel>
-        <input type="text" value={state.fathersName || ''} onChange={(e) => onChange({ fathersName: e.target.value })} placeholder="Full name of your father" className="input-premium" />
-      </div>
-      <div>
-        <div className="flex items-center gap-1.5 mb-1">
-          <FieldLabel>Gothra *</FieldLabel>
-          <div className="relative">
-            <button type="button" onMouseEnter={() => setShowTooltip(true)} onMouseLeave={() => setShowTooltip(false)} onClick={() => setShowTooltip(!showTooltip)}>
-              <span className="material-symbols-outlined text-xs text-primary cursor-help">info</span>
-            </button>
-            {showTooltip && (
-              <div className="absolute bottom-full left-1/2 -translate-x-1/2 mb-2 w-56 p-3 bg-surface-container-highest border border-white/10 rounded-lg text-[10px] text-on-surface z-50 shadow-xl leading-relaxed">
-                Gothra represents your ancestral lineage and helps ensure cultural compatibility.
-              </div>
-            )}
-          </div>
-        </div>
-        <input type="text" value={state.gothra || ''} onChange={(e) => onChange({ gothra: e.target.value })} placeholder="e.g., Kashyap" className="input-premium" />
-      </div>
-      <div>
+    <View>
+      <View style={s.fieldGroup}><FieldLabel>Father's Name *</FieldLabel><TextInput value={state.fathersName || ''} onChangeText={(t) => onChange({ fathersName: t })} placeholderTextColor={colors.onSurfaceVariant} style={s.input} /></View>
+      <View style={s.fieldGroup}><FieldLabel>Gothra *</FieldLabel><TextInput value={state.gothra || ''} onChangeText={(t) => onChange({ gothra: t })} placeholderTextColor={colors.onSurfaceVariant} style={s.input} /></View>
+      <View style={s.fieldGroup}>
         <FieldLabel>Sub-community *</FieldLabel>
-        <div className="flex flex-wrap gap-2 mt-1">
+        <View style={s.chipRowWrap}>
           {SUB_COMMUNITIES.map((sc) => (
-            <button
-              key={sc}
-              type="button"
-              onClick={() => onChange({ subCommunity: sc })}
-              className={`pill-selector btn-haptic ${state.subCommunity === sc ? 'pill-selector-active' : ''}`}
-            >
-              {sc}
-            </button>
+            <TouchableOpacity key={sc} onPress={() => onChange({ subCommunity: sc })} style={[s.chipWrap, state.subCommunity === sc ? s.chipActive : s.chipInactive]}>
+              <Text style={[s.chipText, state.subCommunity === sc && s.chipTextActive]}>{sc}</Text>
+            </TouchableOpacity>
           ))}
-        </div>
-      </div>
-      <div>
-        <FieldLabel>Native Place / Village *</FieldLabel>
-        <input type="text" value={state.nativePlace || ''} onChange={(e) => onChange({ nativePlace: e.target.value })} placeholder="e.g., Jodhpur, Rajasthan" className="input-premium" />
-      </div>
-      <div className="p-3 bg-tertiary-container/8 border border-tertiary/15 rounded-xl flex gap-3">
-        <span className="material-symbols-outlined text-tertiary text-lg mt-0.5">family_history</span>
-        <p className="text-[10px] text-on-surface-variant leading-relaxed">In Marwadi tradition, a union joins two families. This helps us find matches with shared cultural values.</p>
-      </div>
-    </div>
+        </View>
+      </View>
+      <View style={s.fieldGroup}><FieldLabel>Native Place / Village *</FieldLabel><TextInput value={state.nativePlace || ''} onChangeText={(t) => onChange({ nativePlace: t })} placeholderTextColor={colors.onSurfaceVariant} style={s.input} /></View>
+    </View>
   );
 }
 
 function Step4({ state, onChange }: { state: OnboardingState; onChange: (u: Partial<OnboardingState>) => void }) {
+  const colors = useTheme();
+  const s = React.useMemo(() => useStyles(colors), [colors]);
   return (
-    <div className="space-y-5 stagger-children">
-      <div>
+    <View>
+      <View style={s.fieldGroup}>
         <FieldLabel>Dietary Preference</FieldLabel>
-        <div className="flex flex-wrap gap-2 mt-1">
+        <View style={s.chipRowWrap}>
           {DIET_OPTIONS.map((d) => (
-            <button
-              key={d}
-              type="button"
-              onClick={() => onChange({ diet: d })}
-              className={`pill-selector btn-haptic ${state.diet === d ? 'pill-selector-active' : ''}`}
-            >
-              {d}
-            </button>
+            <TouchableOpacity key={d} onPress={() => onChange({ diet: d })} style={[s.chipWrap, state.diet === d ? s.chipActive : s.chipInactive]}>
+              <Text style={[s.chipText, state.diet === d && s.chipTextActive]}>{d}</Text>
+            </TouchableOpacity>
           ))}
-        </div>
-      </div>
-      <div>
+        </View>
+      </View>
+      <View style={s.fieldGroup}>
         <FieldLabel>Marriage Intent</FieldLabel>
-        <div className="space-y-2 mt-1">
+        <View style={{ gap: 8 }}>
           {MARRIAGE_OPTIONS.map((m) => (
-            <button
-              key={m}
-              type="button"
-              onClick={() => onChange({ marriageIntent: m })}
-              className={`w-full text-left px-4 py-3 rounded-xl text-xs font-semibold btn-haptic transition-all ${
-                state.marriageIntent === m
-                  ? 'bg-primary/12 border-primary/40 text-primary border'
-                  : 'bg-surface-container border border-white/8 text-on-surface-variant hover:text-white'
-              }`}
-            >
-              {m}
-            </button>
+            <TouchableOpacity key={m} onPress={() => onChange({ marriageIntent: m })} style={[s.chipVertical, state.marriageIntent === m ? s.chipActive : s.chipInactive]}>
+              <Text style={[s.chipText, state.marriageIntent === m && s.chipTextActive]}>{m}</Text>
+            </TouchableOpacity>
           ))}
-        </div>
-      </div>
-      <div>
-        <FieldLabel>Fitness & Hobbies</FieldLabel>
-        <input type="text" value={state.fitness || ''} onChange={(e) => onChange({ fitness: e.target.value })} placeholder="e.g., Yoga, morning runs" className="input-premium" />
-      </div>
-      <div>
+        </View>
+      </View>
+      <View style={s.fieldGroup}><FieldLabel>Fitness & Hobbies</FieldLabel><TextInput value={state.fitness || ''} onChangeText={(t) => onChange({ fitness: t })} placeholderTextColor={colors.onSurfaceVariant} style={s.input} /></View>
+      <View style={s.fieldGroup}>
         <FieldLabel>About Yourself *</FieldLabel>
-        <textarea
-          value={state.about || ''}
-          onChange={(e) => onChange({ about: e.target.value })}
-          placeholder="Share your story, values, and what you're looking for..."
-          className="input-premium min-h-[90px] resize-y"
-          maxLength={500}
+        <TextInput 
+          value={state.about || ''} 
+          onChangeText={(t) => onChange({ about: t })} 
+          multiline 
+          numberOfLines={4} 
+          placeholderTextColor={colors.onSurfaceVariant} 
+          style={[s.input, { height: 96, textAlignVertical: 'top' }]} 
         />
-        <span className="text-[10px] text-on-surface-variant/50 mt-1 block text-right">{(state.about || '').length}/500</span>
-      </div>
-    </div>
+      </View>
+    </View>
   );
 }
 
-function Step5({
-  state,
-  onChange,
-  toggleInterest,
-}: {
-  state: OnboardingState;
-  onChange: (u: Partial<OnboardingState>) => void;
-  toggleInterest: (i: string) => void;
-}) {
+function Step5({ state, onChange, toggleInterest }: { state: OnboardingState; onChange: (u: Partial<OnboardingState>) => void; toggleInterest: (i: string) => void }) {
+  const colors = useTheme();
+  const s = React.useMemo(() => useStyles(colors), [colors]);
   const selected = state.interests || [];
   return (
-    <div className="space-y-4">
-      <p className="text-xs text-on-surface-variant font-medium">
-        Select at least <span className="text-primary font-bold">3</span> interests (max 10)
-      </p>
-      <div className="flex flex-wrap gap-2">
+    <View>
+      <Text style={s.helpText}>Select at least <Text style={{ color: colors.primary, fontWeight: '700' }}>3</Text> interests (max 10)</Text>
+      <View style={s.chipRowWrap}>
         {INTEREST_OPTIONS.map((interest) => {
           const isSelected = selected.includes(interest);
           return (
-            <motion.button
-              key={interest}
-              type="button"
-              onClick={() => toggleInterest(interest)}
-              whileTap={{ scale: 0.92 }}
-              className={`pill-selector btn-haptic text-xs ${isSelected ? 'pill-selector-active' : ''}`}
-            >
-              {isSelected && <span className="material-symbols-outlined text-xs">check</span>}
-              {interest}
-            </motion.button>
+            <TouchableOpacity key={interest} onPress={() => toggleInterest(interest)} style={[s.interestChip, isSelected ? s.chipActive : s.chipInactive]}>
+              {isSelected && <Ionicons name="checkmark" size={14} color={colors.primary} style={{ marginRight: 4 }} />}
+              <Text style={[s.chipText, isSelected && s.chipTextActive]}>{interest}</Text>
+            </TouchableOpacity>
           );
         })}
-      </div>
-      <div className="pt-3 border-t border-white/5">
-        <p className="text-[10px] text-on-surface-variant/60 font-medium">
-          {selected.length} selected
-          {selected.length > 0 && (
-            <span className="ml-2 text-primary">{selected.join(' · ')}</span>
-          )}
-        </p>
-      </div>
-    </div>
+      </View>
+    </View>
   );
 }
 
 function Step6({ state, onChange }: { state: OnboardingState; onChange: (u: Partial<OnboardingState>) => void }) {
+  const colors = useTheme();
+  const s = React.useMemo(() => useStyles(colors), [colors]);
+  const pickImage = async (index: number) => {
+    let result = await ImagePicker.launchImageLibraryAsync({
+      mediaTypes: ['images'],
+      allowsEditing: true,
+      aspect: [3, 4],
+      quality: 0.8,
+    });
+    if (!result.canceled) {
+      const current = [...(state.photos || [])];
+      current[index] = result.assets[0].uri as any;
+      onChange({ photos: current });
+    }
+  };
+
   return (
-    <div className="space-y-4">
-      <p className="text-xs text-on-surface-variant font-medium">
-        Add photos to make your profile stand out. Your first photo is your main profile picture.
-      </p>
-      <div className="grid grid-cols-3 gap-3">
+    <View>
+      <Text style={s.helpText}>Add photos. The first photo is your main profile picture.</Text>
+      <View style={s.photoGrid}>
         {[0, 1, 2, 3, 4, 5].map((idx) => {
           const photo = state.photos?.[idx];
           const hasPhoto = !!photo;
           return (
-            <label
-              key={idx}
-              className={`aspect-[3/4] rounded-xl border-2 border-dashed flex flex-col items-center justify-center cursor-pointer btn-haptic transition-all overflow-hidden ${
-                hasPhoto
-                  ? 'border-primary/30 bg-primary/5'
-                  : 'border-white/10 bg-surface-container hover:border-primary/20'
-              } ${idx === 0 ? 'col-span-2 row-span-2' : ''}`}
-            >
-              <input
-                type="file"
-                accept="image/*"
-                className="hidden"
-                onChange={(e) => {
-                  const file = e.target.files?.[0];
-                  if (file) {
-                    const current = [...(state.photos || [])];
-                    current[idx] = file;
-                    onChange({ photos: current });
-                  }
-                }}
-              />
+            <TouchableOpacity key={idx} onPress={() => pickImage(idx)} style={[s.photoBox, hasPhoto ? s.photoBoxHasData : s.photoBoxEmpty]}>
               {hasPhoto ? (
-                <div className="w-full h-full relative">
-                  <img
-                    src={typeof photo === 'string' ? photo : URL.createObjectURL(photo)}
-                    alt={`Photo ${idx + 1}`}
-                    className="w-full h-full object-cover"
-                  />
-                  {idx === 0 && (
-                    <span className="absolute bottom-2 left-2 text-[9px] font-bold bg-primary/90 text-on-primary-fixed px-2 py-0.5 rounded-full uppercase tracking-wider">
-                      Main
-                    </span>
-                  )}
-                </div>
+                <Image source={{ uri: typeof photo === 'string' ? photo : (photo as any).uri }} style={StyleSheet.absoluteFillObject} />
               ) : (
-                <>
-                  <span className="material-symbols-outlined text-on-surface-variant/40 text-2xl mb-1">add_photo_alternate</span>
-                  <span className="text-[9px] font-semibold text-on-surface-variant/40">
-                    {idx === 0 ? 'Main Photo' : `Photo ${idx + 1}`}
-                  </span>
-                </>
+                <Ionicons name="add" size={24} color={colors.onSurfaceVariant} />
               )}
-            </label>
+            </TouchableOpacity>
           );
         })}
-      </div>
-      <p className="text-[10px] text-on-surface-variant/50 text-center">Photos are optional but highly recommended for better matches</p>
-    </div>
+      </View>
+    </View>
   );
 }
 
-function Step7({
-  state,
-  onChange,
-  cameraActive,
-  capturedSelfie,
-  videoRef,
-  startCamera,
-  captureSelfie,
-  frontFileName,
-  backFileName,
-  setFrontFileName,
-  setBackFileName,
-}: {
-  state: OnboardingState;
-  onChange: (u: Partial<OnboardingState>) => void;
-  cameraActive: boolean;
-  capturedSelfie: string | null;
-  videoRef: React.RefObject<HTMLVideoElement | null>;
-  startCamera: () => void;
-  captureSelfie: () => void;
-  frontFileName: string;
-  backFileName: string;
-  setFrontFileName: (f: string) => void;
-  setBackFileName: (f: string) => void;
-}) {
+function Step7({ state, onChange }: { state: OnboardingState; onChange: (u: Partial<OnboardingState>) => void }) {
+  const colors = useTheme();
+  const s = React.useMemo(() => useStyles(colors), [colors]);
+  const pickId = async (side: 'front' | 'back') => {
+    let result = await ImagePicker.launchImageLibraryAsync({
+      mediaTypes: ['images'],
+      quality: 0.8,
+    });
+    if (!result.canceled) {
+      if (side === 'front') {
+        onChange({ idFrontSelected: true, idFrontFile: result.assets[0].uri as any });
+      } else {
+        onChange({ idBackSelected: true, idBackFile: result.assets[0].uri as any });
+      }
+    }
+  };
+
+  const takeSelfie = async () => {
+    const permissionResult = await ImagePicker.requestCameraPermissionsAsync();
+    if (permissionResult.granted === false) {
+      Alert.alert("Camera permission is required!");
+      return;
+    }
+    let result = await ImagePicker.launchCameraAsync({
+      cameraType: ImagePicker.CameraType.front,
+      quality: 0.8,
+    });
+    if (!result.canceled) {
+      onChange({ selfieTaken: true, selfieImage: result.assets[0].uri });
+    }
+  };
+
   return (
-    <div className="space-y-5">
-      {/* ID Upload */}
-      <div className="space-y-3">
-        <h3 className="text-sm font-bold text-white flex items-center gap-2">
-          <span className="material-symbols-outlined text-primary text-lg material-icons-filled">badge</span>
-          Government ID
-        </h3>
-        <div className="grid grid-cols-2 gap-3">
-          <label className={`border border-dashed rounded-xl p-4 flex flex-col items-center gap-2 cursor-pointer btn-haptic transition-all ${
-            state.idFrontSelected ? 'border-primary/40 bg-primary/5' : 'border-white/15 hover:border-primary/25'
-          }`}>
-            <input type="file" accept="image/*,application/pdf" className="hidden"
-              onChange={(e) => {
-                const file = e.target.files?.[0];
-                if (file) { setFrontFileName(file.name); onChange({ idFrontSelected: true, idFrontFile: file }); }
-              }}
-            />
-            <span className="material-symbols-outlined text-lg text-on-surface-variant/50">
-              {state.idFrontSelected ? 'check_circle' : 'cloud_upload'}
-            </span>
-            <span className="text-[10px] font-bold text-on-surface/70">
-              {state.idFrontSelected ? 'Front ✓' : 'Front Side'}
-            </span>
-            {frontFileName && <span className="text-[9px] text-on-surface-variant/40 truncate max-w-full">{frontFileName}</span>}
-          </label>
+    <View>
+      <View style={{ marginBottom: 24 }}>
+        <Text style={s.sectionTitle}>Government ID</Text>
+        <View style={s.idRow}>
+          <TouchableOpacity onPress={() => pickId('front')} style={[s.idBox, state.idFrontSelected ? s.idBoxActive : s.idBoxInactive]}>
+            <Ionicons name={state.idFrontSelected ? "checkmark-circle" : "cloud-upload"} size={24} color={state.idFrontSelected ? colors.primary : colors.onSurfaceVariant} />
+            <Text style={s.idBoxText}>{state.idFrontSelected ? 'Front ✓' : 'Front Side'}</Text>
+          </TouchableOpacity>
+          <TouchableOpacity onPress={() => pickId('back')} style={[s.idBox, state.idBackSelected ? s.idBoxActive : s.idBoxInactive]}>
+            <Ionicons name={state.idBackSelected ? "checkmark-circle" : "cloud-upload"} size={24} color={state.idBackSelected ? colors.primary : colors.onSurfaceVariant} />
+            <Text style={s.idBoxText}>{state.idBackSelected ? 'Back ✓' : 'Back Side'}</Text>
+          </TouchableOpacity>
+        </View>
+      </View>
 
-          <label className={`border border-dashed rounded-xl p-4 flex flex-col items-center gap-2 cursor-pointer btn-haptic transition-all ${
-            state.idBackSelected ? 'border-primary/40 bg-primary/5' : 'border-white/15 hover:border-primary/25'
-          }`}>
-            <input type="file" accept="image/*,application/pdf" className="hidden"
-              onChange={(e) => {
-                const file = e.target.files?.[0];
-                if (file) { setBackFileName(file.name); onChange({ idBackSelected: true, idBackFile: file }); }
-              }}
-            />
-            <span className="material-symbols-outlined text-lg text-on-surface-variant/50">
-              {state.idBackSelected ? 'check_circle' : 'cloud_upload'}
-            </span>
-            <span className="text-[10px] font-bold text-on-surface/70">
-              {state.idBackSelected ? 'Back ✓' : 'Back Side'}
-            </span>
-            {backFileName && <span className="text-[9px] text-on-surface-variant/40 truncate max-w-full">{backFileName}</span>}
-          </label>
-        </div>
-      </div>
-
-      {/* Selfie */}
-      <div className="space-y-3">
-        <h3 className="text-sm font-bold text-white flex items-center gap-2">
-          <span className="material-symbols-outlined text-primary text-lg material-icons-filled">face</span>
-          Live Selfie
-        </h3>
-        <div className="flex flex-col items-center gap-3">
-          <div className="relative w-32 h-32">
-            <div className="absolute inset-0 border-2 border-primary/20 rounded-full animate-pulse" />
-            <div className="absolute inset-2 overflow-hidden rounded-full bg-surface-container-high border border-white/5 flex items-center justify-center">
-              {cameraActive ? (
-                <video ref={videoRef} autoPlay playsInline className="w-full h-full object-cover scale-x-[-1]" />
-              ) : capturedSelfie ? (
-                <img alt="Selfie" className="w-full h-full object-cover" src={capturedSelfie} />
-              ) : (
-                <span className="material-symbols-outlined text-2xl text-on-surface-variant/30">photo_camera</span>
-              )}
-            </div>
-          </div>
-          <button
-            type="button"
-            onClick={cameraActive ? captureSelfie : startCamera}
-            className="pill-selector btn-haptic pill-selector-active flex items-center gap-1.5 px-5 py-2"
-          >
-            <span className="material-symbols-outlined text-sm material-icons-filled">
-              {cameraActive ? 'photo_camera' : capturedSelfie ? 'refresh' : 'camera_enhance'}
-            </span>
-            {cameraActive ? 'Capture' : capturedSelfie ? 'Retake' : 'Take Selfie'}
-          </button>
-        </div>
-      </div>
-
-      <div className="p-3 bg-error/5 border border-error/15 rounded-xl flex gap-2">
-        <span className="material-symbols-outlined text-error text-sm mt-0.5">warning</span>
-        <p className="text-[10px] text-on-surface-variant leading-relaxed">
-          Fake information will result in permanent suspension. All details are manually verified.
-        </p>
-      </div>
-    </div>
+      <View>
+        <Text style={s.sectionTitle}>Live Selfie</Text>
+        <View style={s.selfieWrap}>
+          <View style={s.selfieCircle}>
+            {state.selfieImage ? (
+              <Image source={{ uri: state.selfieImage }} style={StyleSheet.absoluteFillObject} />
+            ) : (
+              <Ionicons name="camera" size={40} color={colors.onSurfaceVariant} />
+            )}
+          </View>
+          <TouchableOpacity onPress={takeSelfie} style={s.selfieBtn}>
+            <Text style={s.selfieBtnText}>{state.selfieImage ? 'Retake Selfie' : 'Take Selfie'}</Text>
+          </TouchableOpacity>
+        </View>
+      </View>
+    </View>
   );
 }
 
 function Step8({ state }: { state: OnboardingState }) {
-  const items = [
-    { label: 'Name', value: state.fullName },
-    { label: 'Age', value: state.age ? `${state.age} years` : '' },
-    { label: 'Gender', value: state.gender },
-    { label: 'City', value: state.city },
-    { label: 'Education', value: state.education },
-    { label: 'Occupation', value: state.occupation },
-    { label: 'Gothra', value: state.gothra },
-    { label: 'Sub-community', value: state.subCommunity },
-    { label: 'Native Place', value: state.nativePlace },
-    { label: 'Diet', value: state.diet },
-    { label: 'Marriage Intent', value: state.marriageIntent },
-    { label: 'Interests', value: (state.interests || []).join(', ') },
-  ].filter((i) => i.value);
-
+  const colors = useTheme();
+  const s = React.useMemo(() => useStyles(colors), [colors]);
   return (
-    <div className="space-y-4">
-      <div className="text-center mb-4">
-        <div className="w-16 h-16 mx-auto rounded-full bg-primary/10 flex items-center justify-center mb-3">
-          <span className="material-symbols-outlined text-primary text-3xl material-icons-filled">task_alt</span>
-        </div>
-        <h3 className="text-base font-bold text-white">Review Your Profile</h3>
-        <p className="text-[10px] text-on-surface-variant mt-1">Everything looks great! Submit when ready.</p>
-      </div>
-
-      <div className="space-y-1 stagger-children">
-        {items.map((item) => (
-          <div key={item.label} className="flex justify-between items-start py-2 border-b border-white/5 last:border-0">
-            <span className="text-[10px] font-bold text-on-surface-variant uppercase tracking-wider">{item.label}</span>
-            <span className="text-xs font-semibold text-on-surface text-right max-w-[60%]">{item.value}</span>
-          </div>
-        ))}
-      </div>
-
-      {state.selfieTaken && (
-        <div className="flex items-center gap-2 text-primary text-xs font-semibold">
-          <span className="material-symbols-outlined text-sm material-icons-filled">check_circle</span>
-          ID & Selfie uploaded
-        </div>
-      )}
-    </div>
+    <View style={s.doneWrap}>
+      <View style={s.doneIconBox}>
+        <Ionicons name="checkmark-done" size={32} color={colors.primary} />
+      </View>
+      <Text style={s.doneTitle}>Review Complete</Text>
+      <Text style={s.doneSub}>Your profile is ready to be submitted for administrative verification.</Text>
+    </View>
   );
 }
+
+const useStyles = (colors: any) => StyleSheet.create({
+  uploadingContainer: { flex: 1, backgroundColor: colors.background, justifyContent: 'center', alignItems: 'center' },
+  uploadingTitle: { color: colors.white, fontWeight: '700', marginTop: 16, fontSize: 18 },
+  uploadingStatus: { color: colors.primary, fontWeight: '500', marginTop: 8 },
+  container: { flex: 1, backgroundColor: colors.background },
+  scroll: { flex: 1 },
+  scrollContent: { padding: 20, paddingBottom: 100 },
+  header: { marginBottom: 24 },
+  headerTop: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', marginBottom: 16 },
+  backBtn: { flexDirection: 'row', alignItems: 'center' },
+  backText: { color: colors.onSurfaceVariant, marginLeft: 4, fontWeight: '600' },
+  progressText: { fontSize: 12, fontWeight: '700', color: colors.onSurfaceVariant },
+  progressBar: { height: 8, width: '100%', backgroundColor: colors.surfaceContainer, borderRadius: 4, overflow: 'hidden' },
+  progressFill: { height: '100%', backgroundColor: colors.primary, borderRadius: 4 },
+  stepMeta: { flexDirection: 'row', alignItems: 'center', marginTop: 24 },
+  stepIconBox: { width: 48, height: 48, borderRadius: 12, backgroundColor: colors.primaryContainer, alignItems: 'center', justifyContent: 'center' },
+  stepMetaTexts: { marginLeft: 16, flex: 1 },
+  stepTitle: { fontSize: 20, fontWeight: '700', color: colors.white },
+  stepSubtitle: { fontSize: 12, color: colors.onSurfaceVariant, marginTop: 4 },
+  errorBox: { marginBottom: 16, backgroundColor: 'rgba(255,100,100,0.1)', borderWidth: 1, borderColor: 'rgba(255,100,100,0.2)', borderRadius: 12, padding: 12 },
+  errorText: { color: colors.error, fontSize: 12, fontWeight: '600' },
+  card: { backgroundColor: colors.surface, borderRadius: 16, padding: 24, borderWidth: 1, borderColor: colors.borderLight },
+  footer: { marginTop: 32, marginBottom: 16 },
+  primaryBtn: { backgroundColor: colors.primary, flexDirection: 'row', alignItems: 'center', justifyContent: 'center', paddingVertical: 16, borderRadius: 12 },
+  primaryBtnText: { color: colors.white, fontWeight: '700', fontSize: 16, marginRight: 8 },
+  fieldLabel: { fontSize: 10, fontWeight: '700', color: colors.onSurfaceVariant, textTransform: 'uppercase', marginBottom: 8 },
+  fieldGroup: { marginBottom: 16 },
+  input: { backgroundColor: colors.background, borderWidth: 1, borderColor: colors.borderLight, color: colors.white, paddingHorizontal: 16, paddingVertical: 12, borderRadius: 12, fontSize: 14 },
+  consentRow: { flexDirection: 'row', alignItems: 'center', padding: 16, backgroundColor: colors.background, borderRadius: 12, borderWidth: 1, borderColor: colors.borderLight, marginBottom: 16 },
+  consentTexts: { marginLeft: 12, flex: 1 },
+  consentTitle: { color: colors.white, fontWeight: '600' },
+  consentSub: { fontSize: 10, color: colors.onSurfaceVariant, marginTop: 4 },
+  chipRow: { flexDirection: 'row', gap: 8 },
+  chipRowWrap: { flexDirection: 'row', flexWrap: 'wrap', gap: 8 },
+  chip: { flex: 1, paddingVertical: 12, borderRadius: 12, alignItems: 'center', borderWidth: 1 },
+  chipWrap: { paddingHorizontal: 16, paddingVertical: 8, borderRadius: 9999, borderWidth: 1 },
+  chipVertical: { paddingHorizontal: 16, paddingVertical: 12, borderRadius: 12, borderWidth: 1 },
+  chipActive: { backgroundColor: colors.primaryContainer, borderColor: colors.primary },
+  chipInactive: { backgroundColor: colors.background, borderColor: colors.borderLight },
+  chipText: { fontWeight: '600', color: colors.onSurfaceVariant },
+  chipTextActive: { color: colors.primary },
+  interestChip: { flexDirection: 'row', alignItems: 'center', paddingHorizontal: 16, paddingVertical: 8, borderRadius: 9999, borderWidth: 1 },
+  helpText: { fontSize: 12, color: colors.onSurfaceVariant, marginBottom: 16 },
+  photoGrid: { flexDirection: 'row', flexWrap: 'wrap', justifyContent: 'space-between' },
+  photoBox: { width: '30%', aspectRatio: 3/4, borderRadius: 12, borderWidth: 2, borderStyle: 'dashed', alignItems: 'center', justifyContent: 'center', marginBottom: 16, overflow: 'hidden' },
+  photoBoxHasData: { borderColor: 'rgba(255,126,95,0.4)', borderStyle: 'solid' },
+  photoBoxEmpty: { borderColor: 'rgba(0,0,0,0.2)', backgroundColor: colors.background },
+  sectionTitle: { fontSize: 14, fontWeight: '700', color: colors.white, marginBottom: 12 },
+  idRow: { flexDirection: 'row', gap: 16 },
+  idBox: { flex: 1, padding: 16, alignItems: 'center', justifyContent: 'center', borderWidth: 1, borderStyle: 'dashed', borderRadius: 12 },
+  idBoxActive: { borderColor: 'rgba(255,126,95,0.5)', backgroundColor: colors.primaryContainer },
+  idBoxInactive: { borderColor: 'rgba(0,0,0,0.2)', backgroundColor: colors.background },
+  idBoxText: { fontSize: 12, fontWeight: '700', color: colors.onSurface, marginTop: 8 },
+  selfieWrap: { alignItems: 'center' },
+  selfieCircle: { width: 128, height: 128, borderRadius: 64, borderWidth: 2, borderColor: 'rgba(255,126,95,0.2)', backgroundColor: colors.background, overflow: 'hidden', alignItems: 'center', justifyContent: 'center', marginBottom: 16 },
+  selfieBtn: { backgroundColor: colors.primaryContainer, borderWidth: 1, borderColor: colors.primary, paddingHorizontal: 24, paddingVertical: 8, borderRadius: 9999 },
+  selfieBtnText: { color: colors.primary, fontWeight: '700' },
+  doneWrap: { alignItems: 'center', paddingVertical: 24 },
+  doneIconBox: { width: 64, height: 64, borderRadius: 32, backgroundColor: colors.primaryContainer, alignItems: 'center', justifyContent: 'center', marginBottom: 16 },
+  doneTitle: { fontSize: 20, fontWeight: '700', color: colors.white, marginBottom: 8 },
+  doneSub: { fontSize: 12, color: colors.onSurfaceVariant, textAlign: 'center', marginBottom: 24 },
+});

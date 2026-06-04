@@ -1,6 +1,8 @@
-import { useState, useEffect } from 'react';
-import { motion } from 'motion/react';
+import React, { useState, useEffect } from 'react';
+import { View, Text, TouchableOpacity, ScrollView, StyleSheet } from 'react-native';
+import { Ionicons } from '@expo/vector-icons';
 import { useAppStore } from '../store';
+import { useTheme } from '../theme';
 
 interface VerificationPendingViewProps {
   onContactSupport: () => void;
@@ -9,6 +11,8 @@ interface VerificationPendingViewProps {
 export default function VerificationPendingView({
   onContactSupport,
 }: VerificationPendingViewProps) {
+  const colors = useTheme();
+  const s = React.useMemo(() => useStyles(colors), [colors]);
   
   const store = useAppStore();
   const currentUser = store.currentUser;
@@ -17,7 +21,6 @@ export default function VerificationPendingView({
   const rejectionReasons = currentUser?.rejectionReasons || [];
   const rejectionNote = currentUser?.rejectionNote || '';
 
-  // Simulated progress for visual polish
   const [progress, setProgress] = useState(30);
 
   useEffect(() => {
@@ -32,149 +35,147 @@ export default function VerificationPendingView({
   }, [isRejected]);
 
   return (
-    <div className="w-full h-[85vh] max-w-lg mx-auto py-8 px-4 font-sans flex flex-col justify-between animate-fade-in">
+    <View style={s.container}>
       
-      <div className="flex-1 flex flex-col items-center justify-center text-center max-w-sm mx-auto">
+      <ScrollView contentContainerStyle={s.scrollContent}>
         
-        {/* Animated Radar/Ping Effect */}
-        <div className="relative w-32 h-32 mb-10 flex items-center justify-center">
-          {!isRejected && <div className="absolute inset-0 rounded-full bg-primary/20 animate-ping opacity-75" style={{ animationDuration: '3s' }} />}
-          {!isRejected && <div className="absolute -inset-6 rounded-full border border-primary/20 animate-pulse" style={{ animationDuration: '2s' }} />}
-          
-          <div className={`relative w-24 h-24 rounded-full flex items-center justify-center shadow-[0_0_30px_rgba(192,193,255,0.15)] z-10
-            ${isRejected ? 'bg-error/10 border-2 border-error/50' : 'bg-gradient-to-br from-surface-container-high to-surface border border-primary/30'}`}>
-            <span className={`material-symbols-outlined text-5xl material-icons-filled select-none ${isRejected ? 'text-error' : 'text-primary'}`}>
-              {isRejected ? 'gpp_bad' : 'verified_user'}
-            </span>
-          </div>
-        </div>
+        <View style={[s.iconCircle, isRejected ? s.iconCircleError : s.iconCircleNormal]}>
+          <Ionicons name={isRejected ? 'close-circle' : 'shield-checkmark'} size={48} color={isRejected ? colors.error : colors.primary} />
+        </View>
 
-        <motion.div
-          initial={{ opacity: 0, y: 10 }}
-          animate={{ opacity: 1, y: 0 }}
-          transition={{ delay: 0.2 }}
-        >
-          <h2 className={`text-2xl font-black tracking-tight mb-3 ${isRejected ? 'text-error' : 'text-white'}`}>
-            {isRejected ? 'Verification Rejected' : 'Verifying Your Identity'}
-          </h2>
-          <p className="text-sm text-on-surface-variant opacity-90 leading-relaxed mb-6 font-medium">
-            {isRejected 
-              ? 'Our curation team could not approve your profile based on the submitted documents.' 
-              : <>Our curators are manually verifying your submitted documents to ensure community trust. This usually takes <span className="text-primary font-bold">12-24 hours</span>.</>}
-          </p>
-        </motion.div>
+        <Text style={[s.title, isRejected && { color: colors.error }]}>
+          {isRejected ? 'Verification Rejected' : 'Verifying Your Identity'}
+        </Text>
+        
+        <Text style={s.subtitle}>
+          {isRejected 
+            ? 'Our curation team could not approve your profile based on the submitted documents.' 
+            : 'Our curators are manually verifying your submitted documents to ensure community trust. This usually takes 12-24 hours.'}
+        </Text>
 
         {isRejected ? (
-          <motion.div
-            initial={{ opacity: 0, scale: 0.95 }}
-            animate={{ opacity: 1, scale: 1 }}
-            transition={{ delay: 0.3 }}
-            className="w-full bg-error/10 border border-error/20 rounded-2xl p-5 text-left mb-8 shadow-xl"
-          >
-            <h4 className="text-xs font-black text-error uppercase tracking-widest mb-3 flex items-center gap-2">
-              <span className="material-symbols-outlined text-sm">warning</span> Action Required
-            </h4>
+          <View style={s.rejectionCard}>
+            <View style={s.rejectionHeader}>
+              <Ionicons name="warning" size={16} color={colors.error} />
+              <Text style={s.rejectionLabel}>ACTION REQUIRED</Text>
+            </View>
             
             {rejectionReasons.length > 0 && (
-              <ul className="space-y-2 mb-4">
+              <View style={{ marginBottom: 16 }}>
                 {rejectionReasons.map((r: string, i: number) => (
-                  <li key={i} className="flex items-start gap-2 text-sm text-white font-medium">
-                    <span className="text-error mt-0.5">•</span> {r}
-                  </li>
+                  <View key={i} style={s.reasonRow}>
+                    <Text style={s.reasonBullet}>•</Text>
+                    <Text style={s.reasonText}>{r}</Text>
+                  </View>
                 ))}
-              </ul>
+              </View>
             )}
             
-            {rejectionNote && (
-              <div className="bg-black/20 p-3 rounded-lg border border-white/5 text-xs text-on-surface-variant mb-4">
-                <strong className="text-white block mb-1">Curator Note:</strong>
-                {rejectionNote}
-              </div>
-            )}
+            {rejectionNote ? (
+              <View style={s.noteBox}>
+                <Text style={s.noteLabel}>Curator Note:</Text>
+                <Text style={s.noteText}>{rejectionNote}</Text>
+              </View>
+            ) : null}
             
-            <button 
-              onClick={() => store.setActiveView('onboarding')}
-              className="w-full py-3.5 bg-error text-white font-black rounded-xl hover:bg-error/90 active:scale-[0.98] transition-all btn-haptic shadow-[0_4px_20px_rgba(255,84,73,0.3)]"
+            <TouchableOpacity 
+              onPress={() => store.setActiveView('onboarding')}
+              style={s.reuploadBtn}
             >
-              Re-upload Documents
-            </button>
-          </motion.div>
+              <Text style={s.reuploadBtnText}>Re-upload Documents</Text>
+            </TouchableOpacity>
+          </View>
         ) : (
-          /* Live Progress Tracker */
-          <motion.div
-            initial={{ opacity: 0, y: 10 }}
-            animate={{ opacity: 1, y: 0 }}
-            transition={{ delay: 0.4 }}
-            className="w-full glass-card rounded-2xl p-5 text-left border border-white/5"
-          >
-            <div className="flex justify-between items-end mb-4">
-              <span className="text-xs font-bold text-white uppercase tracking-wider">Status Update</span>
-              <span className="text-[10px] font-bold text-primary animate-pulse flex items-center gap-1">
-                <span className="w-1.5 h-1.5 rounded-full bg-primary" />
-                In Progress
-              </span>
-            </div>
+          <View style={s.statusCard}>
+            <View style={s.statusHeader}>
+              <Text style={s.statusTitle}>STATUS UPDATE</Text>
+              <Text style={s.statusBadge}>In Progress</Text>
+            </View>
             
-            <div className="space-y-4">
-              <div className="flex gap-3 items-start">
-                <span className="material-symbols-outlined text-success text-sm mt-0.5 material-icons-filled">check_circle</span>
-                <div>
-                  <h4 className="text-xs font-bold text-white">Profile Submitted</h4>
-                  <p className="text-[10px] text-on-surface-variant mt-0.5">Documents and details uploaded securely.</p>
-                </div>
-              </div>
+            <View style={{ marginBottom: 24 }}>
+              <View style={s.stepRow}>
+                <Ionicons name="checkmark-circle" size={18} color={colors.success} />
+                <View style={s.stepTextWrap}>
+                  <Text style={s.stepTitle}>Profile Submitted</Text>
+                  <Text style={s.stepDesc}>Documents uploaded securely.</Text>
+                </View>
+              </View>
               
-              <div className="w-0.5 h-4 bg-white/10 ml-1.5 -my-2" />
+              <View style={s.stepLine} />
               
-              <div className="flex gap-3 items-start">
-                <div className="w-3.5 h-3.5 rounded-full border-2 border-primary border-t-transparent animate-spin mt-0.5 ml-0.5" />
-                <div>
-                  <h4 className="text-xs font-bold text-white">Manual Review</h4>
-                  <p className="text-[10px] text-on-surface-variant mt-0.5">Curators are cross-checking lineage details.</p>
-                </div>
-              </div>
+              <View style={s.stepRow}>
+                <Ionicons name="sync-circle" size={18} color={colors.primary} />
+                <View style={s.stepTextWrap}>
+                  <Text style={s.stepTitle}>Manual Review</Text>
+                  <Text style={s.stepDesc}>Curators cross-checking lineage details.</Text>
+                </View>
+              </View>
               
-              <div className="w-0.5 h-4 bg-white/10 ml-1.5 -my-2" />
+              <View style={s.stepLine} />
               
-              <div className="flex gap-3 items-start opacity-40">
-                <span className="material-symbols-outlined text-on-surface-variant text-sm mt-0.5">radio_button_unchecked</span>
-                <div>
-                  <h4 className="text-xs font-bold text-white">Final Approval</h4>
-                  <p className="text-[10px] text-on-surface-variant mt-0.5">Full access to discover and chat.</p>
-                </div>
-              </div>
-            </div>
+              <View style={[s.stepRow, { opacity: 0.4 }]}>
+                <Ionicons name="ellipse-outline" size={18} color={colors.onSurfaceVariant} />
+                <View style={s.stepTextWrap}>
+                  <Text style={s.stepTitle}>Final Approval</Text>
+                  <Text style={s.stepDesc}>Full access to discover and chat.</Text>
+                </View>
+              </View>
+            </View>
 
-            <div className="mt-5 pt-4 border-t border-white/5">
-              <div className="h-1.5 w-full bg-surface-container rounded-full overflow-hidden">
-                <motion.div
-                  className="h-full bg-gradient-to-r from-primary to-secondary rounded-full"
-                  initial={{ width: 0 }}
-                  animate={{ width: `${progress}%` }}
-                  transition={{ duration: 1.5, ease: "easeOut" }}
-                />
-              </div>
-            </div>
-          </motion.div>
+            <View style={s.progressTrack}>
+              <View style={[s.progressFill, { width: `${progress}%` }]} />
+            </View>
+          </View>
         )}
-      </div>
+      </ScrollView>
 
-      <motion.footer 
-        initial={{ opacity: 0 }}
-        animate={{ opacity: 1 }}
-        transition={{ delay: 0.6 }}
-        className="mt-8 text-center space-y-3 shrink-0"
-      >
-        <p className="text-[11px] text-on-surface-variant font-medium">
+      <View style={s.footer}>
+        <Text style={s.footerText}>
           {isRejected ? 'Need help with your verification?' : 'We will send you a push notification when approved.'}
-        </p>
-        <button
-          onClick={onContactSupport}
-          className="px-6 h-12 border border-white/10 hover:bg-white/5 rounded-full text-xs font-bold text-white transition-colors btn-haptic w-full max-w-[240px] mx-auto"
+        </Text>
+        <TouchableOpacity
+          onPress={onContactSupport}
+          style={s.supportBtn}
         >
-          Contact Curator Support
-        </button>
-      </motion.footer>
-    </div>
+          <Text style={s.supportBtnText}>Contact Curator Support</Text>
+        </TouchableOpacity>
+      </View>
+    </View>
   );
 }
+
+const useStyles = (colors: any) => StyleSheet.create({
+  container: { flex: 1, backgroundColor: colors.background, paddingHorizontal: 24, paddingVertical: 48, justifyContent: 'space-between' },
+  scrollContent: { flexGrow: 1, justifyContent: 'center', alignItems: 'center' },
+  iconCircle: { width: 96, height: 96, borderRadius: 48, alignItems: 'center', justifyContent: 'center', marginBottom: 32, borderWidth: 1 },
+  iconCircleError: { backgroundColor: 'rgba(255,100,100,0.1)', borderColor: 'rgba(255,100,100,0.5)' },
+  iconCircleNormal: { backgroundColor: colors.surfaceContainer, borderColor: 'rgba(255,126,95,0.3)' },
+  title: { fontSize: 24, fontWeight: '900', marginBottom: 12, textAlign: 'center', color: colors.white },
+  subtitle: { fontSize: 14, color: colors.onSurfaceVariant, textAlign: 'center', marginBottom: 32 },
+  rejectionCard: { width: '100%', backgroundColor: 'rgba(255,100,100,0.1)', borderWidth: 1, borderColor: 'rgba(255,100,100,0.2)', borderRadius: 16, padding: 20, marginBottom: 32 },
+  rejectionHeader: { flexDirection: 'row', alignItems: 'center', marginBottom: 12 },
+  rejectionLabel: { fontSize: 10, fontWeight: '900', color: colors.error, letterSpacing: 2, marginLeft: 8 },
+  reasonRow: { flexDirection: 'row', alignItems: 'flex-start', marginBottom: 4 },
+  reasonBullet: { color: colors.error, marginRight: 8 },
+  reasonText: { fontSize: 14, color: colors.white, fontWeight: '500', flex: 1 },
+  noteBox: { backgroundColor: 'rgba(0,0,0,0.2)', padding: 12, borderRadius: 8, borderWidth: 1, borderColor: colors.borderLight, marginBottom: 16 },
+  noteLabel: { color: colors.white, fontWeight: '700', marginBottom: 4, fontSize: 12 },
+  noteText: { fontSize: 12, color: colors.onSurfaceVariant },
+  reuploadBtn: { width: '100%', paddingVertical: 16, backgroundColor: colors.error, borderRadius: 12, alignItems: 'center', marginTop: 8 },
+  reuploadBtnText: { color: colors.white, fontWeight: '900' },
+  statusCard: { width: '100%', backgroundColor: colors.surface, borderRadius: 16, padding: 20, borderWidth: 1, borderColor: colors.borderLight },
+  statusHeader: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', marginBottom: 24 },
+  statusTitle: { fontSize: 12, fontWeight: '700', color: colors.white, letterSpacing: 2 },
+  statusBadge: { fontSize: 10, fontWeight: '700', color: colors.primary },
+  stepRow: { flexDirection: 'row', alignItems: 'flex-start' },
+  stepTextWrap: { marginLeft: 12 },
+  stepTitle: { fontSize: 12, fontWeight: '700', color: colors.white },
+  stepDesc: { fontSize: 10, color: colors.onSurfaceVariant, marginTop: 4 },
+  stepLine: { width: 2, height: 24, backgroundColor: colors.border, marginLeft: 8, marginVertical: 4 },
+  progressTrack: { height: 6, width: '100%', backgroundColor: colors.surfaceContainer, borderRadius: 3, overflow: 'hidden', marginTop: 8 },
+  progressFill: { height: '100%', backgroundColor: colors.primary, borderRadius: 3 },
+  footer: { alignItems: 'center', marginTop: 16 },
+  footerText: { fontSize: 11, color: colors.onSurfaceVariant, fontWeight: '500', marginBottom: 12 },
+  supportBtn: { paddingHorizontal: 24, paddingVertical: 12, borderWidth: 1, borderColor: colors.border, borderRadius: 9999, width: '100%', maxWidth: 240, alignItems: 'center' },
+  supportBtnText: { fontSize: 12, fontWeight: '700', color: colors.white },
+});

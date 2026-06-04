@@ -40,7 +40,7 @@ export default function App() {
     initializeAuthListener();
     
     // Heartbeat for online status
-    let interval: NodeJS.Timeout;
+    let interval: ReturnType<typeof setInterval>;
     if (isAuthenticated) {
       store.updateLastActive();
       interval = setInterval(() => {

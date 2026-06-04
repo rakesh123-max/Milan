@@ -12,6 +12,11 @@
         "NSCameraUsageDescription": "Hook needs camera access to capture government ID curation photos and live selfies."
       }
     },
+    "main": "expo-router/entry",
+    "scheme": "hook-matchmaker",
+    "plugins": [
+      "expo-router"
+    ],
     "android": {
       "permissions": [
         "android.permission.CAMERA",

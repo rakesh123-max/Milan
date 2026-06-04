@@ -1,31 +1,28 @@
-import { useState, useEffect } from 'react';
-import { motion, AnimatePresence } from 'motion/react';
+import React, { useState } from 'react';
+import { View, Text, ScrollView, TouchableOpacity, Image, LayoutAnimation, UIManager, Platform, StyleSheet, Switch } from 'react-native';
+import { Ionicons } from '@expo/vector-icons';
 import { useAppStore } from '../store';
+import { useTheme } from '../theme';
+
+// Enable layout animation on Android
+if (Platform.OS === 'android' && UIManager.setLayoutAnimationEnabledExperimental) {
+  UIManager.setLayoutAnimationEnabledExperimental(true);
+}
 
 export default function SettingsView() {
   const store = useAppStore();
-  const { currentUser, logout, isUpgraded } = store;
-  
-  // Theme state
-  const [isLightTheme, setIsLightTheme] = useState(
-    document.body.classList.contains('light-theme')
-  );
+  const colors = useTheme();
+  const s = React.useMemo(() => useStyles(colors), [colors]);
+  const sUser = store.supabaseUser;
+  const kycStatus = store.currentUser?.verificationStatus || 'pending';
+  const isUpgraded = store.isUpgraded;
 
-  // Toggle theme helper
-  const handleThemeToggle = () => {
-    const nextTheme = !isLightTheme;
-    setIsLightTheme(nextTheme);
-    if (nextTheme) {
-      document.body.classList.add('light-theme');
-    } else {
-      document.body.classList.remove('light-theme');
-    }
-  };
+  const { currentUser, logout } = store;
 
-  // FAQ Accordion state
   const [expandedFAQIdx, setExpandedFAQIdx] = useState<number | null>(null);
 
   const toggleFAQ = (idx: number) => {
+    LayoutAnimation.configureNext(LayoutAnimation.Presets.easeInEaseOut);
     setExpandedFAQIdx(expandedFAQIdx === idx ? null : idx);
   };
 
@@ -48,276 +45,271 @@ export default function SettingsView() {
     }
   ];
 
-  // KYC details mapping
-  const getKYCBadgeClass = (status: string) => {
+  const getKYCBadgeStyle = (status: string) => {
     switch (status) {
-      case 'approved':
-        return 'bg-success/15 border-success text-success';
-      case 'pending':
-        return 'bg-warning/15 border-warning text-warning';
-      case 'rejected':
-        return 'bg-error/15 border-error text-error';
-      default:
-        return 'bg-on-surface-variant/10 border-on-surface-variant/20 text-on-surface-variant';
+      case 'approved': return { backgroundColor: 'rgba(74, 222, 128, 0.15)', borderColor: '#4ADE80' };
+      case 'pending': return { backgroundColor: 'rgba(251, 191, 36, 0.15)', borderColor: '#FBBF24' };
+      case 'rejected': return { backgroundColor: 'rgba(255, 100, 100, 0.15)', borderColor: '#FF6464' };
+      default: return { backgroundColor: 'rgba(0,0,0, 0.1)', borderColor: 'rgba(0,0,0, 0.2)' };
+    }
+  };
+
+  const getKYCTextStyle = (status: string) => {
+    switch (status) {
+      case 'approved': return { color: '#4ADE80' };
+      case 'pending': return { color: '#FBBF24' };
+      case 'rejected': return { color: '#FF6464' };
+      default: return { color: colors.white };
     }
   };
 
   const getKYCStatusText = (status: string) => {
     switch (status) {
-      case 'approved':
-        return 'Verified Professional (KYC Approved)';
-      case 'pending':
-        return 'Review In Progress (KYC Pending)';
-      case 'rejected':
-        return 'Verification Declined (KYC Rejected)';
-      default:
-        return 'Incomplete Profile Setup';
+      case 'approved': return 'Verified Professional (KYC Approved)';
+      case 'pending': return 'Review In Progress (KYC Pending)';
+      case 'rejected': return 'Verification Declined (KYC Rejected)';
+      default: return 'Incomplete Profile Setup';
     }
   };
+
+  const getKYCIconColor = (status: string) => {
+    switch (status) {
+      case 'approved': return '#4ADE80';
+      case 'pending': return '#FBBF24';
+      case 'rejected': return '#FF6464';
+      default: return colors.white;
+    }
+  }
 
   const getKYCIcon = (status: string) => {
     switch (status) {
-      case 'approved':
-        return 'verified';
-      case 'pending':
-        return 'pending_actions';
-      case 'rejected':
-        return 'gpp_bad';
-      default:
-        return 'help_center';
+      case 'approved': return 'checkmark-circle';
+      case 'pending': return 'time';
+      case 'rejected': return 'close-circle';
+      default: return 'help-circle';
     }
   };
 
-  const kycStatus = currentUser?.verificationStatus || 'incomplete';
-
   return (
-    <div className="w-full min-h-screen py-4 font-sans relative pb-32 overflow-y-auto no-scrollbar">
-      
-      <div className="max-w-xl mx-auto px-4 stagger-children">
+    <View style={s.container}>
+      <ScrollView contentContainerStyle={s.scrollContent}>
+        
         {/* Header Title */}
-        <div className="text-center my-6">
-          <h1 className="text-2xl font-black text-on-surface tracking-tight">App Settings</h1>
-          <p className="text-xs text-on-surface-variant mt-1 font-medium">Manage your profile, theme, and legal options</p>
-        </div>
+        <View style={s.headerWrap}>
+          <Text style={s.headerTitle}>App Settings</Text>
+          <Text style={s.headerSub}>Manage your profile, theme, and legal options</Text>
+        </View>
 
         {/* 1. Profile Block */}
-        <div className="glass-card rounded-3xl p-5 mb-5 flex items-center gap-4 border border-white/5">
-          <div className="w-14 h-14 rounded-full bg-primary/10 overflow-hidden border-2 border-primary/20 shrink-0">
+        <View style={s.cardProfile}>
+          <View style={s.avatarWrap}>
             {currentUser?.imageUrl ? (
-              <img src={currentUser.imageUrl} alt={currentUser.name} className="w-full h-full object-cover" />
+              <Image source={{ uri: currentUser.imageUrl }} style={StyleSheet.absoluteFillObject} resizeMode="cover" />
             ) : (
-              <div className="w-full h-full flex items-center justify-center text-primary text-xl font-bold">
-                {currentUser?.name ? currentUser.name.charAt(0) : 'U'}
-              </div>
+              <Text style={s.avatarLetter}>{currentUser?.name ? currentUser.name.charAt(0) : 'U'}</Text>
             )}
-          </div>
-          <div className="min-w-0 flex-1">
-            <h3 className="text-base font-bold text-on-surface truncate flex items-center gap-1.5">
-              {currentUser?.name || 'User Profile'}
-              {currentUser?.isVerified && <span className="material-symbols-outlined text-primary text-base material-icons-filled">verified</span>}
-            </h3>
-            <p className="text-xs text-on-surface-variant truncate font-medium">{(currentUser as any)?.email || 'Registered User'}</p>
-          </div>
-        </div>
+          </View>
+          <View style={{ flex: 1 }}>
+            <View style={{ flexDirection: 'row', alignItems: 'center' }}>
+              <Text style={s.profileName} numberOfLines={1}>{currentUser?.name || 'User Profile'}</Text>
+              {currentUser?.isVerified && <Ionicons name="checkmark-circle" size={16} color={colors.primary} />}
+            </View>
+            <Text style={s.profileEmail} numberOfLines={1}>{(currentUser as any)?.email || 'Registered User'}</Text>
+          </View>
+        </View>
 
         {/* 2. Theme Toggle Card */}
-        <div className="glass-card rounded-3xl p-5 mb-5 border border-white/5 flex items-center justify-between">
-          <div className="flex items-center gap-3">
-            <div className="w-10 h-10 rounded-2xl bg-primary/10 flex items-center justify-center shrink-0 border border-primary/15">
-              <span className="material-symbols-outlined text-primary text-lg">
-                {isLightTheme ? 'light_mode' : 'dark_mode'}
-              </span>
-            </div>
-            <div>
-              <h4 className="text-sm font-bold text-on-surface tracking-wide">Interface Theme</h4>
-              <p className="text-[10px] text-on-surface-variant font-medium">Switch between Light and Dark mode</p>
-            </div>
-          </div>
-
-          <button
-            onClick={handleThemeToggle}
-            className={`relative w-14 h-7 rounded-full p-1 transition-colors duration-300 focus:outline-none cursor-pointer select-none ${
-              isLightTheme ? 'bg-primary' : 'bg-surface-container-high border border-white/10'
-            }`}
-          >
-            <div className={`w-5 h-5 rounded-full shadow-md bg-white transition-transform duration-300 ${
-              isLightTheme ? 'translate-x-7 bg-on-primary-fixed' : 'translate-x-0 bg-primary'
-            }`} />
-          </button>
-        </div>
+        <View style={s.cardRow}>
+          <View style={s.cardRowLeft}>
+            <View style={s.iconBox}>
+              <Ionicons name={store.theme === 'dark' ? "moon" : "sunny"} size={20} color={colors.primary} />
+            </View>
+            <View>
+              <Text style={s.cardTitle}>Interface Theme</Text>
+              <Text style={s.cardSubtitle}>Switch between Light and Dark mode</Text>
+            </View>
+          </View>
+          
+          <Switch 
+            value={store.theme === 'dark'} 
+            onValueChange={store.toggleTheme} 
+            trackColor={{ false: 'rgba(0,0,0,0.1)', true: colors.primaryContainer }}
+            thumbColor={store.theme === 'dark' ? colors.primary : colors.white}
+          />
+        </View>
 
         {/* 3. KYC Status Card */}
-        <div className="glass-card rounded-3xl p-5 mb-5 border border-white/5">
-          <div className="flex items-center gap-3 mb-4">
-            <div className="w-10 h-10 rounded-2xl bg-primary/10 flex items-center justify-center shrink-0 border border-primary/15">
-              <span className="material-symbols-outlined text-primary text-lg">verified_user</span>
-            </div>
-            <div>
-              <h4 className="text-sm font-bold text-on-surface tracking-wide">KYC Verification Status</h4>
-              <p className="text-[10px] text-on-surface-variant font-medium">Government identity safety check</p>
-            </div>
-          </div>
+        <View style={s.card}>
+          <View style={{ flexDirection: 'row', alignItems: 'center', marginBottom: 16 }}>
+            <View style={s.iconBox}>
+              <Ionicons name="shield-checkmark" size={20} color={colors.primary} />
+            </View>
+            <View>
+              <Text style={s.cardTitle}>KYC Verification Status</Text>
+              <Text style={s.cardSubtitle}>Government identity safety check</Text>
+            </View>
+          </View>
 
-          <div className={`border-1.5 rounded-2xl p-4 flex items-start gap-3 ${getKYCBadgeClass(kycStatus)}`}>
-            <span className="material-symbols-outlined text-lg shrink-0 mt-0.5 material-icons-filled">
-              {getKYCIcon(kycStatus)}
-            </span>
-            <div className="text-xs">
-              <span className="font-bold block mb-0.5">{getKYCStatusText(kycStatus)}</span>
-              {kycStatus === 'approved' && (
-                <span className="text-[10px] opacity-80 leading-relaxed font-semibold">Your identity has been fully verified by our safety audits. You now have complete access to the discover feed.</span>
-              )}
-              {kycStatus === 'pending' && (
-                <span className="text-[10px] opacity-80 leading-relaxed font-semibold">Our admins are currently checking your government ID and live selfie. This manually takes between 1-6 hours.</span>
-              )}
-              {kycStatus === 'rejected' && (
-                <span className="text-[10px] opacity-80 leading-relaxed font-semibold">Verification was declined. Please check that your documents are clear and match your live photo.</span>
-              )}
-              {kycStatus === 'incomplete' && (
-                <span className="text-[10px] opacity-80 leading-relaxed font-semibold">Complete your onboarding setup to upload ID verification and enter discover matchmaking.</span>
-              )}
-            </div>
-          </div>
-        </div>
+          <View style={[s.kycBadge, getKYCBadgeStyle(kycStatus)]}>
+            <Ionicons name={getKYCIcon(kycStatus) as any} size={20} color={getKYCIconColor(kycStatus)} style={{ marginRight: 12, marginTop: 4 }} />
+            <View style={{ flex: 1 }}>
+              <Text style={[s.kycBadgeTitle, getKYCTextStyle(kycStatus)]}>{getKYCStatusText(kycStatus)}</Text>
+              <Text style={s.kycBadgeDesc}>
+                {kycStatus === 'approved' ? 'Your identity has been fully verified by our safety audits. You now have complete access to the discover feed.' :
+                 kycStatus === 'pending' ? 'Our admins are currently checking your government ID and live selfie. This manually takes between 1-6 hours.' :
+                 kycStatus === 'rejected' ? 'Verification was declined. Please check that your documents are clear and match your live photo.' :
+                 'Complete your onboarding setup to upload ID verification and enter discover matchmaking.'}
+              </Text>
+            </View>
+          </View>
+        </View>
 
         {/* 4. Premium Circle Status */}
-        <div className="glass-card rounded-3xl p-5 mb-5 border border-white/5">
-          <div className="flex items-center justify-between">
-            <div className="flex items-center gap-3">
-              <div className="w-10 h-10 rounded-2xl bg-primary/10 flex items-center justify-center shrink-0 border border-primary/15">
-                <span className="material-symbols-outlined text-primary text-lg material-icons-filled">workspace_premium</span>
-              </div>
-              <div>
-                <h4 className="text-sm font-bold text-on-surface tracking-wide">Premium Circles</h4>
-                <p className="text-[10px] text-on-surface-variant font-medium">
-                  {isUpgraded ? 'Upgraded Member' : 'Standard Circle'}
-                </p>
-              </div>
-            </div>
+        <View style={s.card}>
+          <View style={s.cardRowBetween}>
+            <View style={s.cardRowLeft}>
+              <View style={s.iconBox}>
+                <Ionicons name="star" size={20} color={colors.primary} />
+              </View>
+              <View>
+                <Text style={s.cardTitle}>Premium Circles</Text>
+                <Text style={s.cardSubtitle}>{isUpgraded ? 'Upgraded Member' : 'Standard Circle'}</Text>
+              </View>
+            </View>
 
             {isUpgraded ? (
-              <span className="bg-gradient-to-r from-primary to-secondary text-on-primary-fixed font-black text-[9px] px-3 py-1.5 rounded-full tracking-wider uppercase shadow-md">
-                Active circle
-              </span>
+              <View style={s.premiumBadgeActive}>
+                <Text style={s.premiumBadgeActiveText}>ACTIVE</Text>
+              </View>
             ) : (
-              <button
-                onClick={() => store.setActiveView('premium')}
-                className="bg-gradient-to-r from-primary to-secondary text-on-primary-fixed font-extrabold text-[9px] px-4 py-2 rounded-full tracking-wider uppercase btn-haptic shadow-sm"
-              >
-                Upgrade Now
-              </button>
+              <TouchableOpacity onPress={() => store.setActiveView('premium')} style={s.premiumBadgeBtn}>
+                <Text style={s.premiumBadgeBtnText}>UPGRADE</Text>
+              </TouchableOpacity>
             )}
-          </div>
-        </div>
+          </View>
+        </View>
 
         {/* 5. FAQs Accordion */}
-        <div className="glass-card rounded-3xl p-5 mb-5 border border-white/5">
-          <h4 className="text-sm font-black text-on-surface uppercase tracking-wider mb-4 flex items-center gap-2">
-            <span className="material-symbols-outlined text-primary text-base">quiz</span>
-            Frequently Asked Questions
-          </h4>
+        <View style={s.card}>
+          <View style={{ flexDirection: 'row', alignItems: 'center', marginBottom: 16 }}>
+            <Ionicons name="help-circle" size={16} color={colors.primary} style={{ marginRight: 8 }} />
+            <Text style={s.sectionTitle}>FAQS</Text>
+          </View>
 
-          <div className="space-y-2">
+          <View>
             {faqs.map((faq, idx) => {
               const isExpanded = expandedFAQIdx === idx;
               return (
-                <div key={idx} className="border-b border-white/5 last:border-0 pb-2.5 last:pb-0 pt-2 first:pt-0">
-                  <button
-                    onClick={() => toggleFAQ(idx)}
-                    className="w-full flex justify-between items-center text-left text-xs font-bold text-on-surface hover:text-primary transition-colors py-1.5 btn-haptic"
-                  >
-                    <span>{faq.q}</span>
-                    <span className="material-symbols-outlined text-on-surface-variant text-base select-none">
-                      {isExpanded ? 'expand_less' : 'expand_more'}
-                    </span>
-                  </button>
-                  <AnimatePresence initial={false}>
-                    {isExpanded && (
-                      <motion.div
-                        initial={{ opacity: 0, height: 0 }}
-                        animate={{ opacity: 1, height: 'auto' }}
-                        exit={{ opacity: 0, height: 0 }}
-                        transition={{ duration: 0.2 }}
-                        className="overflow-hidden"
-                      >
-                        <p className="text-[10px] text-on-surface-variant font-medium leading-relaxed mt-2 pl-1 bg-surface-container/30 rounded-xl p-2.5">
-                          {faq.a}
-                        </p>
-                      </motion.div>
-                    )}
-                  </AnimatePresence>
-                </div>
+                <View key={idx} style={s.faqItem}>
+                  <TouchableOpacity onPress={() => toggleFAQ(idx)} style={s.faqQuestion}>
+                    <Text style={s.faqQuestionText}>{faq.q}</Text>
+                    <Ionicons name={isExpanded ? "chevron-up" : "chevron-down"} size={16} color={colors.onSurfaceVariant} />
+                  </TouchableOpacity>
+                  {isExpanded && (
+                    <View style={s.faqAnswer}>
+                      <Text style={s.faqAnswerText}>{faq.a}</Text>
+                    </View>
+                  )}
+                </View>
               );
             })}
-          </div>
-        </div>
+          </View>
+        </View>
 
         {/* 6. Contact and Feedback */}
-        <div className="glass-card rounded-3xl p-5 mb-5 border border-white/5 space-y-4">
-          <h4 className="text-sm font-black text-on-surface uppercase tracking-wider flex items-center gap-2">
-            <span className="material-symbols-outlined text-primary text-base">support_agent</span>
-            Help & Feedback
-          </h4>
+        <View style={s.card}>
+          <View style={{ flexDirection: 'row', alignItems: 'center', marginBottom: 16 }}>
+            <Ionicons name="headset" size={16} color={colors.primary} style={{ marginRight: 8 }} />
+            <Text style={s.sectionTitle}>HELP & FEEDBACK</Text>
+          </View>
 
-          <div className="grid grid-cols-2 gap-3">
-            <button
-              onClick={() => store.triggerToast("Support ticket registered. We'll email you shortly.")}
-              className="bg-surface-container hover:bg-surface-container-high border border-white/8 rounded-2xl p-3 text-center btn-haptic transition-all"
-            >
-              <span className="material-symbols-outlined text-primary text-lg mb-1">mail</span>
-              <span className="text-[10px] font-bold text-on-surface block">Email Support</span>
-            </button>
+          <View style={{ flexDirection: 'row', gap: 12 }}>
+            <TouchableOpacity onPress={() => store.triggerToast("Support ticket registered. We'll email you shortly.")} style={s.actionBox}>
+              <Ionicons name="mail" size={24} color={colors.primary} style={{ marginBottom: 8 }} />
+              <Text style={s.actionBoxText}>Email Support</Text>
+            </TouchableOpacity>
 
-            <button
-              onClick={() => store.triggerToast("Feedback registered. Thank you!")}
-              className="bg-surface-container hover:bg-surface-container-high border border-white/8 rounded-2xl p-3 text-center btn-haptic transition-all"
-            >
-              <span className="material-symbols-outlined text-primary text-lg mb-1">rate_review</span>
-              <span className="text-[10px] font-bold text-on-surface block">Send Feedback</span>
-            </button>
-          </div>
-        </div>
+            <TouchableOpacity onPress={() => store.triggerToast("Feedback registered. Thank you!")} style={s.actionBox}>
+              <Ionicons name="chatbubbles" size={24} color={colors.primary} style={{ marginBottom: 8 }} />
+              <Text style={s.actionBoxText}>Send Feedback</Text>
+            </TouchableOpacity>
+          </View>
+        </View>
 
-        {/* 7. Legal and Purge Options */}
-        <div className="glass-card rounded-3xl p-5 mb-5 border border-white/5 flex flex-col gap-3">
-          <button
-            onClick={() => store.setActiveView('privacyPolicy')}
-            className="flex items-center justify-between text-left text-xs font-bold text-on-surface-variant hover:text-white transition-all py-1"
-          >
-            <span>Review Privacy Policy</span>
-            <span className="material-symbols-outlined text-base">chevron_right</span>
-          </button>
-          <button
-            onClick={() => store.setActiveView('termsOfService')}
-            className="flex items-center justify-between text-left text-xs font-bold text-on-surface-variant hover:text-white transition-all py-1 border-t border-white/5 pt-2"
-          >
-            <span>Review Terms of Service</span>
-            <span className="material-symbols-outlined text-base">chevron_right</span>
-          </button>
-          <button
-            onClick={() => store.triggerToast("Data Purge Request logged under GDPR/DPDP rules. Admin will contact you.")}
-            className="flex items-center justify-between text-left text-[10px] font-bold text-error/80 hover:text-error transition-all py-1 border-t border-white/5 pt-2"
-          >
-            <span>Request Complete Data Purge (GDPR)</span>
-            <span className="material-symbols-outlined text-base text-error/50">delete_forever</span>
-          </button>
-        </div>
+        {/* 7. Legal Options */}
+        <View style={s.card}>
+          <TouchableOpacity onPress={() => store.setActiveView('privacyPolicy')} style={s.legalRow}>
+            <Text style={s.legalText}>Review Privacy Policy</Text>
+            <Ionicons name="chevron-forward" size={16} color={colors.onSurfaceVariant} />
+          </TouchableOpacity>
+          <TouchableOpacity onPress={() => store.setActiveView('termsOfService')} style={s.legalRow}>
+            <Text style={s.legalText}>Review Terms of Service</Text>
+            <Ionicons name="chevron-forward" size={16} color={colors.onSurfaceVariant} />
+          </TouchableOpacity>
+          <TouchableOpacity onPress={() => store.triggerToast("Data Purge Request logged under GDPR/DPDP rules. Admin will contact you.")} style={[s.legalRow, { borderBottomWidth: 0, marginTop: 8 }]}>
+            <Text style={s.legalTextDanger}>Request Complete Data Purge (GDPR)</Text>
+            <Ionicons name="trash" size={16} color={colors.error} />
+          </TouchableOpacity>
+        </View>
 
         {/* 8. Version Details */}
-        <div className="text-center text-[10px] text-on-surface-variant/40 font-bold tracking-widest uppercase mb-6 select-none">
-          Hook Matchmaking • v1.0.0 (Build 240)
-        </div>
+        <View style={s.versionWrap}>
+          <Text style={s.versionText}>Hook Matchmaking • v1.0.0 (Build 240)</Text>
+        </View>
 
-        {/* 9. Bold Red Logout Button */}
-        <button
-          onClick={logout}
-          className="w-full bg-error/12 hover:bg-error/20 border border-error/25 text-error font-black text-xs uppercase tracking-wider py-4 rounded-2xl btn-haptic flex items-center justify-center gap-2 mb-10 transition-all shadow-lg shadow-error/5"
-        >
-          <span className="material-symbols-outlined text-lg">logout</span>
-          Exit App / Logout
-        </button>
+        {/* 9. Logout */}
+        <TouchableOpacity onPress={logout} style={s.logoutBtn}>
+          <Ionicons name="log-out" size={20} color={colors.error} style={{ marginRight: 8 }} />
+          <Text style={s.logoutBtnText}>EXIT APP / LOGOUT</Text>
+        </TouchableOpacity>
 
-      </div>
-    </div>
+      </ScrollView>
+    </View>
   );
 }
+
+const useStyles = (colors: any) => StyleSheet.create({
+  container: { flex: 1, backgroundColor: colors.background },
+  scrollContent: { padding: 16, paddingBottom: 100 },
+  headerWrap: { alignItems: 'center', marginVertical: 24 },
+  headerTitle: { fontSize: 24, fontWeight: '900', color: colors.white, letterSpacing: -0.5 },
+  headerSub: { fontSize: 12, color: colors.onSurfaceVariant, fontWeight: '500', marginTop: 4 },
+  cardProfile: { backgroundColor: colors.surface, borderRadius: 24, padding: 20, marginBottom: 20, flexDirection: 'row', alignItems: 'center', borderWidth: 1, borderColor: colors.borderLight },
+  avatarWrap: { width: 56, height: 56, borderRadius: 28, backgroundColor: colors.primaryContainer, overflow: 'hidden', borderWidth: 2, borderColor: 'rgba(255,126,95,0.2)', alignItems: 'center', justifyContent: 'center', marginRight: 16 },
+  avatarLetter: { color: colors.primary, fontSize: 20, fontWeight: '700' },
+  profileName: { fontSize: 16, fontWeight: '700', color: colors.white, marginRight: 4 },
+  profileEmail: { fontSize: 12, color: colors.onSurfaceVariant, fontWeight: '500', marginTop: 4 },
+  cardRow: { backgroundColor: colors.surface, borderRadius: 24, padding: 20, marginBottom: 20, borderWidth: 1, borderColor: colors.borderLight, flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' },
+  cardRowLeft: { flexDirection: 'row', alignItems: 'center', flex: 1, paddingRight: 16 },
+  iconBox: { width: 40, height: 40, borderRadius: 16, backgroundColor: colors.primaryContainer, alignItems: 'center', justifyContent: 'center', borderWidth: 1, borderColor: 'rgba(255,126,95,0.15)', marginRight: 12 },
+  cardTitle: { fontSize: 14, fontWeight: '700', color: colors.white, letterSpacing: 0.5 },
+  cardSubtitle: { fontSize: 10, color: colors.onSurfaceVariant, fontWeight: '500', marginTop: 4 },
+  toggleBtn: { width: 56, height: 28, borderRadius: 14, padding: 4, justifyContent: 'center' },
+  toggleBtnActive: { backgroundColor: colors.primary },
+  toggleBtnInactive: { backgroundColor: colors.surfaceContainer, borderWidth: 1, borderColor: colors.borderLight },
+  toggleThumb: { width: 20, height: 20, borderRadius: 10, backgroundColor: colors.white, elevation: 2 },
+  card: { backgroundColor: colors.surface, borderRadius: 24, padding: 20, marginBottom: 20, borderWidth: 1, borderColor: colors.borderLight },
+  kycBadge: { borderWidth: 1, borderRadius: 16, padding: 16, flexDirection: 'row' },
+  kycBadgeTitle: { fontWeight: '700', marginBottom: 4 },
+  kycBadgeDesc: { fontSize: 10, opacity: 0.8, lineHeight: 16, fontWeight: '600' },
+  cardRowBetween: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' },
+  premiumBadgeActive: { backgroundColor: colors.primary, paddingHorizontal: 12, paddingVertical: 6, borderRadius: 9999 },
+  premiumBadgeActiveText: { color: colors.white, fontWeight: '900', fontSize: 9, letterSpacing: 1 },
+  premiumBadgeBtn: { backgroundColor: colors.primary, paddingHorizontal: 16, paddingVertical: 8, borderRadius: 9999 },
+  premiumBadgeBtnText: { color: colors.white, fontWeight: '900', fontSize: 9, letterSpacing: 1 },
+  sectionTitle: { fontSize: 14, fontWeight: '900', color: colors.white, letterSpacing: 1 },
+  faqItem: { borderBottomWidth: 1, borderBottomColor: colors.borderLight, paddingBottom: 8, marginBottom: 8 },
+  faqQuestion: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', paddingVertical: 8 },
+  faqQuestionText: { fontSize: 12, fontWeight: '700', color: colors.white, flex: 1, paddingRight: 16 },
+  faqAnswer: { backgroundColor: 'rgba(34,34,37,0.5)', borderRadius: 12, padding: 12, marginTop: 4 },
+  faqAnswerText: { fontSize: 10, color: colors.onSurfaceVariant, fontWeight: '500', lineHeight: 16 },
+  actionBox: { flex: 1, backgroundColor: colors.surfaceContainer, borderWidth: 1, borderColor: colors.borderLight, borderRadius: 16, padding: 16, alignItems: 'center' },
+  actionBoxText: { fontSize: 10, fontWeight: '700', color: colors.white },
+  legalRow: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', paddingVertical: 8, borderBottomWidth: 1, borderBottomColor: colors.borderLight, marginBottom: 8 },
+  legalText: { fontSize: 12, fontWeight: '700', color: colors.onSurfaceVariant },
+  legalTextDanger: { fontSize: 10, fontWeight: '700', color: colors.error },
+  versionWrap: { alignItems: 'center', marginBottom: 24 },
+  versionText: { fontSize: 10, color: 'rgba(160,160,160,0.4)', fontWeight: '700', letterSpacing: 2 },
+  logoutBtn: { backgroundColor: 'rgba(255,100,100,0.2)', borderWidth: 1, borderColor: 'rgba(255,100,100,0.3)', paddingVertical: 16, borderRadius: 16, flexDirection: 'row', alignItems: 'center', justifyContent: 'center', marginBottom: 16 },
+  logoutBtnText: { color: colors.error, fontWeight: '900', fontSize: 12, letterSpacing: 1 },
+});
