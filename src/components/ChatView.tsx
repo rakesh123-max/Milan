@@ -6,12 +6,15 @@ import {
   TouchableOpacity, 
   TextInput, 
   ScrollView, 
+  FlatList,
   KeyboardAvoidingView, 
   Platform,
   Keyboard,
-  StyleSheet
+  StyleSheet,
+  ActivityIndicator
 } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
+import * as ImagePicker from 'expo-image-picker';
 import { UserProfile, ChatMessage } from '../types';
 import { supabase } from '../supabase';
 import { useAppStore } from '../store';
@@ -41,90 +44,133 @@ export default function ChatView({ onBack, onViewProfile }: ChatViewProps) {
   const colors = useTheme();
   const s = React.useMemo(() => useStyles(colors), [colors]);
   const store = useAppStore();
-  const { conversations, activeChatProfile, setActiveChatProfile, isLoadingChats } = store;
-  const sUser = store.supabaseUser;
+  const { conversations, activeChatProfile, setActiveChatProfile, isLoadingChats, activeMessages } = store;
   const isVerified = store.currentUser?.verificationStatus === 'approved';
 
-  const [messages, setMessages] = useState<ChatMessage[]>([]);
   const [inputText, setInputText] = useState('');
-  const [showMatchCelebration, setShowMatchCelebration] = useState(false);
-  const scrollViewRef = useRef<ScrollView>(null);
+  const [isGeneratingAI, setIsGeneratingAI] = useState(false);
+  const [aiSuggestions, setAiSuggestions] = useState<string[] | null>(null);
+  const [isUploading, setIsUploading] = useState(false);
+  const [showMoreMenu, setShowMoreMenu] = useState(false);
+  const flatListRef = useRef<FlatList>(null);
 
-  const scrollToBottom = () => scrollViewRef.current?.scrollToEnd({ animated: true });
+  const scrollToBottom = () => {
+    setTimeout(() => {
+      if (activeMessages && activeMessages.length > 0) {
+        flatListRef.current?.scrollToEnd({ animated: true });
+      }
+    }, 100);
+  };
 
   useEffect(() => {
-    const timer = setTimeout(scrollToBottom, 100);
-    return () => clearTimeout(timer);
-  }, [messages]);
+    scrollToBottom();
+  }, [activeMessages]);
 
   useEffect(() => {
     const showSub = Keyboard.addListener('keyboardDidShow', scrollToBottom);
     return () => showSub.remove();
   }, []);
 
-  useEffect(() => {
-    if (!sUser || !activeChatProfile) return;
-    let messageSub: any = null;
+  const handleSend = async () => {
+    if (!inputText.trim() || !activeChatProfile) return;
+    const msg = inputText.trim();
+    setInputText('');
+    
+    // Find chatId
+    const conv = conversations.find(c => c.id === activeChatProfile.id);
+    if (conv?.chatId) {
+      await store.sendMessage(conv.chatId, msg);
+    }
+  };
 
-    const initChat = async () => {
-      const { data: matches } = await supabase.from('matches').select('*').or(`user_one_id.eq.${sUser.id},user_two_id.eq.${sUser.id}`);
-      const match = matches?.find(m => m.user_one_id === activeChatProfile.id || m.user_two_id === activeChatProfile.id);
-      if (!match) return;
-      const { data: chat } = await supabase.from('chats').select('id').eq('match_id', match.id).single();
-      if (!chat) return;
-      const chatId = chat.id;
-      store.markMessagesAsRead(chatId);
-      const { data: msgsData } = await supabase.from('messages').select('*').eq('chat_id', chatId).order('created_at', { ascending: true });
-      if (msgsData) {
-        const formatted = msgsData.map(m => ({
-          id: m.id, profilesId: match.id,
-          sender: m.sender_id === sUser.id ? 'user' : m.sender_id === 'system' ? 'system' : 'match',
-          text: m.message_content, timestamp: new Date(m.created_at), isRead: m.is_read,
-        }));
-        setMessages(formatted as any);
-        if (formatted.length === 1 && formatted[0].sender === 'system' && !showMatchCelebration) {
-          setShowMatchCelebration(true);
-          setTimeout(() => setShowMatchCelebration(false), 4000);
+  const handleImagePick = async () => {
+    try {
+      const result = await ImagePicker.launchImageLibraryAsync({
+        mediaTypes: ['images'],
+        allowsEditing: true,
+        quality: 0.8,
+      });
+
+      if (!result.canceled && result.assets && result.assets.length > 0) {
+        uploadImage(result.assets[0].uri);
+      }
+    } catch (err) {
+      console.error('Image pick error:', err);
+      store.triggerToast('Only images are allowed.');
+    }
+  };
+
+  const uploadImage = async (uri: string) => {
+    if (!activeChatProfile) return;
+    setIsUploading(true);
+    try {
+      const ext = uri.split('.').pop()?.toLowerCase() || 'jpg';
+      const conv = conversations.find(c => c.id === activeChatProfile.id);
+      if (!conv?.chatId) throw new Error('Chat not found');
+
+      const formData = new FormData();
+      formData.append('file', {
+        uri: uri,
+        name: `upload.${ext}`,
+        type: `image/${ext === 'png' ? 'png' : 'jpeg'}`,
+      } as any);
+
+      const path = `${conv.chatId}/${Date.now()}.${ext}`;
+
+      const { error: uploadError } = await supabase.storage.from('chat-media').upload(path, formData, {
+        cacheControl: '3600',
+        upsert: false,
+      });
+      if (uploadError) throw uploadError;
+
+      const publicUrl = supabase.storage.from('chat-media').getPublicUrl(path).data.publicUrl;
+      await store.sendMessage(conv.chatId, publicUrl, 'image');
+
+    } catch (err) {
+      console.error('Upload error:', err);
+      store.triggerToast('Failed to send image.');
+    } finally {
+      setIsUploading(false);
+    }
+  };
+
+  const handleAIAssist = async (type: 'starter' | 'reply_suggestion') => {
+    if (store.currentUser?.premiumPlanType === 'free') {
+      store.triggerToast('AI Assistant is a Premium feature.');
+      store.setActiveView('premium');
+      return;
+    }
+
+    setIsGeneratingAI(true);
+    try {
+      const context = type === 'starter' 
+        ? { name: activeChatProfile?.name, interests: activeChatProfile?.interests, about: activeChatProfile?.about }
+        : activeMessages.slice(-5).map(m => `${m.sender}: ${m.text}`);
+
+      const { data, error } = await supabase.functions.invoke('ai-assistant', {
+        body: { feature_type: type, context }
+      });
+
+      if (error) throw error;
+      if (data?.error) throw new Error(data.error);
+      
+      if (data?.result) {
+        if (type === 'reply_suggestion') {
+          const suggestions = data.result.split('\n').map((s: string) => s.trim().replace(/^-\s*/, '')).filter(Boolean);
+          if (suggestions.length > 0) {
+            setAiSuggestions(suggestions);
+          } else {
+            setInputText(data.result);
+          }
+        } else {
+          setInputText(data.result);
         }
       }
-      messageSub = supabase.channel(`public:messages:chat_id=eq.${chatId}-${Date.now()}`)
-        .on('postgres_changes', { event: '*', schema: 'public', table: 'messages', filter: `chat_id=eq.${chatId}` }, (payload) => {
-          if (payload.eventType === 'INSERT') {
-            const m = payload.new as any;
-            const newMsg = { id: m.id, profilesId: match.id, sender: m.sender_id === sUser.id ? 'user' : m.sender_id === 'system' ? 'system' : 'match', text: m.message_content, timestamp: new Date(m.created_at), isRead: m.is_read };
-            setMessages(prev => { if (prev.some(item => item.id === m.id)) return prev; return [...prev, newMsg as any]; });
-            if (m.sender_id !== sUser.id) store.markMessagesAsRead(chatId);
-          } else if (payload.eventType === 'UPDATE') {
-            const m = payload.new as any;
-            setMessages(prev => prev.map(msg => msg.id === m.id ? { ...msg, isRead: m.is_read } : msg));
-          }
-        }).subscribe();
-    };
-    initChat();
-    return () => { if (messageSub) supabase.removeChannel(messageSub); };
-  }, [store.supabaseUser, activeChatProfile]);
-
-  const handleSend = async () => {
-    if (!inputText.trim() || !sUser || !activeChatProfile) return;
-    const newMsgText = inputText.trim();
-    setInputText('');
-    try {
-      const { data: matches } = await supabase.from('matches').select('*').or(`user_one_id.eq.${sUser.id},user_two_id.eq.${sUser.id}`);
-      const match = matches?.find(m => m.user_one_id === activeChatProfile.id || m.user_two_id === activeChatProfile.id);
-      if (!match) return;
-      const { data: chat } = await supabase.from('chats').select('id').eq('match_id', match.id).single();
-      if (!chat) return;
-      const tempId = Math.random().toString();
-      const optimisticMsg: ChatMessage = { id: tempId, profilesId: match.id, sender: 'user', text: newMsgText, timestamp: new Date(), isRead: false };
-      setMessages(prev => [...prev, optimisticMsg]);
-      const { data: newMsg } = await supabase.from('messages').insert({ chat_id: chat.id, sender_id: sUser.id, message_content: newMsgText }).select().single();
-      if (newMsg) {
-        setMessages(prev => prev.map(msg => msg.id === tempId ? { id: newMsg.id, profilesId: match.id, sender: 'user', text: newMsg.message_content, timestamp: new Date(newMsg.created_at), isRead: newMsg.is_read } : msg));
-      }
-      await supabase.from('chats').update({ last_message: newMsgText, last_message_at: new Date().toISOString() }).eq('id', chat.id);
     } catch (err) {
-      console.error('Error sending message:', err);
-      store.triggerToast('Failed to send message.');
+      console.error('AI Error:', err);
+      store.triggerToast('Failed to generate AI response.');
+    } finally {
+      setIsGeneratingAI(false);
     }
   };
 
@@ -155,44 +201,76 @@ export default function ChatView({ onBack, onViewProfile }: ChatViewProps) {
             <Ionicons name="arrow-back" size={24} color={colors.white} />
           </TouchableOpacity>
           <TouchableOpacity onPress={() => onViewProfile(activeChatProfile)} style={s.chatHeaderProfile}>
-            <Image source={{ uri: activeChatProfile.imageUrl }} style={s.chatHeaderAvatar} />
+            <View style={s.chatHeaderAvatarContainer}>
+              <Image source={{ uri: activeChatProfile.imageUrl }} style={s.chatHeaderAvatar} />
+              {activeChatProfile.isOnline && <View style={s.onlineIndicator} />}
+            </View>
             <View>
               <View style={{ flexDirection: 'row', alignItems: 'center' }}>
                 <Text style={s.chatHeaderName}>{activeChatProfile.name}</Text>
                 {activeChatProfile.isVerified && <Ionicons name="checkmark-circle" size={14} color={colors.success} />}
               </View>
-              <Text style={s.chatHeaderSub}>{activeChatProfile.city} • {activeChatProfile.compatibilityPct || 85}% Match</Text>
+              <Text style={s.chatHeaderSub}>{activeChatProfile.isOnline ? 'Online' : 'Offline'}</Text>
+              <Text style={s.chatHeaderLocation}>{activeChatProfile.city}</Text>
             </View>
+          </TouchableOpacity>
+          <TouchableOpacity onPress={() => setShowMoreMenu(!showMoreMenu)} style={{ padding: 8 }}>
+            <Ionicons name="ellipsis-vertical" size={20} color={colors.white} />
           </TouchableOpacity>
         </View>
 
-        {/* Messages */}
-        <ScrollView ref={scrollViewRef} style={s.messagesArea} contentContainerStyle={{ paddingVertical: 16 }}>
-          {showMatchCelebration && (
-            <View style={s.celebrationCard}>
-              <Ionicons name="heart" size={32} color={colors.primary} />
-              <Text style={s.celebrationTitle}>It's a Match!</Text>
-              <Text style={s.celebrationSub}>You and {activeChatProfile.name.split(' ')[0]} have liked each other.</Text>
-            </View>
-          )}
+        {/* More Menu */}
+        {showMoreMenu && (
+          <View style={s.moreMenu}>
+            <TouchableOpacity 
+              style={s.moreMenuItem}
+              onPress={() => {
+                store.blockUser(activeChatProfile.id);
+                setShowMoreMenu(false);
+              }}
+            >
+              <Ionicons name="ban" size={16} color={colors.error} />
+              <Text style={[s.moreMenuText, { color: colors.error }]}>Block User</Text>
+            </TouchableOpacity>
+            <View style={s.moreMenuDivider} />
+            <TouchableOpacity 
+              style={s.moreMenuItem}
+              onPress={() => {
+                store.deleteConversation(activeChatProfile.id);
+                setShowMoreMenu(false);
+              }}
+            >
+              <Ionicons name="trash" size={16} color={colors.error} />
+              <Text style={[s.moreMenuText, { color: colors.error }]}>Delete Chat</Text>
+            </TouchableOpacity>
+          </View>
+        )}
 
-          {messages.length === 0 && !showMatchCelebration && (
+        {/* Messages */}
+        <FlatList
+          ref={flatListRef}
+          data={activeMessages}
+          keyExtractor={(msg) => msg.id}
+          style={s.messagesArea}
+          contentContainerStyle={{ paddingVertical: 16 }}
+          onContentSizeChange={() => scrollToBottom()}
+          onLayout={() => scrollToBottom()}
+          ListEmptyComponent={
             <View style={s.emptyChat}>
               <View style={s.emptyChatIcon}>
                 <Ionicons name="hand-right" size={24} color={colors.primary} />
               </View>
-              <Text style={s.emptyChatTitle}>Say Namaste to {activeChatProfile.name.split(' ')[0]}</Text>
+              <Text style={s.emptyChatTitle}>Say Namaste to {(activeChatProfile.name || '').split(' ')[0]}</Text>
               <Text style={s.emptyChatSub}>Send a message or an icebreaker to start the conversation.</Text>
             </View>
-          )}
-
-          {messages.map((msg, idx) => {
+          }
+          renderItem={({ item: msg, index: idx }) => {
             const isUser = msg.sender === 'user';
             const isSystem = msg.sender === 'system';
 
             if (isSystem) {
               return (
-                <View key={msg.id} style={s.systemMsgWrap}>
+                <View style={s.systemMsgWrap}>
                   <View style={s.systemMsgBubble}>
                     <Text style={s.systemMsgText}>{msg.text}</Text>
                   </View>
@@ -200,34 +278,84 @@ export default function ChatView({ onBack, onViewProfile }: ChatViewProps) {
               );
             }
 
-            const showTime = idx === 0 || (msg.timestamp.getTime() - messages[idx - 1].timestamp.getTime() > 1000 * 60 * 30);
+            const showTime = idx === 0 || (activeMessages && activeMessages[idx - 1] && (msg.timestamp.getTime() - activeMessages[idx - 1].timestamp.getTime() > 1000 * 60 * 30));
 
             return (
-              <View key={msg.id} style={[s.msgRow, isUser ? { alignItems: 'flex-end' } : { alignItems: 'flex-start' }]}>
+              <View style={[s.msgRow, isUser ? { alignItems: 'flex-end' } : { alignItems: 'flex-start' }]}>
                 {showTime && (
                   <View style={s.timeChip}>
                     <Text style={s.timeChipText}>{formatMessageTime(msg.timestamp)}</Text>
                   </View>
                 )}
                 <View style={[s.msgBubble, isUser ? s.msgBubbleUser : s.msgBubbleMatch]}>
-                  <Text style={s.msgText}>{msg.text}</Text>
+                  {msg.imageUrl ? (
+                    <Image source={{ uri: msg.imageUrl }} style={{ width: 200, height: 200, borderRadius: 8, marginBottom: 4 }} />
+                  ) : (
+                    <Text style={isUser ? s.msgTextUser : s.msgTextMatch}>{msg.text}</Text>
+                  )}
                   <View style={s.msgMeta}>
-                    <Text style={[s.msgTime, isUser ? { color: 'rgba(0,0,0,0.8)' } : { color: colors.onSurfaceVariant }]}>
+                    <Text style={isUser ? s.msgTimeUser : s.msgTimeMatch}>
                       {msg.timestamp.toLocaleTimeString([], { hour: '2-digit', minute: '2-digit', hour12: false })}
                     </Text>
                     {isUser && (
-                      <Ionicons name={msg.isRead ? "checkmark-done" : "checkmark"} size={12} color={msg.isRead ? "#fff" : "rgba(0,0,0,0.6)"} />
+                      <Ionicons name={msg.isRead ? "checkmark-done" : "checkmark"} size={12} color={msg.isRead ? colors.white : colors.onSurfaceVariant} />
                     )}
                   </View>
                 </View>
               </View>
             );
-          })}
-        </ScrollView>
+          }}
+        />
+
+        {/* AI Suggestions Drawer */}
+        {aiSuggestions && (
+          <View style={s.aiSuggestionsDrawer}>
+            <View style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', marginBottom: 8 }}>
+              <Text style={{ fontSize: 12, fontWeight: '700', color: colors.tertiary, textTransform: 'uppercase' }}>✨ AI Suggestions</Text>
+              <TouchableOpacity onPress={() => setAiSuggestions(null)}>
+                <Ionicons name="close" size={20} color={colors.onSurfaceVariant} />
+              </TouchableOpacity>
+            </View>
+            <ScrollView style={{ maxHeight: 150 }} showsVerticalScrollIndicator={false}>
+              {aiSuggestions.map((suggestion, idx) => (
+                <TouchableOpacity 
+                  key={idx} 
+                  style={s.aiSuggestionItem}
+                  onPress={() => {
+                    setInputText(suggestion);
+                    setAiSuggestions(null);
+                  }}
+                >
+                  <Text style={s.aiSuggestionText}>{suggestion}</Text>
+                </TouchableOpacity>
+              ))}
+            </ScrollView>
+          </View>
+        )}
 
         {/* Chat Input */}
         <View style={s.inputBar}>
+          <View style={{ flexDirection: 'row', marginBottom: 8, gap: 8 }}>
+            {activeMessages.length === 0 ? (
+              <TouchableOpacity onPress={() => handleAIAssist('starter')} disabled={isGeneratingAI} style={s.aiBtn}>
+                <Ionicons name="sparkles" size={14} color={colors.tertiary} />
+                <Text style={s.aiBtnText}>{isGeneratingAI ? 'Thinking...' : 'AI Starter'}</Text>
+              </TouchableOpacity>
+            ) : (
+              <TouchableOpacity onPress={() => handleAIAssist('reply_suggestion')} disabled={isGeneratingAI} style={s.aiBtn}>
+                <Ionicons name="sparkles" size={14} color={colors.tertiary} />
+                <Text style={s.aiBtnText}>{isGeneratingAI ? 'Thinking...' : 'AI Reply Suggestion'}</Text>
+              </TouchableOpacity>
+            )}
+          </View>
           <View style={s.inputWrap}>
+            <TouchableOpacity onPress={handleImagePick} disabled={isUploading} style={{ padding: 8 }}>
+              {isUploading ? (
+                <ActivityIndicator size="small" color={colors.primary} />
+              ) : (
+                <Ionicons name="image" size={24} color={colors.onSurfaceVariant} />
+              )}
+            </TouchableOpacity>
             <TextInput
               value={inputText}
               onChangeText={setInputText}
@@ -249,95 +377,108 @@ export default function ChatView({ onBack, onViewProfile }: ChatViewProps) {
     );
   }
 
-  // RENDER LIST OF CONVERSATIONS
-  return (
-    <View style={s.listContainer}>
-      <View style={s.listHeader}>
-        <View style={s.listHeaderTop}>
-          <View style={{ flexDirection: 'row', alignItems: 'center' }}>
-            <Ionicons name="chatbubbles" size={20} color={colors.success} />
-            <Text style={s.listTitle}>Conversations</Text>
+  const renderChatItem = ({ item: profile }: { item: any }) => {
+    const unreadCount = profile.unreadCount || 0;
+    const lastTime = formatMessageTime(profile.lastMessageAt);
+    return (
+      <TouchableOpacity onPress={() => setActiveChatProfile(profile)} style={s.chatRow}>
+        <View style={s.chatRowAvatarWrap}>
+          <Image source={{ uri: profile.imageUrl }} style={s.chatRowAvatar} />
+          {profile.isOnline && <View style={s.onlineDot} />}
+        </View>
+        <View style={{ flex: 1 }}>
+          <View style={s.chatRowTopLine}>
+            <Text style={s.chatRowName} numberOfLines={1}>{profile.name}</Text>
+            <Text style={s.chatRowTime}>{lastTime}</Text>
           </View>
-          <View style={s.countBadge}>
-            <Text style={s.countBadgeText}>{conversations.length}</Text>
+          <View style={s.chatRowBottomLine}>
+            <Text style={s.chatRowLastMsg} numberOfLines={1}>{profile.lastMessage}</Text>
+            {unreadCount > 0 && (
+              <View style={s.unreadBadge}>
+                <Text style={s.unreadBadgeText}>{unreadCount}</Text>
+              </View>
+            )}
           </View>
         </View>
+      </TouchableOpacity>
+    );
+  };
 
-        {/* New Matches */}
-        <View>
-          <Text style={s.sectionLabel}>NEW MATCHES</Text>
-          {isLoadingChats ? (
-            <View style={{ flexDirection: 'row', gap: 12 }}>
-              {[1, 2, 3].map(i => <View key={i} style={s.skelCircle} />)}
-            </View>
-          ) : newMatches.length === 0 ? (
-            <Text style={s.emptyMatchText}>No new matches. Keep swiping!</Text>
-          ) : (
-            <ScrollView horizontal showsHorizontalScrollIndicator={false}>
-              {newMatches.map((profile) => (
-                <TouchableOpacity key={profile.id} style={s.matchItem} onPress={() => setActiveChatProfile(profile)}>
-                  <View style={s.matchAvatarWrap}>
-                    <Image source={{ uri: profile.imageUrl }} style={s.matchAvatar} />
-                  </View>
-                  <Text style={s.matchName} numberOfLines={1}>{profile.name.split(' ')[0]}</Text>
-                </TouchableOpacity>
-              ))}
-            </ScrollView>
-          )}
+  const renderHeader = () => (
+    <View style={s.listHeader}>
+      <View style={s.listHeaderTop}>
+        <View style={{ flexDirection: 'row', alignItems: 'center' }}>
+          <Ionicons name="chatbubbles" size={20} color={colors.success} />
+          <Text style={s.listTitle}>Conversations</Text>
+        </View>
+        <View style={s.countBadge}>
+          <Text style={s.countBadgeText}>{conversations.length}</Text>
         </View>
       </View>
 
-      {/* Recent Chats */}
-      <ScrollView style={s.recentList}>
-        <Text style={s.recentLabel}>RECENT CHATS</Text>
-        
+      {/* New Matches */}
+      <View>
+        <Text style={s.sectionLabel}>NEW MATCHES</Text>
         {isLoadingChats ? (
-          <View style={{ padding: 16 }}>
-            {[1, 2, 3].map(i => (
-              <View key={i} style={s.skelRow}>
-                <View style={s.skelCircle} />
-                <View style={{ flex: 1 }}>
-                  <View style={[s.skelBar, { width: '50%', marginBottom: 8 }]} />
-                  <View style={[s.skelBar, { width: '75%' }]} />
-                </View>
-              </View>
-            ))}
+          <View style={{ flexDirection: 'row', gap: 12 }}>
+            {[1, 2, 3].map(i => <View key={i} style={s.skelCircle} />)}
           </View>
-        ) : recentChats.length === 0 ? (
-          <View style={s.emptyRecent}>
-            <Ionicons name="chatbubble-outline" size={48} color={colors.onSurfaceVariant} />
-            <Text style={s.emptyRecentTitle}>No active chats</Text>
-            <Text style={s.emptyRecentSub}>Tap a new match above to start your companion journey.</Text>
-          </View>
+        ) : newMatches.length === 0 ? (
+          <Text style={s.emptyMatchText}>No new matches. Keep swiping!</Text>
         ) : (
-          recentChats.map((profile) => {
-            const unreadCount = profile.unreadCount || 0;
-            const lastTime = formatMessageTime(profile.lastMessageAt);
-            return (
-              <TouchableOpacity key={profile.id} onPress={() => setActiveChatProfile(profile)} style={s.chatRow}>
-                <View style={s.chatRowAvatarWrap}>
-                  <Image source={{ uri: profile.imageUrl }} style={s.chatRowAvatar} />
-                  <View style={s.onlineDot} />
+          <ScrollView horizontal showsHorizontalScrollIndicator={false}>
+            {newMatches.map((profile) => (
+              <TouchableOpacity key={profile.id} style={s.matchItem} onPress={() => setActiveChatProfile(profile)}>
+                <View style={s.matchAvatarWrap}>
+                  <Image source={{ uri: profile.imageUrl }} style={s.matchAvatar} />
                 </View>
-                <View style={{ flex: 1 }}>
-                  <View style={s.chatRowTopLine}>
-                    <Text style={s.chatRowName} numberOfLines={1}>{profile.name}</Text>
-                    <Text style={s.chatRowTime}>{lastTime}</Text>
-                  </View>
-                  <View style={s.chatRowBottomLine}>
-                    <Text style={s.chatRowLastMsg} numberOfLines={1}>{profile.lastMessage || 'Tap to start conversation'}</Text>
-                    {unreadCount > 0 && (
-                      <View style={s.unreadBadge}>
-                        <Text style={s.unreadBadgeText}>{unreadCount}</Text>
-                      </View>
-                    )}
-                  </View>
-                </View>
+                <Text style={s.matchName} numberOfLines={1}>{(profile.name || '').split(' ')[0]}</Text>
               </TouchableOpacity>
-            );
-          })
+            ))}
+          </ScrollView>
         )}
-      </ScrollView>
+      </View>
+      <Text style={[s.recentLabel, { marginTop: 16, marginBottom: 8 }]}>RECENT CHATS</Text>
+    </View>
+  );
+
+  const renderEmpty = () => {
+    if (isLoadingChats) {
+      return (
+        <View style={{ padding: 16 }}>
+          {[1, 2, 3].map(i => (
+            <View key={i} style={s.skelRow}>
+              <View style={s.skelCircle} />
+              <View style={{ flex: 1 }}>
+                <View style={[s.skelBar, { width: '50%', marginBottom: 8 }]} />
+                <View style={[s.skelBar, { width: '75%' }]} />
+              </View>
+            </View>
+          ))}
+        </View>
+      );
+    }
+    return (
+      <View style={s.emptyRecent}>
+        <Ionicons name="chatbubble-outline" size={48} color={colors.onSurfaceVariant} />
+        <Text style={s.emptyRecentTitle}>No active chats</Text>
+        <Text style={s.emptyRecentSub}>Tap a new match above to start your companion journey.</Text>
+      </View>
+    );
+  };
+
+  // RENDER LIST OF CONVERSATIONS
+  return (
+    <View style={s.listContainer}>
+      <FlatList
+        data={recentChats}
+        keyExtractor={item => item.id}
+        renderItem={renderChatItem}
+        ListHeaderComponent={renderHeader}
+        ListEmptyComponent={renderEmpty}
+        contentContainerStyle={{ paddingBottom: 24 }}
+        style={s.recentList}
+      />
     </View>
   );
 }
@@ -350,10 +491,17 @@ const useStyles = (colors: any) => StyleSheet.create({
   chatContainer: { flex: 1, backgroundColor: colors.background },
   chatHeader: { flexDirection: 'row', alignItems: 'center', padding: 12, backgroundColor: colors.surface, borderBottomWidth: 1, borderBottomColor: colors.border, zIndex: 20 },
   chatHeaderProfile: { flexDirection: 'row', alignItems: 'center', flex: 1 },
-  chatHeaderAvatar: { width: 40, height: 40, borderRadius: 20, borderWidth: 1, borderColor: colors.border, marginRight: 12 },
-  chatHeaderName: { fontWeight: '700', color: colors.white, fontSize: 14, marginRight: 4 },
+  chatHeaderAvatarContainer: { position: 'relative', marginRight: 12 },
+  chatHeaderAvatar: { width: 40, height: 40, borderRadius: 20, borderWidth: 1, borderColor: colors.border },
+  onlineIndicator: { position: 'absolute', bottom: 0, right: 0, width: 12, height: 12, borderRadius: 6, backgroundColor: '#00D084', borderWidth: 2, borderColor: colors.surface },
+  chatHeaderName: { fontWeight: '700', color: colors.onSurface, fontSize: 14, marginRight: 4 },
   chatHeaderSub: { fontSize: 10, color: colors.onSurfaceVariant, fontWeight: '500' },
-  messagesArea: { flex: 1, backgroundColor: '#0b141a', paddingHorizontal: 16 },
+  chatHeaderLocation: { fontSize: 9, color: colors.onSurfaceVariant, fontWeight: '400', marginTop: 2 },
+  moreMenu: { position: 'absolute', top: 56, right: 8, backgroundColor: colors.surface, borderRadius: 12, borderWidth: 1, borderColor: colors.border, zIndex: 25, minWidth: 160, overflow: 'hidden' },
+  moreMenuItem: { paddingHorizontal: 12, paddingVertical: 10, flexDirection: 'row', alignItems: 'center', gap: 8 },
+  moreMenuText: { fontSize: 13, fontWeight: '500' },
+  moreMenuDivider: { height: 1, backgroundColor: colors.border },
+  messagesArea: { flex: 1, backgroundColor: colors.background, paddingHorizontal: 16 },
   celebrationCard: { alignSelf: 'center', backgroundColor: colors.surfaceContainer, padding: 16, borderRadius: 16, borderWidth: 1, borderColor: 'rgba(255,126,95,0.2)', alignItems: 'center', marginBottom: 24, width: '80%' },
   celebrationTitle: { fontWeight: '700', color: colors.white, fontSize: 18, letterSpacing: -0.5, marginTop: 8 },
   celebrationSub: { fontSize: 12, color: colors.onSurfaceVariant, marginTop: 4, textAlign: 'center' },
@@ -369,14 +517,53 @@ const useStyles = (colors: any) => StyleSheet.create({
   timeChipText: { fontSize: 9, fontWeight: '600', color: 'rgba(160,160,160,0.8)' },
   msgBubble: { maxWidth: '80%', paddingHorizontal: 12, paddingVertical: 8, borderRadius: 16, elevation: 1 },
   msgBubbleUser: { backgroundColor: colors.primary, borderTopRightRadius: 0 },
-  msgBubbleMatch: { backgroundColor: colors.surface, borderWidth: 1, borderColor: colors.border, borderTopLeftRadius: 0 },
-  msgText: { fontSize: 13.5, lineHeight: 20, color: colors.white, marginRight: 48 },
+  msgBubbleMatch: { backgroundColor: colors.surfaceContainer, borderWidth: 1, borderColor: colors.borderLight, borderTopLeftRadius: 0 },
+  msgTextUser: { fontSize: 13.5, lineHeight: 20, color: '#FFFFFF', marginRight: 48 },
+  msgTextMatch: { fontSize: 13.5, lineHeight: 20, color: colors.onSurface, marginRight: 48 },
   msgMeta: { position: 'absolute', bottom: 4, right: 8, flexDirection: 'row', alignItems: 'center', gap: 4, opacity: 0.7 },
-  msgTime: { fontSize: 8 },
-  inputBar: { padding: 12, backgroundColor: colors.surface, borderTopWidth: 1, borderTopColor: colors.border, flexDirection: 'row', alignItems: 'flex-end', paddingBottom: 32 },
-  inputWrap: { flex: 1, flexDirection: 'row', alignItems: 'flex-end', backgroundColor: colors.surfaceContainer, borderRadius: 16, borderWidth: 1, borderColor: 'rgba(0,0,0,0.2)', padding: 4, paddingLeft: 12, paddingRight: 4 },
-  textInput: { flex: 1, color: colors.white, fontSize: 14, maxHeight: 96, minHeight: 36, paddingTop: 10, paddingBottom: 10 },
-  sendBtn: { width: 36, height: 36, borderRadius: 18, alignItems: 'center', justifyContent: 'center', marginLeft: 8, marginBottom: 4 },
+  msgTimeUser: { fontSize: 8, color: 'rgba(255,255,255,0.7)' },
+  msgTimeMatch: { fontSize: 8, color: colors.onSurfaceVariant },
+  inputBar: { padding: 12, backgroundColor: colors.surface, borderTopWidth: 1, borderTopColor: colors.border, flexDirection: 'column', paddingBottom: 32 },
+  aiBtn: { flexDirection: 'row', alignItems: 'center', backgroundColor: colors.tertiaryContainer, paddingHorizontal: 12, paddingVertical: 6, borderRadius: 16, borderWidth: 1, borderColor: colors.tertiary },
+  aiBtnText: { fontSize: 10, fontWeight: '700', color: colors.tertiary, marginLeft: 6 },
+  inputWrap: { flexDirection: 'row', alignItems: 'flex-end', backgroundColor: colors.surfaceContainer, borderRadius: 16, borderWidth: 1, borderColor: 'rgba(0,0,0,0.2)', padding: 4, paddingLeft: 12, paddingRight: 4 },
+  textInput: {
+    flex: 1,
+    minHeight: 40,
+    maxHeight: 100,
+    color: colors.onSurface,
+    paddingHorizontal: 8,
+    paddingTop: 12,
+  },
+  sendBtn: {
+    width: 40,
+    height: 40,
+    borderRadius: 20,
+    alignItems: 'center',
+    justifyContent: 'center',
+    marginLeft: 8,
+  },
+  aiSuggestionsDrawer: {
+    backgroundColor: colors.surfaceContainer,
+    borderTopLeftRadius: 16,
+    borderTopRightRadius: 16,
+    padding: 16,
+    borderTopWidth: 1,
+    borderTopColor: colors.outlineVariant,
+  },
+  aiSuggestionItem: {
+    backgroundColor: colors.surface,
+    padding: 12,
+    borderRadius: 12,
+    marginBottom: 8,
+    borderWidth: 1,
+    borderColor: colors.outlineVariant,
+  },
+  aiSuggestionText: {
+    color: colors.onSurface,
+    fontSize: 14,
+    lineHeight: 20,
+  },
   listContainer: { flex: 1, backgroundColor: colors.background },
   listHeader: { padding: 16, borderBottomWidth: 1, borderBottomColor: colors.border, backgroundColor: colors.surfaceContainer },
   listHeaderTop: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', marginBottom: 16 },

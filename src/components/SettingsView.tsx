@@ -1,8 +1,9 @@
 import React, { useState } from 'react';
-import { View, Text, ScrollView, TouchableOpacity, Image, LayoutAnimation, UIManager, Platform, StyleSheet, Switch } from 'react-native';
+import { View, Text, ScrollView, TouchableOpacity, Image, LayoutAnimation, UIManager, Platform, StyleSheet, Switch, Linking, Modal, TextInput } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
 import { useAppStore } from '../store';
 import { useTheme } from '../theme';
+import { supabase } from '../supabase';
 
 // Enable layout animation on Android
 if (Platform.OS === 'android' && UIManager.setLayoutAnimationEnabledExperimental) {
@@ -20,6 +21,50 @@ export default function SettingsView() {
   const { currentUser, logout } = store;
 
   const [expandedFAQIdx, setExpandedFAQIdx] = useState<number | null>(null);
+  const [devTaps, setDevTaps] = useState(0);
+  const [showDevMenu, setShowDevMenu] = useState(false);
+
+  // Deletion Modal State
+  const [showDeletionModal, setShowDeletionModal] = useState(false);
+  const [deletionReason, setDeletionReason] = useState<string>('');
+  const [deletionComment, setDeletionComment] = useState<string>('');
+  const [isSubmittingDeletion, setIsSubmittingDeletion] = useState(false);
+
+  const deletionReasons = [
+    'Found Partner',
+    'Privacy Concerns',
+    'Too Many Notifications',
+    'Not Useful',
+    'Other'
+  ];
+
+  const handleDeletionSubmit = async () => {
+    if (!deletionReason) {
+      store.triggerToast("Please select a reason.");
+      return;
+    }
+    if (!sUser) return;
+
+    setIsSubmittingDeletion(true);
+    try {
+      const { error } = await supabase.from('account_deletion_requests').insert({
+        user_id: sUser.id,
+        reason: deletionReason,
+        comment: deletionComment
+      });
+
+      if (error) throw error;
+
+      store.triggerToast("Deletion request submitted. We will process it shortly.");
+      setShowDeletionModal(false);
+      setDeletionReason('');
+      setDeletionComment('');
+    } catch (err: any) {
+      store.triggerToast(err.message || "Failed to submit request.");
+    } finally {
+      setIsSubmittingDeletion(false);
+    }
+  };
 
   const toggleFAQ = (idx: number) => {
     LayoutAnimation.configureNext(LayoutAnimation.Presets.easeInEaseOut);
@@ -92,6 +137,55 @@ export default function SettingsView() {
 
   return (
     <View style={s.container}>
+      {/* Deletion Request Modal */}
+      <Modal visible={showDeletionModal} transparent animationType="slide" onRequestClose={() => setShowDeletionModal(false)}>
+        <View style={s.modalOverlay}>
+          <View style={s.modalContent}>
+            <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', marginBottom: 16 }}>
+              <Text style={s.modalTitle}>Request Account Deletion</Text>
+              <TouchableOpacity onPress={() => setShowDeletionModal(false)}>
+                <Ionicons name="close" size={24} color={colors.onSurfaceVariant} />
+              </TouchableOpacity>
+            </View>
+
+            <Text style={s.modalSub}>
+              Please select a reason for your request. This will completely wipe your profile, photos, matches, and messages.
+            </Text>
+
+            <View style={{ marginBottom: 16 }}>
+              {deletionReasons.map(reason => (
+                <TouchableOpacity 
+                  key={reason} 
+                  onPress={() => setDeletionReason(reason)}
+                  style={[s.reasonBtn, deletionReason === reason && s.reasonBtnActive]}
+                >
+                  <Text style={[s.reasonBtnText, deletionReason === reason && s.reasonBtnTextActive]}>{reason}</Text>
+                  {deletionReason === reason && <Ionicons name="checkmark-circle" size={16} color={colors.primary} />}
+                </TouchableOpacity>
+              ))}
+            </View>
+
+            <TextInput
+              style={s.commentInput}
+              placeholder="Additional comments (optional)"
+              placeholderTextColor={colors.onSurfaceVariant}
+              value={deletionComment}
+              onChangeText={setDeletionComment}
+              multiline
+              maxLength={200}
+            />
+
+            <TouchableOpacity 
+              onPress={handleDeletionSubmit} 
+              disabled={isSubmittingDeletion}
+              style={[s.submitBtn, (!deletionReason || isSubmittingDeletion) && { opacity: 0.5 }]}
+            >
+              <Text style={s.submitBtnText}>{isSubmittingDeletion ? 'SUBMITTING...' : 'SUBMIT REQUEST'}</Text>
+            </TouchableOpacity>
+          </View>
+        </View>
+      </Modal>
+
       <ScrollView contentContainerStyle={s.scrollContent}>
         
         {/* Header Title */}
@@ -118,24 +212,48 @@ export default function SettingsView() {
           </View>
         </View>
 
-        {/* 2. Theme Toggle Card */}
-        <View style={s.cardRow}>
-          <View style={s.cardRowLeft}>
+        {/* 2. Theme Selection Card */}
+        <View style={s.card}>
+          <View style={{ flexDirection: 'row', alignItems: 'center', marginBottom: 16 }}>
             <View style={s.iconBox}>
-              <Ionicons name={store.theme === 'dark' ? "moon" : "sunny"} size={20} color={colors.primary} />
+              <Ionicons name="color-palette" size={20} color={colors.primary} />
             </View>
             <View>
               <Text style={s.cardTitle}>Interface Theme</Text>
-              <Text style={s.cardSubtitle}>Switch between Light and Dark mode</Text>
+              <Text style={s.cardSubtitle}>Customize your app experience</Text>
             </View>
           </View>
-          
-          <Switch 
-            value={store.theme === 'dark'} 
-            onValueChange={store.toggleTheme} 
-            trackColor={{ false: 'rgba(0,0,0,0.1)', true: colors.primaryContainer }}
-            thumbColor={store.theme === 'dark' ? colors.primary : colors.white}
-          />
+
+          <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 12, justifyContent: 'space-between' }}>
+            {[
+              { id: 'light', name: 'Light', color: '#f3f4f6' },
+              { id: 'dark', name: 'Dark', color: '#1a1a1c' },
+              { id: 'royalGold', name: 'Royal Gold', color: '#FFD700', premium: true },
+              { id: 'midnightBlue', name: 'Midnight', color: '#3b82f6', premium: true },
+              { id: 'emeraldGreen', name: 'Emerald', color: '#10b981', premium: true },
+              { id: 'platinumSilver', name: 'Platinum', color: '#e5e7eb', premium: true },
+            ].map(themeOpt => (
+              <TouchableOpacity 
+                key={themeOpt.id}
+                onPress={() => {
+                  if (themeOpt.premium && (store.currentUser?.premiumPlanType === 'free')) {
+                    store.triggerToast(`${themeOpt.name} is a Premium theme!`);
+                    store.setActiveView('premium');
+                    return;
+                  }
+                  store.setTheme(themeOpt.id as any);
+                }}
+                style={[
+                  { padding: 12, borderRadius: 12, borderWidth: 2, borderColor: store.theme === themeOpt.id ? colors.primary : colors.border, width: '48%', alignItems: 'center' },
+                  themeOpt.premium && { backgroundColor: 'rgba(255,215,0,0.05)' }
+                ]}
+              >
+                <View style={{ width: 24, height: 24, borderRadius: 12, backgroundColor: themeOpt.color, marginBottom: 8, borderWidth: 1, borderColor: 'rgba(0,0,0,0.2)' }} />
+                <Text style={{ color: colors.white, fontWeight: '600', fontSize: 12 }}>{themeOpt.name}</Text>
+                {themeOpt.premium && <Ionicons name="star" size={10} color="#FFD700" style={{ position: 'absolute', top: 8, right: 8 }} />}
+              </TouchableOpacity>
+            ))}
+          </View>
         </View>
 
         {/* 3. KYC Status Card */}
@@ -224,12 +342,14 @@ export default function SettingsView() {
           </View>
 
           <View style={{ flexDirection: 'row', gap: 12 }}>
-            <TouchableOpacity onPress={() => store.triggerToast("Support ticket registered. We'll email you shortly.")} style={s.actionBox}>
+            <TouchableOpacity onPress={() => {
+              Linking.openURL('mailto:support@hook.koncs.com?subject=Hook%20Support%20Request');
+            }} style={s.actionBox}>
               <Ionicons name="mail" size={24} color={colors.primary} style={{ marginBottom: 8 }} />
-              <Text style={s.actionBoxText}>Email Support</Text>
+              <Text style={s.actionBoxText}>Contact Support</Text>
             </TouchableOpacity>
 
-            <TouchableOpacity onPress={() => store.triggerToast("Feedback registered. Thank you!")} style={s.actionBox}>
+            <TouchableOpacity onPress={() => store.setActiveView('feedback')} style={s.actionBox}>
               <Ionicons name="chatbubbles" size={24} color={colors.primary} style={{ marginBottom: 8 }} />
               <Text style={s.actionBoxText}>Send Feedback</Text>
             </TouchableOpacity>
@@ -246,16 +366,41 @@ export default function SettingsView() {
             <Text style={s.legalText}>Review Terms of Service</Text>
             <Ionicons name="chevron-forward" size={16} color={colors.onSurfaceVariant} />
           </TouchableOpacity>
-          <TouchableOpacity onPress={() => store.triggerToast("Data Purge Request logged under GDPR/DPDP rules. Admin will contact you.")} style={[s.legalRow, { borderBottomWidth: 0, marginTop: 8 }]}>
+          <TouchableOpacity onPress={() => setShowDeletionModal(true)} style={[s.legalRow, { borderBottomWidth: 0, marginTop: 8 }]}>
             <Text style={s.legalTextDanger}>Request Complete Data Purge (GDPR)</Text>
             <Ionicons name="trash" size={16} color={colors.error} />
           </TouchableOpacity>
         </View>
 
         {/* 8. Version Details */}
-        <View style={s.versionWrap}>
+        <TouchableOpacity 
+          activeOpacity={1}
+          onPress={() => {
+            const newTaps = devTaps + 1;
+            setDevTaps(newTaps);
+            if (newTaps >= 5) {
+              setShowDevMenu(true);
+              store.triggerToast("Developer tools unlocked");
+            }
+          }}
+          style={s.versionWrap}
+        >
           <Text style={s.versionText}>Hook Matchmaking • v1.0.0 (Build 240)</Text>
-        </View>
+        </TouchableOpacity>
+
+        {/* 8.5 Developer Menu (Hidden) */}
+        {showDevMenu && (
+          <View style={s.card}>
+            <View style={{ flexDirection: 'row', alignItems: 'center', marginBottom: 16 }}>
+              <Ionicons name="bug" size={16} color={colors.primary} style={{ marginRight: 8 }} />
+              <Text style={s.sectionTitle}>DEVELOPER TOOLS</Text>
+            </View>
+            <TouchableOpacity onPress={store.clearSwipes} style={[s.logoutBtn, { borderColor: colors.primary, backgroundColor: 'rgba(255, 126, 95, 0.1)', marginBottom: 0 }]}>
+              <Ionicons name="refresh" size={20} color={colors.primary} style={{ marginRight: 8 }} />
+              <Text style={[s.logoutBtnText, { color: colors.primary }]}>CLEAR SWIPES & RESET FEED</Text>
+            </TouchableOpacity>
+          </View>
+        )}
 
         {/* 9. Logout */}
         <TouchableOpacity onPress={logout} style={s.logoutBtn}>
@@ -312,4 +457,16 @@ const useStyles = (colors: any) => StyleSheet.create({
   versionText: { fontSize: 10, color: 'rgba(160,160,160,0.4)', fontWeight: '700', letterSpacing: 2 },
   logoutBtn: { backgroundColor: 'rgba(255,100,100,0.2)', borderWidth: 1, borderColor: 'rgba(255,100,100,0.3)', paddingVertical: 16, borderRadius: 16, flexDirection: 'row', alignItems: 'center', justifyContent: 'center', marginBottom: 16 },
   logoutBtnText: { color: colors.error, fontWeight: '900', fontSize: 12, letterSpacing: 1 },
+  // Deletion Modal
+  modalOverlay: { flex: 1, backgroundColor: 'rgba(0,0,0,0.6)', justifyContent: 'flex-end' },
+  modalContent: { backgroundColor: colors.surfaceContainer, borderTopLeftRadius: 24, borderTopRightRadius: 24, padding: 24, paddingBottom: 40 },
+  modalTitle: { fontSize: 18, fontWeight: '900', color: colors.white },
+  modalSub: { fontSize: 12, color: colors.onSurfaceVariant, marginBottom: 24, lineHeight: 18 },
+  reasonBtn: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', padding: 16, borderRadius: 12, borderWidth: 1, borderColor: colors.borderLight, marginBottom: 8 },
+  reasonBtnActive: { borderColor: colors.primary, backgroundColor: colors.primaryContainer },
+  reasonBtnText: { fontSize: 12, fontWeight: '600', color: colors.onSurfaceVariant },
+  reasonBtnTextActive: { color: colors.primary },
+  commentInput: { backgroundColor: colors.surface, borderWidth: 1, borderColor: colors.borderLight, borderRadius: 12, padding: 16, color: colors.white, height: 100, textAlignVertical: 'top', marginBottom: 24 },
+  submitBtn: { backgroundColor: colors.error, padding: 16, borderRadius: 16, alignItems: 'center' },
+  submitBtnText: { color: colors.white, fontWeight: '900', fontSize: 12, letterSpacing: 1 },
 });

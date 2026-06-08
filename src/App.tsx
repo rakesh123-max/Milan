@@ -15,6 +15,8 @@ import AdminConsole from './components/AdminConsole';
 import PrivacyPolicyView from './components/PrivacyPolicyView';
 import TermsOfServiceView from './components/TermsOfServiceView';
 import SettingsView from './components/SettingsView';
+import MatchFoundModal from './components/MatchFoundModal';
+import CheckoutView from './components/CheckoutView';
 
 export default function App() {
   const store = useAppStore();
@@ -140,6 +142,12 @@ export default function App() {
             />
           </div>
         );
+      case 'checkout':
+        return (
+          <div className="py-6 px-4 w-full h-full">
+            <CheckoutView />
+          </div>
+        );
       case 'profileDetail':
         if (!selectedProfile) return null;
         return (
@@ -210,10 +218,12 @@ export default function App() {
               {/* Fake red dot for notifications */}
               <span className="absolute top-2 right-2 w-2 h-2 bg-error rounded-full border border-surface"></span>
             </button>
-            <button onClick={() => setActiveView('premium')} className="bg-gradient-to-r from-primary to-secondary px-4 py-1.5 rounded-full text-on-primary-fixed text-[11px] font-bold uppercase tracking-widest shadow-md shadow-primary/20 btn-haptic flex items-center gap-1">
-              <span className="material-symbols-outlined text-[14px] material-icons-filled">workspace_premium</span>
-              Premium
-            </button>
+            {(!currentUser?.premiumPlanType || currentUser?.premiumPlanType === 'free') && (
+              <button onClick={() => setActiveView('premium')} className="bg-gradient-to-r from-primary to-secondary px-4 py-1.5 rounded-full text-on-primary-fixed text-[11px] font-bold uppercase tracking-widest shadow-md shadow-primary/20 btn-haptic flex items-center gap-1">
+                <span className="material-symbols-outlined text-[14px] material-icons-filled">workspace_premium</span>
+                Premium
+              </button>
+            )}
           </div>
         </header>
       )}
@@ -246,6 +256,21 @@ export default function App() {
 
       {/* Admin Console Modal */}
       {showAdmin && <AdminConsole onClose={() => setShowAdmin(false)} />}
+
+      {/* Match Found Modal */}
+      {store.matchModalUser && (
+        <MatchFoundModal 
+          currentUser={store.currentUser}
+          matchedUser={store.matchModalUser.user}
+          isSuperMatch={store.matchModalUser.isSuperMatch}
+          onClose={() => store.setMatchModalUser(null)}
+          onStartChat={() => {
+            store.setActiveChatProfile(store.matchModalUser.user);
+            store.setMatchModalUser(null);
+            setActiveView('chat');
+          }}
+        />
+      )}
 
       {/* Global Toast Notification System */}
       <AnimatePresence>

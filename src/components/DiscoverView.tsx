@@ -3,15 +3,17 @@ import {
   View, 
   Text, 
   TouchableOpacity, 
-  Image, 
   Animated, 
   PanResponder, 
   Dimensions, 
   Modal, 
   ScrollView,
-  StyleSheet 
+  StyleSheet,
+  TextInput
 } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
+import { BlurView } from 'expo-blur';
+import { Image } from 'expo-image';
 import { UserProfile } from '../types';
 import { useAppStore } from '../store';
 import { LinearGradient } from 'expo-linear-gradient';
@@ -23,9 +25,9 @@ const SWIPE_THRESHOLD = 120;
 interface DiscoverViewProps {
   profiles: UserProfile[];
   onSelectProfile: (profile: UserProfile) => void;
-  onLike: (profile: UserProfile) => void;
+  onLike: (profile: UserProfile, isSuperLike?: boolean) => Promise<boolean> | void;
   onDislike: (profile: UserProfile) => void;
-  onSuperLike: (profile: UserProfile) => void;
+  onSuperLike: (profile: UserProfile, message?: string) => Promise<boolean> | void;
 }
 
 export default function DiscoverView({
@@ -48,9 +50,35 @@ export default function DiscoverView({
   const [showFilterModal, setShowFilterModal] = useState(false);
   const [currentPhotoIndex, setCurrentPhotoIndex] = useState(0);
   const [showKycLock, setShowKycLock] = useState(false);
+  const [isSuperStarAnimating, setIsSuperStarAnimating] = useState(false);
+  const [showSuperLikeMessageModal, setShowSuperLikeMessageModal] = useState(false);
+  const [superLikeMessageText, setSuperLikeMessageText] = useState('');
+  const [preloadedImages, setPreloadedImages] = useState<Map<string, string[]>>(new Map());
+  
+  const superStarScale = useRef(new Animated.Value(0)).current;
+  const superStarOpacity = useRef(new Animated.Value(0)).current;
 
   const isVerified = store.currentUser?.verificationStatus === 'approved';
   const activeProfile = profiles[currentIndex] || null;
+
+  // Dynamic Limits Calculation
+  const today = new Date().toISOString().split('T')[0];
+  const isFree = store.currentUser?.premiumPlanType === 'free';
+  
+  let likesRemaining = '∞';
+  if (isFree) {
+    const likesToday = store.currentUser?.lastLikeDate === today ? (store.currentUser?.likesToday || 0) : 0;
+    likesRemaining = Math.max(0, 10 - likesToday).toString();
+  }
+
+  let starsRemaining = '0';
+  const starBalance = store.currentUser?.starBalance || 0;
+  const starsToday = store.currentUser?.lastStarDate === today ? (store.currentUser?.starsToday || 0) : 0;
+  if (starBalance > 0) {
+    starsRemaining = starBalance.toString();
+  } else if (isFree) {
+    starsRemaining = Math.max(0, 1 - starsToday).toString();
+  }
 
   const pan = useRef(new Animated.ValueXY()).current;
   
@@ -93,43 +121,139 @@ export default function DiscoverView({
     Animated.timing(pan, {
       toValue,
       duration: 250,
-      useNativeDriver: false
+      useNativeDriver: true
     }).start(() => advanceProfile());
   };
 
   const triggerLike = () => {
     if (!isVerified) return setShowKycLock(true);
+    
+    // Optimistic Limit Check
+    if (isFree && (store.currentUser?.lastLikeDate === today ? (store.currentUser?.likesToday || 0) : 0) >= 10) {
+      store.triggerToast('Out of Likes! Upgrade to Premium.');
+      store.setActiveView('premium');
+      Animated.spring(pan, { toValue: { x: 0, y: 0 }, friction: 4, useNativeDriver: true }).start();
+      return;
+    }
+
     if (activeProfile) {
-      onLike(activeProfile);
+      // Swipe UI instantly
       forceSwipe('right');
+      // Sync in background
+      onLike(activeProfile);
     }
   };
 
   const triggerDislike = () => {
     if (!isVerified) return setShowKycLock(true);
     if (activeProfile) {
-      onDislike(activeProfile);
       forceSwipe('left');
+      onDislike(activeProfile);
     }
   };
 
   const triggerSuperLike = () => {
     if (!isVerified) return setShowKycLock(true);
+    
+    // Optimistic Limit Check
+    const currentStars = store.currentUser?.starBalance || 0;
+    const starsToday = store.currentUser?.lastStarDate === today ? (store.currentUser?.starsToday || 0) : 0;
+    
+    if (currentStars <= 0 && isFree && starsToday >= 1) {
+      store.triggerToast('Out of Stars! Upgrade to Premium.');
+      store.setActiveView('premium');
+      Animated.spring(pan, { toValue: { x: 0, y: 0 }, friction: 4, useNativeDriver: true }).start();
+      return;
+    }
+
     if (activeProfile) {
-      onSuperLike(activeProfile);
-      forceSwipe('up');
+      // Instead of instantly swiping, open the message modal
+      setSuperLikeMessageText('');
+      setShowSuperLikeMessageModal(true);
+      // Reset pan in case they dragged it
+      Animated.spring(pan, { toValue: { x: 0, y: 0 }, friction: 4, useNativeDriver: true }).start();
+    }
+  };
+
+  const confirmSuperLike = () => {
+    if (!activeProfile) return;
+    
+    setShowSuperLikeMessageModal(false);
+
+    const currentStars = store.currentUser?.starBalance || 0;
+    if (currentStars > 0) {
+      useAppStore.setState(s => ({
+        currentUser: { ...s.currentUser!, starBalance: currentStars - 1 }
+      }));
+    }
+
+    forceSwipe('up');
+    onSuperLike(activeProfile, superLikeMessageText.trim());
+
+    setIsSuperStarAnimating(true);
+    Animated.sequence([
+      Animated.parallel([
+        Animated.spring(superStarScale, { toValue: 1, friction: 5, tension: 80, useNativeDriver: true }),
+        Animated.timing(superStarOpacity, { toValue: 1, duration: 200, useNativeDriver: true })
+      ]),
+      Animated.delay(700),
+      Animated.parallel([
+        Animated.timing(superStarScale, { toValue: 3, duration: 300, useNativeDriver: true }),
+        Animated.timing(superStarOpacity, { toValue: 0, duration: 300, useNativeDriver: true })
+      ])
+    ]).start(() => {
+      setIsSuperStarAnimating(false);
+      superStarScale.setValue(0);
+    });
+  };
+
+  const handleRewind = async () => {
+    if (store.currentUser?.premiumPlanType === 'free') {
+      store.triggerToast('Rewind is a Premium feature.');
+      store.setActiveView('premium');
+      return;
+    }
+    
+    const restoredUserId = await store.rewindSwipe();
+    
+    if (restoredUserId && currentIndex > 0) {
+      // Check if the previous profile in our local array is the restored user
+      if (profiles[currentIndex - 1]?.id === restoredUserId) {
+        // Set pan off-screen left (since it was a dislike)
+        pan.setValue({ x: -SCREEN_WIDTH - 100, y: 0 });
+        setCurrentIndex(currentIndex - 1);
+        setCurrentPhotoIndex(0);
+        // Animate them sliding back to center
+        Animated.spring(pan, {
+          toValue: { x: 0, y: 0 },
+          friction: 6,
+          tension: 40,
+          useNativeDriver: true
+        }).start();
+        return;
+      }
+    }
+    
+    // If not in local array or currentIndex === 0, refetch to reset feed
+    if (restoredUserId) {
+      setCurrentIndex(0);
+      setCurrentPhotoIndex(0);
+      store.fetchDiscoverProfiles();
     }
   };
 
   const panResponder = useRef(
     PanResponder.create({
-      onStartShouldSetPanResponder: () => true,
+      onStartShouldSetPanResponder: () => false,
+      onMoveShouldSetPanResponder: (_, gesture) => {
+        return Math.abs(gesture.dx) > 5 || Math.abs(gesture.dy) > 5;
+      },
       onPanResponderMove: (_, gesture) => {
         pan.setValue({ x: gesture.dx, y: gesture.dy });
       },
       onPanResponderRelease: (_, gesture) => {
         if (!isVerified) {
-          Animated.spring(pan, { toValue: { x: 0, y: 0 }, useNativeDriver: false }).start();
+          Animated.spring(pan, { toValue: { x: 0, y: 0 }, useNativeDriver: true }).start();
           setShowKycLock(true);
           return;
         }
@@ -144,28 +268,54 @@ export default function DiscoverView({
           Animated.spring(pan, {
             toValue: { x: 0, y: 0 },
             friction: 4,
-            useNativeDriver: false
+            useNativeDriver: true
           }).start();
         }
       }
     })
   ).current;
 
-  const tapToChangePhoto = (e: any) => {
-    if (!activeProfile) return;
-    const photos = activeProfile.photos && activeProfile.photos.length > 0 ? activeProfile.photos : [activeProfile.imageUrl];
-    const isRightHalf = e.nativeEvent.locationX > SCREEN_WIDTH / 2;
-
-    if (isRightHalf) {
-      if (currentPhotoIndex < photos.length - 1) setCurrentPhotoIndex(p => p + 1);
-    } else {
-      if (currentPhotoIndex > 0) setCurrentPhotoIndex(p => p - 1);
-    }
-  };
-
   const getPhotos = (profile: UserProfile | null) => {
     if (!profile) return [];
     return profile.photos && profile.photos.length > 0 ? profile.photos : [profile.imageUrl];
+  };
+
+  // Preload images for smooth navigation
+  const preloadImages = (profile: UserProfile) => {
+    if (!profile) return;
+    const photos = getPhotos(profile);
+    if (preloadedImages.has(profile.id)) return; // Already preloaded
+    
+    // Cache preloaded state (actual image loading happens in Image component)
+    setPreloadedImages(prev => new Map(prev).set(profile.id, photos));
+  };
+
+  // Preload images when active profile changes
+  useEffect(() => {
+    if (activeProfile) {
+      preloadImages(activeProfile);
+    }
+  }, [activeProfile?.id]);
+
+  const tapToChangePhoto = (e: any) => {
+    if (!activeProfile) return;
+    const photos = getPhotos(activeProfile);
+    if (photos.length === 0) return;
+    
+    const isRightHalf = e.nativeEvent.locationX > SCREEN_WIDTH / 2;
+
+    if (isRightHalf) {
+      // Tap right side: next photo with infinite loop
+      setCurrentPhotoIndex(p => (p + 1) % photos.length);
+    } else {
+      // Tap left side: previous photo with infinite loop
+      setCurrentPhotoIndex(p => (p - 1 + photos.length) % photos.length);
+    }
+  };
+
+  // Allow progress bar clicks to jump to specific photo
+  const onProgressBarTap = (index: number) => {
+    setCurrentPhotoIndex(index);
   };
 
   const renderCards = () => {
@@ -242,25 +392,50 @@ export default function DiscoverView({
             </>
           )}
 
-          {/* Photo Pagination Dots */}
+          {/* Photo Progress Bar Indicator */}
           {photos.length > 1 && (
-            <View style={s.dotRow}>
+            <View style={s.progressBarContainer}>
               {photos.map((_, idx) => (
-                <View key={idx} style={[s.dot, idx === (isTop ? currentPhotoIndex : 0) ? s.dotActive : s.dotInactive]} />
+                <TouchableOpacity
+                  key={idx}
+                  onPress={() => onProgressBarTap(idx)}
+                  activeOpacity={0.7}
+                  style={[
+                    s.progressBarSegment,
+                    idx === (isTop ? currentPhotoIndex : 0) && s.progressBarSegmentActive,
+                  ]}
+                />
               ))}
             </View>
           )}
 
-          {/* Touchable overlay */}
-          {isTop && (
-            <TouchableOpacity 
-              activeOpacity={1} 
-              onPress={tapToChangePhoto} 
-              style={StyleSheet.absoluteFillObject} 
-            />
-          )}
+          <Image source={{ uri: photoSrc }} style={s.cardImage} contentFit="cover" transition={200} cachePolicy="memory-disk" />
 
-          <Image source={{ uri: photoSrc }} style={s.cardImage} />
+          {/* Crush Banner & Message */}
+          {profile.hasSuperLikedMe && (
+            <View style={{ position: 'absolute', top: 20, left: 0, right: 0, zIndex: 10, alignItems: 'center' }}>
+              <LinearGradient
+                colors={['#FFD700', '#FFA500']}
+                start={{ x: 0, y: 0 }}
+                end={{ x: 1, y: 0 }}
+                style={s.crushBanner}
+              >
+                <Ionicons name="sparkles" size={16} color="#000" style={{ marginRight: 6 }} />
+                <Text style={s.crushBannerText}>Sent you a Priority Star!</Text>
+              </LinearGradient>
+              
+              {profile.superLikeMessage && (
+                <BlurView intensity={60} tint="dark" style={{ marginTop: 8, padding: 16, borderRadius: 12, borderWidth: 1, borderColor: 'rgba(255, 215, 0, 0.4)', width: '90%' }}>
+                  <View style={{ flexDirection: 'row', alignItems: 'flex-start' }}>
+                    <Ionicons name="chatbubble-ellipses" size={20} color="#FFD700" style={{ marginRight: 8, marginTop: 2 }} />
+                    <Text style={{ color: colors.staticWhite, fontSize: 16, fontWeight: '500', flex: 1, fontStyle: 'italic' }}>
+                      "{profile.superLikeMessage}"
+                    </Text>
+                  </View>
+                </BlurView>
+              )}
+            </View>
+          )}
 
           {/* Gradient */}
           <LinearGradient
@@ -271,12 +446,20 @@ export default function DiscoverView({
               <View>
                 <View style={s.nameRow}>
                   <Text style={s.cardName}>
-                    {profile.name.split(' ')[0]}, {profile.age}
+                    {(profile.name || '').split(' ')[0]}, {profile.age}
                   </Text>
-                  {profile.isVerified && <Ionicons name="checkmark-circle" size={24} color={colors.primary} />}
+                  {profile.isVerified && <Ionicons name="checkmark-circle" size={24} color={colors.primary} style={{ marginLeft: 4 }} />}
                 </View>
+                {profile.premiumPlanType && profile.premiumPlanType !== 'free' && (
+                  <View style={{ backgroundColor: 'rgba(255, 215, 0, 0.2)', alignSelf: 'flex-start', paddingHorizontal: 6, paddingVertical: 2, borderRadius: 6, marginTop: 2, marginBottom: 4, borderWidth: 1, borderColor: '#FFD700', flexDirection: 'row', alignItems: 'center' }}>
+                    <Ionicons name="star" size={8} color="#FFD700" />
+                    <Text style={{ fontSize: 8, fontWeight: '800', color: '#FFD700', marginLeft: 4, letterSpacing: 1 }}>
+                      {profile.premiumPlanType.toUpperCase()}
+                    </Text>
+                  </View>
+                )}
                 <Text style={s.cardOccupation}>
-                  {profile.occupation} • {profile.city}
+                  {profile.occupation} . {profile.city}
                 </Text>
               </View>
 
@@ -293,11 +476,20 @@ export default function DiscoverView({
             </View>
           </LinearGradient>
 
+          {/* Touchable overlay for photo cycling MUST be above image/gradient but below infoBtn */}
+          {isTop && (
+            <TouchableOpacity 
+              activeOpacity={1} 
+              onPress={tapToChangePhoto} 
+              style={[StyleSheet.absoluteFillObject, { zIndex: 1 }]} 
+            />
+          )}
+
           {/* Info Button */}
           {isTop && (
             <TouchableOpacity
               onPress={() => onSelectProfile(profile)}
-              style={s.infoBtn}
+              style={[s.infoBtn, { zIndex: 10 }]}
             >
               <Ionicons name="information" size={24} color={colors.staticWhite} />
             </TouchableOpacity>
@@ -339,6 +531,15 @@ export default function DiscoverView({
 
       {/* Bottom Action Bar */}
       <View style={s.actionBar}>
+        <TouchableOpacity style={s.actionBtnSmall} onPress={handleRewind}>
+          <Ionicons name="refresh" size={28} color={colors.tertiary} />
+          {store.currentUser?.premiumPlanType === 'free' && (
+            <View style={{ position: 'absolute', top: 0, left: 0, right: 0, bottom: 0, backgroundColor: 'rgba(0,0,0,0.6)', borderRadius: 28, alignItems: 'center', justifyContent: 'center' }}>
+              <Ionicons name="lock-closed" size={16} color={colors.white} />
+            </View>
+          )}
+        </TouchableOpacity>
+
         <TouchableOpacity 
           onPress={() => {
             if(activeProfile) {
@@ -362,6 +563,9 @@ export default function DiscoverView({
           style={s.actionBtnSmall}
         >
           <Ionicons name="star" size={28} color={colors.warning} />
+          <View style={s.badgeOverlay}>
+            <Text style={s.badgeText}>{starsRemaining}</Text>
+          </View>
         </TouchableOpacity>
         <TouchableOpacity 
           onPress={() => {
@@ -374,6 +578,27 @@ export default function DiscoverView({
           style={s.actionBtnLarge}
         >
           <Ionicons name="heart" size={32} color={colors.primary} />
+          {isFree && (
+            <View style={[s.badgeOverlay, { backgroundColor: colors.primary }]}>
+              <Text style={s.badgeText}>{likesRemaining}</Text>
+            </View>
+          )}
+        </TouchableOpacity>
+
+        <TouchableOpacity style={s.actionBtnSmall} onPress={() => {
+          if (store.currentUser?.premiumPlanType === 'free') {
+            store.triggerToast('Boost is a Premium feature.');
+            store.setActiveView('premium');
+            return;
+          }
+          store.activateBoost();
+        }}>
+          <Ionicons name="flash" size={28} color="#A855F7" />
+          {store.currentUser?.premiumPlanType === 'free' && (
+            <View style={{ position: 'absolute', top: 0, left: 0, right: 0, bottom: 0, backgroundColor: 'rgba(0,0,0,0.6)', borderRadius: 28, alignItems: 'center', justifyContent: 'center' }}>
+              <Ionicons name="lock-closed" size={16} color={colors.white} />
+            </View>
+          )}
         </TouchableOpacity>
       </View>
 
@@ -396,42 +621,6 @@ export default function DiscoverView({
         </View>
       </Modal>
 
-      {/* Match Modal */}
-      <Modal visible={!!store.matchModalUser} transparent animationType="fade">
-        {store.matchModalUser && (
-          <View style={s.matchOverlay}>
-            <Text style={s.matchTitle}>It's a Match!</Text>
-            
-            <View style={s.matchAvatars}>
-              <Image source={{ uri: store.currentUser?.imageUrl }} style={s.matchAvatar} />
-              <View style={s.matchHeartCircle}>
-                <Ionicons name="heart" size={24} color={colors.primary} />
-              </View>
-              <Image source={{ uri: store.matchModalUser.photos?.[0] || store.matchModalUser.imageUrl }} style={[s.matchAvatar, { borderColor: colors.primary, marginLeft: -20 }]} />
-            </View>
-
-            <Text style={s.matchSubtitle}>
-              You and {store.matchModalUser.name.split(' ')[0]} have liked each other!
-            </Text>
-
-            <TouchableOpacity 
-              onPress={() => {
-                store.setActiveChatProfile(store.matchModalUser);
-                store.setMatchModalUser(null);
-                store.setActiveView('chat');
-              }}
-              style={s.matchSendBtn}
-            >
-              <Text style={s.matchSendBtnText}>SEND MESSAGE</Text>
-            </TouchableOpacity>
-            
-            <TouchableOpacity onPress={() => store.setMatchModalUser(null)} style={s.matchKeepBtn}>
-              <Text style={s.matchKeepBtnText}>KEEP SWIPING</Text>
-            </TouchableOpacity>
-          </View>
-        )}
-      </Modal>
-
       {/* Filter Modal */}
       <Modal visible={showFilterModal} transparent animationType="slide">
         <View style={s.filterModalOverlay}>
@@ -444,15 +633,50 @@ export default function DiscoverView({
             </View>
             
             <View style={{ marginBottom: 24 }}>
+              <Text style={s.filterLabel}>LOCATION (CITY)</Text>
+              {store.currentUser?.premiumPlanType && store.currentUser.premiumPlanType !== 'free' ? (
+                <TextInput
+                  value={discoverFilters.city !== 'All' ? discoverFilters.city : ''}
+                  onChangeText={(t) => setDiscoverFilters({ city: t || 'All' })}
+                  placeholder="e.g. Mumbai (leave empty for All)"
+                  placeholderTextColor={colors.onSurfaceVariant}
+                  style={s.input}
+                />
+              ) : (
+                <TouchableOpacity style={s.lockedFilterBtn} onPress={() => { setShowFilterModal(false); store.setActiveView('premium'); }}>
+                  <Ionicons name="lock-closed" size={18} color={colors.warning} style={{ marginRight: 8 }} />
+                  <Text style={s.lockedFilterText}>Unlock Location Filter (Premium)</Text>
+                </TouchableOpacity>
+              )}
+            </View>
+
+            <View style={{ marginBottom: 24 }}>
               <Text style={s.filterLabel}>AGE RANGE</Text>
+              
               <View style={s.filterAgeRow}>
-                <TouchableOpacity onPress={() => setDiscoverFilters({ ageMin: Math.max(18, discoverFilters.ageMin - 1) })}>
-                  <Ionicons name="remove-circle" size={24} color={colors.primary} />
-                </TouchableOpacity>
-                <Text style={s.filterAgeText}>{discoverFilters.ageMin} - {discoverFilters.ageMax}</Text>
-                <TouchableOpacity onPress={() => setDiscoverFilters({ ageMax: Math.min(80, discoverFilters.ageMax + 1) })}>
-                  <Ionicons name="add-circle" size={24} color={colors.primary} />
-                </TouchableOpacity>
+                <View style={s.ageSelectorGroup}>
+                  <Text style={s.ageSelectorLabel}>Min: {discoverFilters.ageMin}</Text>
+                  <View style={s.ageSelectorButtons}>
+                    <TouchableOpacity onPress={() => setDiscoverFilters({ ageMin: Math.max(18, discoverFilters.ageMin - 1) })}>
+                      <Ionicons name="remove-circle" size={28} color={colors.primary} />
+                    </TouchableOpacity>
+                    <TouchableOpacity onPress={() => setDiscoverFilters({ ageMin: Math.min(discoverFilters.ageMax - 1, discoverFilters.ageMin + 1) })}>
+                      <Ionicons name="add-circle" size={28} color={colors.primary} />
+                    </TouchableOpacity>
+                  </View>
+                </View>
+
+                <View style={s.ageSelectorGroup}>
+                  <Text style={s.ageSelectorLabel}>Max: {discoverFilters.ageMax}</Text>
+                  <View style={s.ageSelectorButtons}>
+                    <TouchableOpacity onPress={() => setDiscoverFilters({ ageMax: Math.max(discoverFilters.ageMin + 1, discoverFilters.ageMax - 1) })}>
+                      <Ionicons name="remove-circle" size={28} color={colors.primary} />
+                    </TouchableOpacity>
+                    <TouchableOpacity onPress={() => setDiscoverFilters({ ageMax: Math.min(80, discoverFilters.ageMax + 1) })}>
+                      <Ionicons name="add-circle" size={28} color={colors.primary} />
+                    </TouchableOpacity>
+                  </View>
+                </View>
               </View>
             </View>
 
@@ -477,17 +701,95 @@ export default function DiscoverView({
         </View>
       </Modal>
 
+      {/* Super Like Message Modal */}
+      <Modal visible={showSuperLikeMessageModal} transparent animationType="slide">
+        <View style={s.modalOverlayMessage}>
+          <BlurView intensity={30} tint="dark" style={StyleSheet.absoluteFillObject} />
+          <View style={s.modalContentMessage}>
+            <View style={s.modalHeaderMessage}>
+              <Text style={s.modalTitleMessage}>Attach a Message</Text>
+              <TouchableOpacity onPress={() => setShowSuperLikeMessageModal(false)}>
+                <Ionicons name="close" size={24} color={colors.onSurface} />
+              </TouchableOpacity>
+            </View>
+            <Text style={{ color: colors.onSurfaceVariant, marginBottom: 16 }}>
+              Stand out! Print a message directly on your profile card when they see you.
+            </Text>
+            
+            <TextInput
+              style={{
+                backgroundColor: colors.surfaceContainer,
+                color: colors.onSurface,
+                borderRadius: 12,
+                padding: 16,
+                fontSize: 16,
+                borderWidth: 1,
+                borderColor: 'rgba(255, 215, 0, 0.5)',
+                minHeight: 100,
+                textAlignVertical: 'top'
+              }}
+              placeholder="E.g., I saw you also love mountain biking, we should go sometime!"
+              placeholderTextColor={colors.onSurfaceVariant}
+              multiline
+              maxLength={140}
+              value={superLikeMessageText}
+              onChangeText={setSuperLikeMessageText}
+            />
+            <Text style={{ color: colors.onSurfaceVariant, alignSelf: 'flex-end', marginTop: 4, fontSize: 12 }}>
+              {superLikeMessageText.length}/140
+            </Text>
+
+            <TouchableOpacity 
+              onPress={confirmSuperLike} 
+              style={{
+                backgroundColor: '#FFD700',
+                paddingVertical: 14,
+                borderRadius: 24,
+                alignItems: 'center',
+                marginTop: 24,
+                shadowColor: '#FFD700',
+                shadowOpacity: 0.5,
+                shadowRadius: 10,
+                shadowOffset: { width: 0, height: 4 }
+              }}
+            >
+              <Text style={{ color: '#000', fontWeight: 'bold', fontSize: 16 }}>
+                SEND PRIORITY STAR
+              </Text>
+            </TouchableOpacity>
+          </View>
+        </View>
+      </Modal>
+
+      {/* Premium Priority Star Animation */}
+      {isSuperStarAnimating && (
+        <Animated.View style={[
+          StyleSheet.absoluteFillObject,
+          { zIndex: 100, alignItems: 'center', justifyContent: 'center', pointerEvents: 'none' },
+          { opacity: superStarOpacity }
+        ]}>
+          <BlurView intensity={40} tint="dark" style={StyleSheet.absoluteFillObject} />
+          <Animated.View style={{ alignItems: 'center', transform: [{ scale: superStarScale }] }}>
+            <Ionicons name="star" size={160} color="#FFD700" style={{ opacity: 0.9 }} />
+            <Text style={{ color: '#FFD700', fontSize: 26, fontWeight: '900', marginTop: 24, letterSpacing: 2, textAlign: 'center', textShadowColor: 'rgba(0,0,0,0.8)', textShadowOffset: { width: 0, height: 2 }, textShadowRadius: 8 }}>
+              PRIORITY STAR SENT
+            </Text>
+          </Animated.View>
+        </Animated.View>
+      )}
     </View>
   );
 }
 
 const useStyles = (colors: any) => StyleSheet.create({
   container: { flex: 1, backgroundColor: colors.background },
+  crushBanner: { position: 'absolute', top: 0, left: 0, right: 0, flexDirection: 'row', alignItems: 'center', justifyContent: 'center', paddingVertical: 8, borderTopLeftRadius: 24, borderTopRightRadius: 24, zIndex: 5 },
+  crushBannerText: { color: '#000', fontWeight: '900', fontSize: 14, letterSpacing: 1, textTransform: 'uppercase' },
   filterBar: { flexDirection: 'row', alignItems: 'center', justifyContent: 'flex-start', paddingVertical: 8, paddingHorizontal: 16, borderBottomWidth: 1, borderBottomColor: colors.border },
   filterChip: { flexDirection: 'row', alignItems: 'center', backgroundColor: colors.surfaceContainer, paddingHorizontal: 16, paddingVertical: 8, borderRadius: 9999, marginRight: 8 },
   filterChipActive: { backgroundColor: colors.primaryContainer, borderWidth: 1, borderColor: colors.primary },
   filterChipText: { color: colors.white, marginLeft: 8, fontSize: 12, fontWeight: '700' },
-  cardsArea: { flex: 1, position: 'relative', zIndex: 10 },
+  cardsArea: { flex: 1, position: 'relative', zIndex: 10, paddingBottom: 0 },
   emptyCard: { position: 'absolute', top: 16, bottom: 16, left: 16, right: 16, borderRadius: 16, backgroundColor: colors.surfaceContainer, alignItems: 'center', justifyContent: 'center' },
   noProfileCard: { position: 'absolute', top: 16, bottom: 16, left: 16, right: 16, borderRadius: 16, backgroundColor: colors.surface, borderWidth: 1, borderColor: colors.borderLight, alignItems: 'center', justifyContent: 'center', padding: 24, elevation: 10 },
   noProfileIcon: { width: 80, height: 80, backgroundColor: colors.surfaceContainer, borderRadius: 40, alignItems: 'center', justifyContent: 'center', marginBottom: 24, borderWidth: 1, borderColor: 'rgba(255,126,95,0.2)' },
@@ -495,7 +797,7 @@ const useStyles = (colors: any) => StyleSheet.create({
   noProfileSubtitle: { fontSize: 14, color: colors.onSurfaceVariant, textAlign: 'center', marginBottom: 32 },
   resetBtn: { backgroundColor: colors.primaryContainer, borderWidth: 1, borderColor: 'rgba(255,126,95,0.2)', paddingHorizontal: 24, paddingVertical: 16, borderRadius: 12 },
   resetBtnText: { color: colors.primary, fontWeight: '700' },
-  card: { position: 'absolute', top: 16, bottom: 16, left: 16, right: 16, borderRadius: 16, backgroundColor: colors.surface, overflow: 'hidden', borderWidth: 1, borderColor: colors.border },
+  card: { position: 'absolute', top: 16, bottom: 96, left: 16, right: 16, borderRadius: 24, backgroundColor: colors.surface, overflow: 'hidden', borderWidth: 1, borderColor: colors.border },
   stampLike: { position: 'absolute', top: 40, left: 32, zIndex: 30, borderWidth: 4, borderColor: colors.success, borderRadius: 12, paddingHorizontal: 16, paddingVertical: 8, transform: [{ rotate: '-12deg' }] },
   stampLikeText: { color: colors.success, fontWeight: '900', fontSize: 30, letterSpacing: 4 },
   stampNope: { position: 'absolute', top: 40, right: 32, zIndex: 30, borderWidth: 4, borderColor: colors.error, borderRadius: 12, paddingHorizontal: 16, paddingVertical: 8, transform: [{ rotate: '12deg' }] },
@@ -506,8 +808,11 @@ const useStyles = (colors: any) => StyleSheet.create({
   dot: { flex: 1, height: 4, borderRadius: 2 },
   dotActive: { backgroundColor: colors.staticWhite },
   dotInactive: { backgroundColor: 'rgba(255,255,255,0.4)' },
+  progressBarContainer: { position: 'absolute', top: 8, left: 12, right: 12, zIndex: 20, flexDirection: 'row', gap: 4, height: 3, borderRadius: 2 },
+  progressBarSegment: { flex: 1, height: 3, borderRadius: 2, backgroundColor: 'rgba(255,255,255,0.35)', overflow: 'hidden' },
+  progressBarSegmentActive: { backgroundColor: colors.staticWhite, height: 4 },
   cardImage: { width: '100%', height: '100%', resizeMode: 'cover' },
-  gradient: { position: 'absolute', bottom: 0, left: 0, right: 0, padding: 16, paddingTop: 80, zIndex: 10 },
+  gradient: { position: 'absolute', bottom: 0, left: 0, right: 0, padding: 16, paddingTop: 120, zIndex: 10, paddingBottom: 24 },
   cardInfoRow: { flexDirection: 'row', alignItems: 'flex-end', justifyContent: 'space-between', marginBottom: 12 },
   nameRow: { flexDirection: 'row', alignItems: 'center' },
   cardName: { fontSize: 32, fontWeight: '900', color: colors.staticWhite, letterSpacing: -0.5, marginBottom: 4 },
@@ -518,9 +823,11 @@ const useStyles = (colors: any) => StyleSheet.create({
   tag: { backgroundColor: 'rgba(255,255,255,0.1)', paddingHorizontal: 12, paddingVertical: 6, borderRadius: 9999 },
   tagText: { fontSize: 12, fontWeight: '700', color: colors.primary },
   infoBtn: { position: 'absolute', top: 24, right: 24, width: 48, height: 48, borderRadius: 24, backgroundColor: 'rgba(0,0,0,0.5)', alignItems: 'center', justifyContent: 'center', borderWidth: 1, borderColor: 'rgba(255,255,255,0.3)' },
-  actionBar: { flexDirection: 'row', justifyContent: 'center', alignItems: 'center', gap: 24, paddingVertical: 16, paddingHorizontal: 16, backgroundColor: colors.background, zIndex: 20, height: 96, paddingBottom: 32 },
-  actionBtnLarge: { width: 64, height: 64, borderRadius: 32, backgroundColor: colors.surfaceContainer, borderWidth: 1, borderColor: colors.border, alignItems: 'center', justifyContent: 'center' },
-  actionBtnSmall: { width: 56, height: 56, borderRadius: 28, backgroundColor: colors.surfaceContainer, borderWidth: 1, borderColor: colors.border, alignItems: 'center', justifyContent: 'center' },
+  actionBar: { position: 'absolute', bottom: 16, left: 0, right: 0, flexDirection: 'row', justifyContent: 'center', alignItems: 'center', gap: 12, paddingVertical: 8, paddingHorizontal: 8, backgroundColor: 'transparent', zIndex: 50 },
+  actionBtnLarge: { width: 60, height: 60, borderRadius: 30, backgroundColor: colors.surfaceContainer, borderWidth: 1, borderColor: colors.border, alignItems: 'center', justifyContent: 'center', elevation: 4, shadowColor: '#000', shadowOffset: { width: 0, height: 4 }, shadowOpacity: 0.3, shadowRadius: 8, position: 'relative' },
+  actionBtnSmall: { width: 48, height: 48, borderRadius: 24, backgroundColor: colors.surfaceContainer, borderWidth: 1, borderColor: colors.border, alignItems: 'center', justifyContent: 'center', elevation: 4, shadowColor: '#000', shadowOffset: { width: 0, height: 4 }, shadowOpacity: 0.3, shadowRadius: 8, position: 'relative' },
+  badgeOverlay: { position: 'absolute', top: -6, right: -6, backgroundColor: colors.warning, borderRadius: 12, minWidth: 24, height: 24, alignItems: 'center', justifyContent: 'center', borderWidth: 2, borderColor: colors.surfaceContainer, paddingHorizontal: 4 },
+  badgeText: { color: colors.staticWhite, fontSize: 10, fontWeight: '900' },
   modalOverlay: { flex: 1, backgroundColor: 'rgba(0,0,0,0.8)', alignItems: 'center', justifyContent: 'center', padding: 24 },
   modalCard: { backgroundColor: colors.surface, borderRadius: 16, padding: 24, width: '100%', maxWidth: 360, borderWidth: 1, borderColor: colors.border, alignItems: 'center' },
   modalIconCircle: { width: 64, height: 64, borderRadius: 32, backgroundColor: 'rgba(255,100,100,0.2)', alignItems: 'center', justifyContent: 'center', marginBottom: 16, borderWidth: 1, borderColor: 'rgba(255,100,100,0.3)' },
@@ -528,16 +835,6 @@ const useStyles = (colors: any) => StyleSheet.create({
   modalSubtitle: { fontSize: 14, color: colors.onSurfaceVariant, marginBottom: 24, textAlign: 'center' },
   modalBtn: { backgroundColor: colors.primary, width: '100%', paddingVertical: 16, borderRadius: 12, alignItems: 'center' },
   modalBtnText: { color: colors.white, fontWeight: '700' },
-  matchOverlay: { flex: 1, backgroundColor: 'rgba(0,0,0,0.95)', alignItems: 'center', justifyContent: 'center', padding: 24 },
-  matchTitle: { fontSize: 48, fontWeight: '900', color: colors.primary, marginBottom: 48, fontStyle: 'italic', letterSpacing: -1 },
-  matchAvatars: { flexDirection: 'row', alignItems: 'center', justifyContent: 'center', marginBottom: 48, position: 'relative' },
-  matchAvatar: { width: 128, height: 128, borderRadius: 64, borderWidth: 4, borderColor: colors.white },
-  matchHeartCircle: { width: 48, height: 48, borderRadius: 24, backgroundColor: colors.white, alignItems: 'center', justifyContent: 'center', position: 'absolute', zIndex: 20 },
-  matchSubtitle: { fontSize: 18, color: colors.white, fontWeight: '500', marginBottom: 48, textAlign: 'center' },
-  matchSendBtn: { backgroundColor: colors.primary, width: '100%', paddingVertical: 16, borderRadius: 12, alignItems: 'center', marginBottom: 16 },
-  matchSendBtnText: { color: colors.white, fontWeight: '900', letterSpacing: 4 },
-  matchKeepBtn: { width: '100%', paddingVertical: 16, alignItems: 'center' },
-  matchKeepBtnText: { color: colors.onSurfaceVariant, fontWeight: '700', letterSpacing: 4 },
   filterModalOverlay: { flex: 1, justifyContent: 'flex-end', backgroundColor: 'rgba(0,0,0,0.5)' },
   filterModalContent: { backgroundColor: colors.surface, borderTopLeftRadius: 24, borderTopRightRadius: 24, padding: 24, borderTopWidth: 1, borderTopColor: colors.border },
   filterModalHeader: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', marginBottom: 24 },
@@ -550,4 +847,14 @@ const useStyles = (colors: any) => StyleSheet.create({
   filterResetBtnText: { color: colors.white, fontWeight: '700' },
   filterApplyBtn: { flex: 2, paddingVertical: 16, backgroundColor: colors.primary, borderRadius: 12, alignItems: 'center' },
   filterApplyBtnText: { color: colors.white, fontWeight: '700' },
+  input: { backgroundColor: colors.surfaceContainer, color: colors.white, paddingHorizontal: 16, paddingVertical: 16, borderRadius: 12, fontSize: 16, borderWidth: 1, borderColor: colors.borderLight },
+  lockedFilterBtn: { backgroundColor: colors.surfaceContainer, paddingVertical: 16, paddingHorizontal: 16, borderRadius: 12, flexDirection: 'row', alignItems: 'center', borderWidth: 1, borderColor: 'rgba(255,160,0,0.3)', borderStyle: 'dashed' },
+  lockedFilterText: { color: colors.warning, fontWeight: '700', fontSize: 14 },
+  ageSelectorGroup: { alignItems: 'center' },
+  ageSelectorLabel: { color: colors.white, fontWeight: '700', marginBottom: 8 },
+  ageSelectorButtons: { flexDirection: 'row', alignItems: 'center', gap: 16 },
+  modalOverlayMessage: { ...StyleSheet.absoluteFillObject, justifyContent: 'center', alignItems: 'center', padding: 20 },
+  modalContentMessage: { backgroundColor: '#1E1E1E', borderRadius: 24, padding: 24, width: '100%', maxWidth: 400, borderWidth: 1, borderColor: 'rgba(255, 215, 0, 0.2)', shadowColor: '#000', shadowOffset: { width: 0, height: 10 }, shadowOpacity: 0.5, shadowRadius: 20, elevation: 10 },
+  modalHeaderMessage: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', marginBottom: 16 },
+  modalTitleMessage: { fontSize: 20, fontWeight: 'bold', color: '#FFD700' }
 });

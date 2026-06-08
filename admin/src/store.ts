@@ -28,12 +28,37 @@ export interface UserProfile {
   [key: string]: any;
 }
 
+export interface FeedbackItem {
+  id: string;
+  userId: string;
+  userName: string;
+  feedbackType: 'bug_report' | 'feature_request' | 'general_feedback' | 'account_issue' | 'payment_issue';
+  title: string;
+  description: string;
+  screenshotUrl: string | null;
+  status: 'open' | 'in_progress' | 'resolved' | 'closed';
+  createdAt: Date;
+}
+
+export interface DeletionRequest {
+  id: string;
+  userId: string;
+  userName: string;
+  reason: string;
+  comment: string;
+  status: 'pending' | 'approved' | 'rejected';
+  rejectionReason?: string;
+  createdAt: Date;
+}
+
 interface AdminState {
   user: User | null;
   isAdmin: boolean;
   loading: boolean;
   requests: VerificationRequest[];
   users: UserProfile[];
+  feedbackItems: FeedbackItem[];
+  deletionRequests: DeletionRequest[];
   error: string | null;
 
   initialize: () => void;
@@ -41,11 +66,16 @@ interface AdminState {
   approveRequest: (userId: string) => Promise<void>;
   rejectRequest: (userId: string, reasons?: string[], note?: string) => Promise<void>;
   banUser: (userId: string, isBanned: boolean) => Promise<void>;
+  updateFeedbackStatus: (feedbackId: string, status: string) => Promise<void>;
+  approveDeletion: (requestId: string, userId: string) => Promise<void>;
+  rejectDeletion: (requestId: string, userId: string, reason: string) => Promise<void>;
   clearError: () => void;
 }
 
 let verificationSub: any = null;
 let usersSub: any = null;
+let feedbackSub: any = null;
+let deletionSub: any = null;
 
 export const useAdminStore = create<AdminState>((set) => ({
   user: null,
@@ -53,6 +83,8 @@ export const useAdminStore = create<AdminState>((set) => ({
   loading: true,
   requests: [],
   users: [],
+  feedbackItems: [],
+  deletionRequests: [],
   error: null,
 
   initialize: () => {
@@ -118,21 +150,100 @@ export const useAdminStore = create<AdminState>((set) => ({
             }
           };
 
+          const fetchFeedback = async () => {
+            const { data, error } = await supabase.from('feedback').select('*, users(full_name)').order('created_at', { ascending: false });
+            if (error) throw error;
+            if (data) {
+              set({
+                feedbackItems: data.map((d: any) => ({
+                  id: d.id,
+                  userId: d.user_id,
+                  userName: d.users?.full_name || 'Unknown User',
+                  feedbackType: d.feedback_type,
+                  title: d.title,
+                  description: d.description,
+                  screenshotUrl: d.screenshot_url,
+                  status: d.status,
+                  createdAt: new Date(d.created_at)
+                }))
+              });
+            }
+          };
+
+          const fetchDeletions = async () => {
+            const { data, error } = await supabase.from('account_deletion_requests').select('*, users(full_name)').order('created_at', { ascending: false });
+            if (error) throw error;
+            if (data) {
+              set({
+                deletionRequests: data.map((d: any) => ({
+                  id: d.id,
+                  userId: d.user_id,
+                  userName: d.users?.full_name || 'Unknown User',
+                  reason: d.reason,
+                  comment: d.comment,
+                  status: d.status,
+                  rejectionReason: d.rejection_reason,
+                  createdAt: new Date(d.created_at)
+                }))
+              });
+            }
+          };
+
           await fetchRequests();
           await fetchUsers();
+          await fetchFeedback();
+          await fetchDeletions();
 
           if (!verificationSub) {
-            verificationSub = supabase.channel('public:verification_documents')
-              .on('postgres_changes', { event: '*', schema: 'public', table: 'verification_documents' }, () => {
-                fetchRequests();
-              }).subscribe();
+            try {
+              verificationSub = supabase.channel('public:verification_documents');
+              verificationSub
+                .on('postgres_changes', { event: '*', schema: 'public', table: 'verification_documents' }, () => {
+                  fetchRequests();
+                })
+                .subscribe();
+            } catch (subError) {
+              console.error('Error subscribing to verification_documents:', subError);
+            }
           }
 
           if (!usersSub) {
-            usersSub = supabase.channel('public:users')
-              .on('postgres_changes', { event: '*', schema: 'public', table: 'users' }, () => {
-                fetchUsers();
-              }).subscribe();
+            try {
+              usersSub = supabase.channel('public:users');
+              usersSub
+                .on('postgres_changes', { event: '*', schema: 'public', table: 'users' }, () => {
+                  fetchUsers();
+                })
+                .subscribe();
+            } catch (subError) {
+              console.error('Error subscribing to users:', subError);
+            }
+          }
+
+          if (!feedbackSub) {
+            try {
+              feedbackSub = supabase.channel('public:feedback');
+              feedbackSub
+                .on('postgres_changes', { event: '*', schema: 'public', table: 'feedback' }, () => {
+                  fetchFeedback();
+                })
+                .subscribe();
+            } catch (subError) {
+              console.error('Error subscribing to feedback:', subError);
+            }
+          }
+
+          if (!deletionSub) {
+            try {
+              deletionSub = supabase.channel('public:account_deletion_requests');
+              deletionSub
+                .on('postgres_changes', { event: '*', schema: 'public', table: 'account_deletion_requests' }, () => {
+                  fetchDeletions();
+                })
+                .subscribe();
+            } catch (subError) {
+              console.error('Error subscribing to deletions:', subError);
+            }
           }
 
         } catch (e) {
@@ -142,18 +253,38 @@ export const useAdminStore = create<AdminState>((set) => ({
           set({ isAdmin: true, loading: false, error: e instanceof Error ? e.message : 'Error loading admin data' });
         }
       } else {
-        if (verificationSub) supabase.removeChannel(verificationSub);
-        if (usersSub) supabase.removeChannel(usersSub);
-        verificationSub = null;
-        usersSub = null;
-        set({ user: null, isAdmin: false, loading: false, requests: [], users: [] });
+        if (verificationSub) {
+          supabase.removeChannel(verificationSub);
+          verificationSub = null;
+        }
+        if (usersSub) {
+          supabase.removeChannel(usersSub);
+          usersSub = null;
+        }
+        if (feedbackSub) {
+          supabase.removeChannel(feedbackSub);
+          feedbackSub = null;
+        }
+        if (deletionSub) {
+          supabase.removeChannel(deletionSub);
+          deletionSub = null;
+        }
+        set({ user: null, isAdmin: false, loading: false, requests: [], users: [], feedbackItems: [], deletionRequests: [] });
       }
     };
   },
 
   logout: async () => {
+    if (verificationSub) supabase.removeChannel(verificationSub);
+    if (usersSub) supabase.removeChannel(usersSub);
+    if (feedbackSub) supabase.removeChannel(feedbackSub);
+    if (deletionSub) supabase.removeChannel(deletionSub);
+    verificationSub = null;
+    usersSub = null;
+    feedbackSub = null;
+    deletionSub = null;
     await supabase.auth.signOut();
-    set({ user: null, isAdmin: false, requests: [], users: [] });
+    set({ user: null, isAdmin: false, requests: [], users: [], feedbackItems: [], deletionRequests: [] });
   },
 
   approveRequest: async (userId: string) => {
@@ -220,6 +351,56 @@ export const useAdminStore = create<AdminState>((set) => ({
     } catch (e: any) {
       console.error('Error in banUser:', e);
       set({ error: e.message || 'Failed to update ban status' });
+    }
+  },
+
+  updateFeedbackStatus: async (feedbackId: string, status: string) => {
+    // Optimistic Update
+    set((state) => ({
+      feedbackItems: state.feedbackItems.map(f => f.id === feedbackId ? { ...f, status: status as any } : f)
+    }));
+
+    try {
+      const { error } = await supabase.from('feedback').update({ status }).eq('id', feedbackId);
+      if (error) throw error;
+    } catch (e: any) {
+      console.error('Error in updateFeedbackStatus:', e);
+      set({ error: e.message || 'Failed to update feedback status' });
+    }
+  },
+
+  approveDeletion: async (requestId: string, userId: string) => {
+    try {
+      const { error } = await supabase.rpc('delete_user_account', { target_user_id: userId });
+      if (error) throw error;
+      
+      await supabase.from('account_deletion_requests').update({ status: 'approved' }).eq('id', requestId);
+      set(state => ({ deletionRequests: state.deletionRequests.map(r => r.id === requestId ? { ...r, status: 'approved' } : r) }));
+    } catch (e: any) {
+      console.error('Error in approveDeletion:', e);
+      set({ error: e.message || 'Failed to delete account' });
+    }
+  },
+
+  rejectDeletion: async (requestId: string, userId: string, reason: string) => {
+    try {
+      const { error } = await supabase.from('account_deletion_requests').update({ 
+        status: 'rejected',
+        rejection_reason: reason
+      }).eq('id', requestId);
+      if (error) throw error;
+
+      await supabase.from('notifications').insert({
+        user_id: userId,
+        type: 'system',
+        title: 'Deletion Request Rejected',
+        body: `Your deletion request was rejected. Reason: ${reason}`
+      });
+
+      set(state => ({ deletionRequests: state.deletionRequests.map(r => r.id === requestId ? { ...r, status: 'rejected', rejectionReason: reason } : r) }));
+    } catch (e: any) {
+      console.error('Error in rejectDeletion:', e);
+      set({ error: e.message || 'Failed to reject deletion' });
     }
   },
 

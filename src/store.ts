@@ -1,4 +1,6 @@
 import { create } from 'zustand';
+import { persist, createJSONStorage } from 'zustand/middleware';
+import AsyncStorage from '@react-native-async-storage/async-storage';
 import { UserProfile, OnboardingState, DiscoverFilters } from './types';
 import { supabase } from './supabase';
 import { User as SupabaseUser } from '@supabase/supabase-js';
@@ -17,9 +19,11 @@ interface AppState {
   matchModalUser: UserProfile | null;
   globalAlert: string | null;
   isUpgraded: boolean;
-  theme: 'light' | 'dark';
+  theme: 'light' | 'dark' | 'royalGold' | 'midnightBlue' | 'emeraldGreen' | 'platinumSilver';
   onboardingState: OnboardingState;
   discoverFilters: DiscoverFilters;
+  checkoutItem: { planType: string; priceText: string; planName: string } | null;
+  setCheckoutItem: (item: { planType: string; priceText: string; planName: string } | null) => void;
 
   // Loading states
   isLoadingProfiles: boolean;
@@ -32,6 +36,7 @@ interface AppState {
   setOnboardingState: (updates: Partial<OnboardingState>) => void;
   setDiscoverFilters: (updates: Partial<DiscoverFilters>) => void;
   triggerToast: (msg: string) => void;
+  registerPushToken: () => Promise<void>;
   setMatchModalUser: (user: UserProfile | null) => void;
   clearSwipes: () => Promise<void>;
   logout: () => Promise<void>;
@@ -47,6 +52,7 @@ interface AppState {
   setActiveChatProfile: (profile: UserProfile | null) => void;
   markMessagesAsRead: (chatId: string) => Promise<void>;
   toggleTheme: () => void;
+  setTheme: (theme: AppState['theme']) => void;
 
   // Internal
   handleAuthChange: (sUser: SupabaseUser | null) => Promise<void>;
@@ -91,48 +97,50 @@ const defaultOnboardingState: OnboardingState = {
   selfieTaken: false,
 };
 
-export const useAppStore = create<AppState>((set, get) => {
-  let profileSubscription: any = null;
-  let conversationsSubscription: any = null;
+export const useAppStore = create<AppState>()(
+  persist(
+    (set, get) => {
+      let profileSubscription: any = null;
+      let conversationsSubscription: any = null;
 
-  return {
-    currentUser: null,
-    supabaseUser: null,
-    isAuthenticated: false,
-    authLoading: true,
-    activeView: 'splash',
-    likedProfiles: [],
-    dislikedProfiles: [],
-    profiles: [],
-    conversations: [],
-    activeChatProfile: null,
-    matchModalUser: null,
-    globalAlert: null,
-    isUpgraded: false,
-    theme: 'light',
-    isLoadingProfiles: false,
-    isLoadingChats: false,
-    onboardingState: { ...defaultOnboardingState },
-    discoverFilters: {
-      ageMin: 18,
-      ageMax: 40,
-      city: 'All',
-      diet: 'All',
-      subCommunity: 'All',
-      genderPreference: 'All',
-    },
+      return {
+        currentUser: null,
+        supabaseUser: null,
+        isAuthenticated: false,
+        authLoading: true,
+        activeView: 'splash',
+        likedProfiles: [],
+        dislikedProfiles: [],
+        profiles: [],
+        conversations: [],
+        activeChatProfile: null,
+        matchModalUser: null,
+        globalAlert: null,
+        isUpgraded: false,
+        theme: 'light',
+        isLoadingProfiles: false,
+        isLoadingChats: false,
+        onboardingState: { ...defaultOnboardingState },
+        discoverFilters: {
+          ageMin: 18,
+          ageMax: 40,
+          city: 'All',
+          diet: 'All',
+          subCommunity: 'All',
+          genderPreference: 'All',
+        },
 
-    initializeAuthListener: () => {
-      supabase.auth.getSession().then(({ data: { session } }) => {
-        const user = session?.user ?? null;
-        get().handleAuthChange(user);
-      });
+        initializeAuthListener: () => {
+          supabase.auth.getSession().then(({ data: { session } }) => {
+            const user = session?.user ?? null;
+            get().handleAuthChange(user);
+          });
 
-      supabase.auth.onAuthStateChange((_event, session) => {
-        const user = session?.user ?? null;
-        get().handleAuthChange(user);
-      });
-    },
+          supabase.auth.onAuthStateChange((_event, session) => {
+            const user = session?.user ?? null;
+            get().handleAuthChange(user);
+          });
+        },
 
     handleAuthChange: async (sUser: SupabaseUser | null) => {
       set({ supabaseUser: sUser, isAuthenticated: !!sUser });
@@ -164,6 +172,7 @@ export const useAppStore = create<AppState>((set, get) => {
             city: profile.city,
             imageUrl: profile.profile_image,
             verificationStatus: profile.verification_status,
+            isVerified: profile.verification_status === 'approved',
             isBanned: profile.is_blocked,
             photos: profile.additional_images || [],
             age: profile.age,
@@ -181,6 +190,10 @@ export const useAppStore = create<AppState>((set, get) => {
             profileCompleted: profile.profile_completed,
             familyFather: profile.father_name,
             interests: profile.interests || [],
+            starBalance: profile.star_balance || 0,
+            premiumPlanType: profile.premium_plan_type || 'free',
+            likesToday: profile.likes_today || 0,
+            lastLikeDate: profile.last_like_date,
           } as any;
 
           set({ currentUser: formattedProfile });
@@ -349,6 +362,20 @@ export const useAppStore = create<AppState>((set, get) => {
         get().triggerToast('Swipes cleared for testing! Feed reset.');
       } catch (err) {
         console.error('Error clearing swipes:', err);
+      }
+    },
+
+    setCheckoutItem: (item) => set({ checkoutItem: item }),
+
+    registerPushToken: async () => {
+      const sUser = get().supabaseUser;
+      if (!sUser) return;
+      try {
+        const { status } = await supabase.rpc('update_user_push_token', { 
+          token_val: 'mock_token_for_now' // Implement actual token logic if needed
+        });
+      } catch (err) {
+        console.log('Push token update skipped or failed');
       }
     },
 
@@ -651,8 +678,11 @@ export const useAppStore = create<AppState>((set, get) => {
 
     toggleTheme: () => {
       const currentTheme = get().theme;
-      set({ theme: currentTheme === 'light' ? 'dark' : 'light' });
+      const nextTheme = currentTheme === 'light' ? 'dark' : 'light';
+      set({ theme: nextTheme });
     },
+
+    setTheme: (theme) => set({ theme }),
 
     setActiveChatProfile: (profile) => set({ activeChatProfile: profile }),
 
@@ -727,4 +757,13 @@ export const useAppStore = create<AppState>((set, get) => {
       }
     }
   };
-});
+},
+{
+  name: 'hook-app-storage',
+  storage: createJSONStorage(() => AsyncStorage),
+  partialize: (state) => ({ 
+    theme: state.theme,
+  }),
+}
+)
+);

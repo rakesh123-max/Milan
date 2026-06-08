@@ -11,6 +11,13 @@ import ProfileDetailView from '../src/components/ProfileDetailView';
 import SettingsView from '../src/components/SettingsView';
 import ChatView from '../src/components/ChatView';
 import PremiumView from '../src/components/PremiumView';
+import { StarStoreView } from '../src/components/StarStoreView';
+import MatchFoundModal from '../src/components/MatchFoundModal';
+import NotificationsView from '../src/components/NotificationsView';
+import CheckoutView from '../src/components/CheckoutView';
+import FeedbackView from '../src/components/FeedbackView';
+import PrivacyPolicyView from '../src/components/PrivacyPolicyView';
+import TermsOfServiceView from '../src/components/TermsOfServiceView';
 import { UserProfile } from '../src/types';
 import { useTheme } from '../src/theme';
 
@@ -160,6 +167,18 @@ export default function App() {
             }} 
           />
         );
+      case 'checkout':
+        return <CheckoutView />;
+      case 'starStore':
+        return <StarStoreView />;
+      case 'notifications':
+        return <NotificationsView />;
+      case 'feedback':
+        return <FeedbackView />;
+      case 'privacyPolicy':
+        return <PrivacyPolicyView />;
+      case 'termsOfService':
+        return <TermsOfServiceView />;
       default:
         return (
           <View style={s.centeredContainer}>
@@ -185,14 +204,16 @@ export default function App() {
             <Text style={s.headerTitle}>Hook</Text>
           </View>
           <View style={s.headerRight}>
-            <TouchableOpacity onPress={() => store.triggerToast('No new notifications')} style={s.notifBtn}>
+            <TouchableOpacity onPress={() => setActiveView('notifications')} style={s.notifBtn}>
               <Ionicons name="notifications" size={24} color={colors.onSurfaceVariant} />
-              <View style={s.notifDot} />
+              {store.notifications?.some(n => !n.is_read) && <View style={s.notifDot} />}
             </TouchableOpacity>
-            <TouchableOpacity onPress={() => setActiveView('premium')} style={s.premiumBtn}>
-              <Ionicons name="star" size={14} color={colors.primary} />
-              <Text style={s.premiumBtnText}>PREMIUM</Text>
-            </TouchableOpacity>
+            {(!store.currentUser?.premiumPlanType || store.currentUser?.premiumPlanType === 'free') && (
+              <TouchableOpacity onPress={() => setActiveView('premium')} style={s.premiumBtn}>
+                <Ionicons name="star" size={14} color={colors.primary} />
+                <Text style={s.premiumBtnText}>PREMIUM</Text>
+              </TouchableOpacity>
+            )}
           </View>
         </View>
       )}
@@ -262,6 +283,23 @@ export default function App() {
           ]} 
         />
       )}
+      {store.matchModalUser && (
+        <MatchFoundModal 
+          currentUser={store.currentUser}
+          matchedUser={store.matchModalUser.user}
+          isSuperMatch={store.matchModalUser.isSuperMatch}
+          onClose={() => store.setMatchModalUser(null)}
+          onStartChat={() => {
+            const matchedUser = store.matchModalUser?.user;
+            store.setMatchModalUser(null);
+            if (matchedUser) {
+              store.setActiveChatProfile(matchedUser);
+              setActiveView('chat');
+            }
+          }}
+        />
+      )}
+
     </SafeAreaView>
   );
 }

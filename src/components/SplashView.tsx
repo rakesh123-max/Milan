@@ -21,6 +21,7 @@ export default function SplashView({ onLoginSuccess }: SplashViewProps) {
   
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
+  const [confirmPassword, setConfirmPassword] = useState('');
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState('');
   const [shakeError, setShakeError] = useState(false);
@@ -35,6 +36,17 @@ export default function SplashView({ onLoginSuccess }: SplashViewProps) {
     if (!email || !password) {
       triggerError('Please enter both email and password.');
       return;
+    }
+
+    if (authMode === 'signup') {
+      if (password.length < 8) {
+        triggerError('Password should be at least 8 characters.');
+        return;
+      }
+      if (password !== confirmPassword) {
+        triggerError('Passwords do not match.');
+        return;
+      }
     }
 
     setLoading(true);
@@ -62,8 +74,10 @@ export default function SplashView({ onLoginSuccess }: SplashViewProps) {
         triggerError('Invalid email or password.');
       } else if (err.message?.includes('already registered') || err.code === 'user_already_exists') {
         triggerError('Email is already registered. Please login.');
+      } else if (err.message?.includes('Error sending confirmation email') || err.message?.includes('rate limit')) {
+        triggerError('Server email quota reached. Please try again later.');
       } else if (err.message?.includes('Password should be at least')) {
-        triggerError('Password should be at least 6 characters.');
+        triggerError('Password should be at least 8 characters.');
       } else {
         triggerError(err.message || 'Authentication failed.');
       }
@@ -171,8 +185,19 @@ export default function SplashView({ onLoginSuccess }: SplashViewProps) {
                   placeholder="Password"
                   placeholderTextColor={colors.onSurfaceVariant}
                   secureTextEntry
-                  style={[s.input, { marginBottom: 8 }]}
+                  style={[s.input, { marginBottom: authMode === 'signup' ? 16 : 8 }]}
                 />
+
+                {authMode === 'signup' && (
+                  <TextInput
+                    value={confirmPassword}
+                    onChangeText={setConfirmPassword}
+                    placeholder="Confirm Password"
+                    placeholderTextColor={colors.onSurfaceVariant}
+                    secureTextEntry
+                    style={[s.input, { marginBottom: 8 }]}
+                  />
+                )}
 
                 {authMode === 'login' && (
                   <TouchableOpacity onPress={handleResetPassword} style={s.forgotBtn}>

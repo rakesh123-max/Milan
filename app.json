@@ -15,7 +15,8 @@
     "main": "expo-router/entry",
     "scheme": "hook-matchmaker",
     "plugins": [
-      "expo-router"
+      "expo-router",
+      "expo-web-browser"
     ],
     "android": {
       "permissions": [

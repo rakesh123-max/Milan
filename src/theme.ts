@@ -55,13 +55,56 @@ export const darkColors = {
   black: '#000000',
 };
 
+export const royalGoldColors = {
+  ...darkColors,
+  primary: '#FFD700',
+  primaryContainer: 'rgba(255, 215, 0, 0.1)',
+  surfaceContainer: '#1F1A00',
+  surfaceContainerHigh: '#2A2400',
+  border: 'rgba(255,215,0,0.15)',
+};
+
+export const midnightBlueColors = {
+  ...darkColors,
+  primary: '#3b82f6',
+  primaryContainer: 'rgba(59, 130, 246, 0.1)',
+  surfaceContainer: '#0B172A',
+  surfaceContainerHigh: '#15243B',
+  border: 'rgba(59,130,246,0.15)',
+};
+
+export const emeraldGreenColors = {
+  ...darkColors,
+  primary: '#10b981',
+  primaryContainer: 'rgba(16, 185, 129, 0.1)',
+  surfaceContainer: '#021811',
+  surfaceContainerHigh: '#052A1E',
+  border: 'rgba(16,185,129,0.15)',
+};
+
+export const platinumSilverColors = {
+  ...darkColors,
+  primary: '#e5e7eb',
+  primaryContainer: 'rgba(229, 231, 235, 0.1)',
+  surfaceContainer: '#18181b',
+  surfaceContainerHigh: '#27272a',
+  border: 'rgba(229,231,235,0.15)',
+};
+
 // Legacy fallback for files that haven't migrated yet
 export const colors = lightColors;
 
 // Theme Hook
 export function useTheme() {
   const theme = useAppStore(state => state.theme);
-  return theme === 'light' ? lightColors : darkColors;
+  switch (theme) {
+    case 'royalGold': return royalGoldColors;
+    case 'midnightBlue': return midnightBlueColors;
+    case 'emeraldGreen': return emeraldGreenColors;
+    case 'platinumSilver': return platinumSilverColors;
+    case 'dark': return darkColors;
+    case 'light': default: return lightColors;
+  }
 }
 
 export const spacing = {

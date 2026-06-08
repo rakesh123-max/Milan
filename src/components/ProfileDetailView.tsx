@@ -1,6 +1,9 @@
 import React, { useState } from 'react';
-import { View, Text, TouchableOpacity, Image, ScrollView, Modal, TextInput, KeyboardAvoidingView, Platform, Dimensions, StyleSheet } from 'react-native';
+import { View, Text, TouchableOpacity, ScrollView, Modal, TextInput, KeyboardAvoidingView, Platform, Dimensions, StyleSheet } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
+import { Image } from 'expo-image';
+import * as ImagePicker from 'expo-image-picker';
+import { supabase } from '../supabase';
 import { UserProfile } from '../types';
 import { useAppStore } from '../store';
 import { LinearGradient } from 'expo-linear-gradient';
@@ -11,8 +14,8 @@ const SCREEN_WIDTH = Dimensions.get('window').width;
 interface ProfileDetailViewProps {
   profile: UserProfile;
   onBack: () => void;
-  onLike?: (p: UserProfile) => void;
-  onDislike?: (p: UserProfile) => void;
+  onLike?: (p: UserProfile) => Promise<boolean> | void;
+  onDislike?: (p: UserProfile) => Promise<boolean> | void;
   isViewOnly?: boolean;
 }
 
@@ -49,10 +52,26 @@ export default function ProfileDetailView({ profile, onBack, onLike, onDislike, 
 
       <ScrollView contentContainerStyle={{ paddingBottom: 120 }} bounces={false} showsVerticalScrollIndicator={false}>
         
-        {/* Hero Image */}
+        {/* Hero Image Carousel */}
         <View style={s.heroWrap}>
-          <Image source={{ uri: photos[currentPhotoIdx] }} style={StyleSheet.absoluteFillObject} resizeMode="cover" />
-          <TouchableOpacity activeOpacity={1} onPress={handlePhotoTap} style={[StyleSheet.absoluteFillObject, { zIndex: 20 }]} />
+          <ScrollView 
+            horizontal 
+            pagingEnabled 
+            showsHorizontalScrollIndicator={false}
+            onScroll={(e) => {
+              const x = e.nativeEvent.contentOffset.x;
+              const idx = Math.round(x / SCREEN_WIDTH);
+              if (idx !== currentPhotoIdx && idx >= 0 && idx < photos.length) {
+                setCurrentPhotoIdx(idx);
+              }
+            }}
+            scrollEventThrottle={16}
+          >
+            {photos.map((uri: string, idx: number) => (
+              <Image key={idx} source={{ uri }} style={{ width: SCREEN_WIDTH, height: '100%' }} contentFit="cover" transition={200} cachePolicy="memory-disk" />
+            ))}
+          </ScrollView>
+
           {photos.length > 1 && (
             <View style={s.dotRow}>
               {photos.map((_, idx) => (
@@ -60,7 +79,7 @@ export default function ProfileDetailView({ profile, onBack, onLike, onDislike, 
               ))}
             </View>
           )}
-          <LinearGradient colors={['transparent', 'rgba(0,0,0,0.8)']} style={s.heroGradient} />
+          <LinearGradient colors={['transparent', 'rgba(0,0,0,0.8)']} style={s.heroGradient} pointerEvents="none" />
         </View>
 
         {/* Profile Content */}
@@ -69,8 +88,16 @@ export default function ProfileDetailView({ profile, onBack, onLike, onDislike, 
             <View style={{ flex: 1 }}>
               <View style={{ flexDirection: 'row', alignItems: 'center' }}>
                 <Text style={s.profileName}>{profile.name}</Text>
-                {profile.isVerified && <Ionicons name="checkmark-circle" size={28} color={colors.primary} />}
+                {profile.isVerified && <Ionicons name="checkmark-circle" size={20} color={colors.primary} style={{ marginLeft: 4 }} />}
               </View>
+              {profile.premiumPlanType && profile.premiumPlanType !== 'free' && (
+                <View style={{ backgroundColor: 'rgba(255, 215, 0, 0.2)', alignSelf: 'flex-start', paddingHorizontal: 8, paddingVertical: 2, borderRadius: 8, marginTop: 4, marginBottom: 4, borderWidth: 1, borderColor: '#FFD700', flexDirection: 'row', alignItems: 'center' }}>
+                  <Ionicons name="star" size={10} color="#FFD700" />
+                  <Text style={{ fontSize: 9, fontWeight: '800', color: '#FFD700', marginLeft: 4, letterSpacing: 1 }}>
+                    {profile.premiumPlanType.toUpperCase()}
+                  </Text>
+                </View>
+              )}
               <Text style={s.profileMeta}>{[profile.age, profile.city].filter(Boolean).join(' • ')}</Text>
             </View>
             {!isViewOnly && (
@@ -192,17 +219,78 @@ function EditProfileForm({ profile, onSave }: { profile: UserProfile; onSave: (u
     nativePlace: profile.nativePlace || '', gothra: profile.gothra || '', subCommunity: profile.subCommunity || '',
     diet: profile.diet || '', marriageIntent: profile.marriageIntent || '', fitness: profile.fitness || '',
   });
+  const [photos, setPhotos] = useState<string[]>(profile.photos || [profile.imageUrl]);
   const [isSaving, setIsSaving] = useState(false);
-  const handleSave = async () => { setIsSaving(true); await onSave(form); setIsSaving(false); };
+
+  const pickImage = async (index: number) => {
+    let result = await ImagePicker.launchImageLibraryAsync({
+      mediaTypes: ['images'],
+      allowsEditing: true,
+      aspect: [3, 4],
+      quality: 0.8,
+    });
+    if (!result.canceled) {
+      const current = [...photos];
+      current[index] = result.assets[0].uri as any;
+      setPhotos(current);
+    }
+  };
+
+  const uploadProfilePhoto = async (uri: string, path: string) => {
+    if (uri.startsWith('http')) return uri;
+    const res = await fetch(uri);
+    const blob = await res.blob();
+    const { error } = await supabase.storage.from('profile-images').upload(path, blob, { contentType: blob.type || 'image/jpeg' });
+    if (error) throw error;
+    return supabase.storage.from('profile-images').getPublicUrl(path).data.publicUrl;
+  };
+
+  const handleSave = async () => { 
+    setIsSaving(true); 
+    let finalPhotos = [...photos];
+    try {
+      const userId = (await supabase.auth.getUser()).data.user?.id;
+      for (let i = 0; i < photos.length; i++) {
+        if (photos[i] && !photos[i].startsWith('http')) {
+          finalPhotos[i] = await uploadProfilePhoto(photos[i], `${userId}/photo_update_${Date.now()}_${i}.jpg`);
+        }
+      }
+    } catch(err) {
+      console.warn("Upload err", err);
+    }
+    
+    await onSave({ ...form, photos: finalPhotos.filter(Boolean), profile_image: finalPhotos[0] || profile.imageUrl, imageUrl: finalPhotos[0] || profile.imageUrl }); 
+    setIsSaving(false); 
+  };
   const updateField = (key: string, value: string) => setForm(prev => ({ ...prev, [key]: value }));
 
   return (
     <View>
+      <View style={{ marginBottom: 24 }}>
+        <Text style={s.editLabel}>PROFILE PHOTOS</Text>
+        <Text style={{ fontSize: 12, color: colors.onSurfaceVariant, marginBottom: 12 }}>Tap any slot to change the photo. The first photo is your main profile picture.</Text>
+        <View style={s.photoGrid}>
+          {[0, 1, 2, 3, 4, 5].map((idx) => {
+            const photo = photos[idx];
+            const hasPhoto = !!photo;
+            return (
+              <TouchableOpacity key={idx} onPress={() => pickImage(idx)} style={[s.photoBox, hasPhoto ? s.photoBoxHasData : s.photoBoxEmpty]}>
+                {hasPhoto ? (
+                  <Image source={{ uri: photo }} style={StyleSheet.absoluteFillObject} contentFit="cover" cachePolicy="memory-disk" />
+                ) : (
+                  <Ionicons name="add" size={24} color={colors.onSurfaceVariant} />
+                )}
+              </TouchableOpacity>
+            );
+          })}
+        </View>
+      </View>
+
       {['name','about','education','occupation','height','city','nativePlace','gothra','subCommunity','diet','marriageIntent','fitness'].map(key => (
         <EditField key={key} label={key.replace(/([A-Z])/g, ' $1').toUpperCase()} value={(form as any)[key]} onChange={(v) => updateField(key, v)} multiline={key === 'about'} />
       ))}
       <TouchableOpacity onPress={handleSave} disabled={isSaving} style={[s.saveBtn, isSaving && { opacity: 0.5 }]}>
-        <Text style={s.saveBtnText}>{isSaving ? 'SAVING...' : 'SAVE CHANGES'}</Text>
+        <Text style={s.saveBtnText}>{isSaving ? 'UPLOADING & SAVING...' : 'SAVE CHANGES'}</Text>
       </TouchableOpacity>
     </View>
   );
@@ -262,4 +350,8 @@ const useStyles = (colors: any) => StyleSheet.create({
   editInput: { backgroundColor: colors.background, borderWidth: 1, borderColor: colors.border, color: colors.white, paddingHorizontal: 16, paddingVertical: 12, borderRadius: 12, fontSize: 14 },
   saveBtn: { width: '100%', paddingVertical: 16, borderRadius: 12, marginTop: 24, alignItems: 'center', backgroundColor: colors.primary },
   saveBtnText: { color: colors.white, fontWeight: '700', letterSpacing: 2 },
+  photoGrid: { flexDirection: 'row', flexWrap: 'wrap', gap: 8 },
+  photoBox: { width: '31%', aspectRatio: 3/4, borderRadius: 12, overflow: 'hidden', borderWidth: 2, borderStyle: 'dashed' },
+  photoBoxEmpty: { borderColor: colors.borderLight, alignItems: 'center', justifyContent: 'center' },
+  photoBoxHasData: { borderColor: 'transparent', borderStyle: 'solid' },
 });

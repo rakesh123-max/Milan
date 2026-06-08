@@ -1,7 +1,10 @@
 import React, { useState } from 'react';
 import { View, Text, ScrollView, TouchableOpacity, StyleSheet, ActivityIndicator } from 'react-native';
+import * as WebBrowser from 'expo-web-browser';
 import { Ionicons } from '@expo/vector-icons';
 import { useTheme } from '../theme';
+import { useAppStore } from '../store';
+import { supabase } from '../supabase';
 
 interface PremiumViewProps {
   onUpgradeSuccess: (packageName: string) => void;
@@ -9,61 +12,75 @@ interface PremiumViewProps {
 
 export default function PremiumView({ onUpgradeSuccess }: PremiumViewProps) {
   const colors = useTheme();
+  const store = useAppStore();
   const s = React.useMemo(() => useStyles(colors), [colors]);
   const [isYearly, setIsYearly] = useState(false);
   const [selectedPlan, setSelectedPlan] = useState('');
 
   const pricingPlans = [
     {
-      name: 'Classic',
-      monthly: 2499,
-      yearly: 1999,
-      tagline: 'Essential tools for serious seekers.',
+      name: 'Plus',
+      priceText: '₹199 / month',
+      badge: '',
+      tagline: 'Basic premium features.',
       features: [
-        { text: 'Basic AI Matching', active: true },
-        { text: 'Profile Verification', active: true },
-        { text: '5 Deep Insights / week', active: true },
-        { text: '24/7 Concierge Support', active: false },
-        { text: 'Profile Analytics', active: false },
+        { text: 'Unlimited Likes', active: true },
+        { text: '10 Stars per month', active: true },
+        { text: '5 Rewinds per month', active: true },
+        { text: 'Advanced Filters', active: true },
+        { text: 'Premium Theme Pack', active: true },
+        { text: 'Premium Badge', active: true },
       ],
       featured: false,
     },
     {
-      name: 'Elite',
-      monthly: 7999,
-      yearly: 6399,
-      tagline: 'The gold standard in Marwadi matchmaking.',
+      name: 'Premium',
+      priceText: '₹499 / 3 Months',
+      badge: '🔥 MOST POPULAR',
+      tagline: 'The gold standard in matchmaking.',
       features: [
-        { text: 'Elite AI Matching', active: true, highlighted: true },
-        { text: 'Priority Verification', active: true, highlighted: true },
-        { text: 'Unlimited Deep Insights', active: true, highlighted: true },
-        { text: '24/7 Concierge Support', active: true, highlighted: true },
-        { text: 'Profile Analytics', active: true, highlighted: true },
+        { text: 'Everything in Plus', active: true, highlighted: true },
+        { text: '30 Stars per month', active: true, highlighted: true },
+        { text: 'Unlimited Rewinds', active: true, highlighted: true },
+        { text: 'Location Change', active: true, highlighted: true },
+        { text: 'AI Chat Assistant', active: true, highlighted: true },
+        { text: 'AI Conversation Starters', active: true, highlighted: true },
+        { text: 'Visibility Score Boost', active: true, highlighted: true },
+        { text: 'Premium Theme Pack', active: true, highlighted: true },
+        { text: 'Premium Badge', active: true, highlighted: true },
       ],
       featured: true,
     },
     {
-      name: 'Gold',
-      monthly: 4999,
-      yearly: 3999,
-      tagline: 'Advanced features for faster results.',
+      name: 'Premium Annual',
+      priceText: '₹1499 / year',
+      badge: '👑 BEST VALUE',
+      tagline: 'Maximum value and features.',
       features: [
-        { text: 'Advanced AI Matching', active: true },
-        { text: 'Standard Verification', active: true },
-        { text: '25 Deep Insights / week', active: true },
-        { text: 'Email Concierge', active: true },
-        { text: 'Profile Analytics', active: false },
+        { text: 'Everything in Premium', active: true },
+        { text: '50 Stars per month', active: true },
+        { text: 'Increased Visibility Boosts', active: true },
+        { text: 'Exclusive Theme Pack', active: true },
+        { text: 'Early Access Features', active: true },
+        { text: 'Premium Annual Badge', active: true },
       ],
       featured: false,
     },
   ];
 
   const handleCheckout = (planName: string) => {
-    setSelectedPlan(planName);
-    setTimeout(() => {
-      onUpgradeSuccess(planName);
-      setSelectedPlan('');
-    }, 2000);
+    let planType = '';
+    let priceText = '';
+    if (planName === 'Plus') { planType = 'plus_monthly'; priceText = '₹199'; }
+    if (planName === 'Premium') { planType = 'premium_quarterly'; priceText = '₹499'; }
+    if (planName === 'Premium Annual') { planType = 'premium_yearly'; priceText = '₹1499'; }
+
+    store.setCheckoutItem({
+      planType,
+      priceText,
+      planName: `${planName} Plan`
+    });
+    store.setActiveView('checkout');
   };
 
   return (
@@ -79,38 +96,25 @@ export default function PremiumView({ onUpgradeSuccess }: PremiumViewProps) {
         </Text>
       </View>
 
-      <View style={s.toggleWrap}>
-        <Text style={[s.toggleLabel, !isYearly ? { color: colors.white } : {}]}>Monthly</Text>
-        <TouchableOpacity onPress={() => setIsYearly(!isYearly)} style={[s.toggleTrack, isYearly ? s.toggleTrackActive : s.toggleTrackInactive]}>
-          <View style={[s.toggleThumb, isYearly ? { alignSelf: 'flex-end' } : { alignSelf: 'flex-start' }]} />
-        </TouchableOpacity>
-        <View style={s.yearlyLabelWrap}>
-          <Text style={[s.toggleLabel, isYearly ? { color: colors.white } : {}]}>Yearly</Text>
-          <View style={s.saveBadge}>
-            <Text style={s.saveBadgeText}>SAVE 20%</Text>
-          </View>
-        </View>
-      </View>
+
 
       <View style={s.plansWrap}>
         {pricingPlans.map((plan) => {
-          const currentPrice = isYearly ? plan.yearly : plan.monthly;
           const loadingThisPlan = selectedPlan === plan.name;
 
           return (
             <View key={plan.name} style={[s.planCard, plan.featured ? s.planCardFeatured : s.planCardStandard]}>
-              {plan.featured && (
+              {plan.badge ? (
                 <View style={s.featuredBadge}>
-                  <Text style={s.featuredBadgeText}>MOST POPULAR</Text>
+                  <Text style={s.featuredBadgeText}>{plan.badge}</Text>
                 </View>
-              )}
+              ) : null}
 
               <Text style={[s.planName, plan.featured && s.planNameFeatured]}>{plan.name}</Text>
               <Text style={s.planTagline}>{plan.tagline}</Text>
 
               <View style={s.priceWrap}>
-                <Text style={s.priceAmount}>₹{currentPrice.toLocaleString('en-IN')}</Text>
-                <Text style={s.priceSuffix}>/month</Text>
+                <Text style={s.priceAmount}>{plan.priceText}</Text>
               </View>
 
               <View style={s.featuresWrap}>

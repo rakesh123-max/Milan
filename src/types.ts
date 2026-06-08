@@ -46,16 +46,35 @@ export interface UserProfile {
   dislikedProfiles?: string[];
   isUpgraded?: boolean;
   hasSuperLikedMe?: boolean;
+  superLikeMessage?: string;
+
+  // Monetization & Limits
+  premiumPlanType?: 'free' | 'plus' | 'gold' | 'platinum';
+  is_premium?: boolean;
+  premium_expires_at?: string;
+  starBalance?: number;
+  lastStarDate?: string;
+  starsToday?: number;
+  likesToday?: number;
+  lastLikeDate?: string;
+  rewindsRemaining?: number;
+  boostsRemaining?: number;
+  boostStartTime?: string;
+  boostEndTime?: string;
 
   // Chat-related optional fields (injected dynamically)
   lastMessage?: string;
   lastMessageAt?: Date | string | null;
   unreadCount?: number;
+  isOnline?: boolean;
 
   // AI-Ready Extensible Structure
   aiCompatScore?: number;
   aiConversationOpeners?: string[];
   aiPersonalityInsights?: string;
+
+  // Frontend State Flags
+  isSuperMatch?: boolean;
 }
 
 export type SubCommunityOption = 'Maheshwari' | 'Agarwal' | 'Oswal' | 'Khandelwal' | 'Other';
@@ -137,13 +156,14 @@ export interface MatchHistory {
   status: 'pending' | 'matched' | 'declined';
 }
 
-export interface NotificationItem {
+export interface AppNotification {
   id: string;
-  type: 'match' | 'message' | 'like' | 'verification' | 'system';
+  user_id: string;
+  sender_id?: string;
+  type: 'super_like' | 'match' | 'super_match' | 'message' | 'system';
   title: string;
-  body: string;
-  timestamp: Date;
-  isRead: boolean;
-  profileId?: string;
-  profileImageUrl?: string;
+  message: string;
+  is_read: boolean;
+  created_at: string;
+  senderProfile?: UserProfile;
 }
