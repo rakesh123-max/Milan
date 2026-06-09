@@ -6,6 +6,17 @@ import { Ionicons } from '@expo/vector-icons';
 import * as WebBrowser from 'expo-web-browser';
 import * as Linking from 'expo-linking';
 import { supabase } from '../supabase';
+import { trackPremiumPurchaseStarted, trackPremiumPurchaseCompleted } from '../analytics';
+import { Platform } from 'react-native';
+
+let IAP: any = null;
+if (Platform.OS !== 'web') {
+  try {
+    IAP = require('react-native-iap');
+  } catch (e) {
+    console.warn('react-native-iap not found.');
+  }
+}
 
 export default function CheckoutView() {
   const colors = useTheme();
@@ -20,19 +31,6 @@ export default function CheckoutView() {
   const [errorMessage, setErrorMessage] = useState<string | null>(null);
   const [isLoading, setIsLoading] = useState(false);
   const [isAborted, setIsAborted] = useState(false);
-
-  useEffect(() => {
-    const handleDeepLink = (event: Linking.EventType) => {
-      if (event.url && event.url.includes('payment-complete')) {
-        console.log('[Payment] Received payment-complete deep link, dismissing browser.');
-        WebBrowser.dismissBrowser();
-      }
-    };
-    const subscription = Linking.addEventListener('url', handleDeepLink);
-    return () => {
-      subscription.remove();
-    };
-  }, []);
 
   // Parse base price
   const basePrice = useMemo(() => {
@@ -49,44 +47,72 @@ export default function CheckoutView() {
     { code: 'ROYAL100', description: 'Flat ₹100 off' },
   ];
 
-  const handleApplyCoupon = (code: string) => {
-    setErrorMessage(null);
-    setIsAborted(false);
-    const upperCode = code.toUpperCase().trim();
-    
-    if (upperCode === 'WELCOME20') {
-      const discount = Math.round(basePrice * 0.2);
-      setDiscountAmount(discount);
-      setAppliedCoupon('WELCOME20');
-      triggerToast('WELCOME20 coupon applied!');
-    } else if (upperCode === 'HOOK50') {
-      if (checkoutItem?.planType.startsWith('star_')) {
-        setErrorMessage('HOOK50 is only valid for subscription plans.');
-        setDiscountAmount(0);
-        setAppliedCoupon(null);
-        return;
-      }
-      const discount = Math.round(basePrice * 0.5);
-      setDiscountAmount(discount);
-      setAppliedCoupon('HOOK50');
-      triggerToast('HOOK50 coupon applied!');
-    } else if (upperCode === 'ROYAL100') {
-      const discount = Math.min(basePrice - 1, 100);
-      setDiscountAmount(discount);
-      setAppliedCoupon('ROYAL100');
-      triggerToast('ROYAL100 coupon applied!');
-    } else {
-      setErrorMessage('Invalid coupon code.');
-      setDiscountAmount(0);
-      setAppliedCoupon(null);
-    }
-  };
+  useEffect(() => {
+    if (Platform.OS === 'web') {
+      const handleDeepLink = (event: Linking.EventType) => {
+        if (event.url && event.url.includes('payment-complete')) {
+          console.log('[Payment] Received payment-complete deep link, dismissing browser.');
+          WebBrowser.dismissBrowser();
+        }
+      };
+      const subscription = Linking.addEventListener('url', handleDeepLink);
+      return () => {
+        subscription.remove();
+      };
+      } else if (IAP) {
+      // Mobile IAP listeners
+      const purchaseUpdateSubscription = IAP.purchaseUpdatedListener(async (purchase: any) => {
 
-  const handleRemoveCoupon = () => {
-    setAppliedCoupon(null);
-    setDiscountAmount(0);
-    setCouponCode('');
-    setErrorMessage(null);
+        const receipt = purchase.transactionReceipt;
+        if (receipt) {
+          console.log('[IAP] Purchase successful:', purchase.productId);
+          await verifyAndActivatePurchase(purchase);
+          await IAP.finishTransaction({ purchase, isConsumable: purchase.productId.includes('star') });
+        }
+      });
+
+      const purchaseErrorSubscription = IAP.purchaseErrorListener((error) => {
+        if (error.code === 'E_USER_CANCELLED') {
+          console.log('[IAP] User canceled');
+          setIsAborted(true);
+        } else {
+          console.warn('[IAP] Error:', error);
+          setErrorMessage('Purchase failed. Please try again.');
+        }
+        setIsLoading(false);
+      });
+
+      return () => {
+        purchaseUpdateSubscription.remove();
+        purchaseErrorSubscription.remove();
+      };
+    }
+  }, []);
+
+  const verifyAndActivatePurchase = async (purchase: any) => {
+    try {
+      const { data, error } = await supabase.functions.invoke('verify-google-purchase', {
+        body: {
+          purchaseToken: Platform.OS === 'android' ? purchase.purchaseToken : purchase.transactionId,
+          productId: purchase.productId,
+          userId: store.supabaseUser?.id
+        }
+      });
+
+      if (error) throw error;
+      if (data?.status === 'success') {
+        trackPremiumPurchaseCompleted(purchase.productId);
+        await store.handleAuthChange(store.supabaseUser);
+        triggerToast('Premium upgraded successfully!');
+        setCheckoutItem(null);
+        setActiveView('discover');
+      }
+    } catch (e: any) {
+      console.error('[IAP] Verification failed:', e);
+      setErrorMessage('Verification failed. Please contact support.');
+    } finally {
+      setIsLoading(false);
+    }
   };
 
   const handlePayNow = async () => {
@@ -94,7 +120,30 @@ export default function CheckoutView() {
     setIsLoading(true);
     setErrorMessage(null);
     setIsAborted(false);
+    trackPremiumPurchaseStarted(checkoutItem.planType);
 
+    if (Platform.OS !== 'web') {
+      // Google Play Billing / iOS IAP
+      if (!IAP) {
+        setErrorMessage('In-app purchases are not supported in this environment.');
+        setIsLoading(false);
+        return;
+      }
+      try {
+        if (checkoutItem.planType.includes('star')) {
+          await IAP.requestPurchase({ sku: checkoutItem.planType });
+        } else {
+          await IAP.requestSubscription({ sku: checkoutItem.planType });
+        }
+      } catch (e: any) {
+        console.error('[IAP] Purchase error:', e);
+        setErrorMessage(e.message || 'Payment failed.');
+        setIsLoading(false);
+      }
+      return;
+    }
+
+    // Web Razorpay Logic
     try {
       // 1. Force refreshing authentication token to avoid "Auth session missing!"
       const { data: { user } } = await supabase.auth.getUser();
@@ -140,6 +189,8 @@ export default function CheckoutView() {
               console.log('[Payment] Payment verified via webhook. Activating premium.');
               const isStar = checkoutItem.planType.startsWith('star_');
               
+              trackPremiumPurchaseCompleted(checkoutItem.planType);
+              
               // Refresh user profile state to instantly activate premium/stars in the UI
               await store.handleAuthChange(store.supabaseUser);
               console.log('[Payment] Premium state activated and store refreshed.');
@@ -177,6 +228,27 @@ export default function CheckoutView() {
     } finally {
       setIsLoading(false);
     }
+  };
+
+  const handleApplyCoupon = (code: string) => {
+    if (code === 'WELCOME20') {
+      setDiscountAmount(Math.round(basePrice * 0.2));
+      setAppliedCoupon(code);
+    } else if (code === 'HOOK50') {
+      setDiscountAmount(Math.round(basePrice * 0.5));
+      setAppliedCoupon(code);
+    } else if (code === 'ROYAL100') {
+      setDiscountAmount(100);
+      setAppliedCoupon(code);
+    } else {
+      triggerToast('Invalid coupon code');
+    }
+  };
+
+  const handleRemoveCoupon = () => {
+    setAppliedCoupon(null);
+    setDiscountAmount(0);
+    setCouponCode('');
   };
 
   const finalPrice = basePrice - discountAmount;

@@ -19,6 +19,7 @@ import { UserProfile, ChatMessage } from '../types';
 import { supabase } from '../supabase';
 import { useAppStore } from '../store';
 import { useTheme } from '../theme';
+import { trackFirstMessageSent } from '../analytics';
 
 interface ChatViewProps {
   onBack: () => void;
@@ -67,6 +68,18 @@ export default function ChatView({ onBack, onViewProfile }: ChatViewProps) {
   }, [activeMessages]);
 
   useEffect(() => {
+    if (activeChatProfile) {
+      const conv = conversations.find(c => c.id === activeChatProfile.id);
+      if (conv?.chatId) {
+        store.fetchMessages(conv.chatId);
+        store.markMessagesAsRead(conv.chatId);
+      }
+    } else {
+      useAppStore.setState({ activeMessages: [] });
+    }
+  }, [activeChatProfile]);
+
+  useEffect(() => {
     const showSub = Keyboard.addListener('keyboardDidShow', scrollToBottom);
     return () => showSub.remove();
   }, []);
@@ -79,6 +92,9 @@ export default function ChatView({ onBack, onViewProfile }: ChatViewProps) {
     // Find chatId
     const conv = conversations.find(c => c.id === activeChatProfile.id);
     if (conv?.chatId) {
+      if (conv.lastMessage === 'Tap to start conversation') {
+        trackFirstMessageSent(activeChatProfile.id);
+      }
       await store.sendMessage(conv.chatId, msg);
     }
   };
@@ -124,6 +140,11 @@ export default function ChatView({ onBack, onViewProfile }: ChatViewProps) {
       if (uploadError) throw uploadError;
 
       const publicUrl = supabase.storage.from('chat-media').getPublicUrl(path).data.publicUrl;
+      
+      if (conv.lastMessage === 'Tap to start conversation') {
+        trackFirstMessageSent(activeChatProfile.id);
+      }
+      
       await store.sendMessage(conv.chatId, publicUrl, 'image');
 
     } catch (err) {

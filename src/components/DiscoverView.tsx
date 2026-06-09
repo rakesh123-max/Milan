@@ -61,27 +61,70 @@ export default function DiscoverView({
   const isVerified = store.currentUser?.verificationStatus === 'approved';
   const activeProfile = profiles[currentIndex] || null;
 
-  // Dynamic Limits Calculation
-  const today = new Date().toISOString().split('T')[0];
+  // Dynamic Limits Calculation in IST
+  const getISTDate = () => {
+    const d = new Date();
+    d.setUTCHours(d.getUTCHours() + 5);
+    d.setUTCMinutes(d.getUTCMinutes() + 30);
+    return d;
+  };
+  const istDate = getISTDate();
+  const today = `${istDate.getUTCFullYear()}-${String(istDate.getUTCMonth() + 1).padStart(2, '0')}-${String(istDate.getUTCDate()).padStart(2, '0')}`;
+  
   const isFree = store.currentUser?.premiumPlanType === 'free';
   
   let likesRemaining = '∞';
   if (isFree) {
     const likesToday = store.currentUser?.lastLikeDate === today ? (store.currentUser?.likesToday || 0) : 0;
-    likesRemaining = Math.max(0, 10 - likesToday).toString();
+    likesRemaining = Math.max(0, 15 - likesToday).toString();
   }
 
-  let starsRemaining = '0';
+  const currentMonthDateStr = `${istDate.getUTCFullYear()}-${String(istDate.getUTCMonth() + 1).padStart(2, '0')}-01`;
+  const premiumPlan = store.currentUser?.premiumPlanType || 'free';
+  let maxMonthlyStars = 10;
+  if (premiumPlan.includes('plus')) maxMonthlyStars = 20;
+  if (premiumPlan.includes('premium') || premiumPlan.includes('annual')) maxMonthlyStars = 30;
+
   const starBalance = store.currentUser?.starBalance || 0;
-  const starsToday = store.currentUser?.lastStarDate === today ? (store.currentUser?.starsToday || 0) : 0;
-  if (starBalance > 0) {
-    starsRemaining = starBalance.toString();
-  } else if (isFree) {
-    starsRemaining = Math.max(0, 1 - starsToday).toString();
-  }
-
-  const pan = useRef(new Animated.ValueXY()).current;
+  const starsUsedMonth = (store.currentUser?.lastStarDate && store.currentUser.lastStarDate >= currentMonthDateStr) 
+    ? (store.currentUser?.starsUsedMonth || 0) : 0;
   
+  const monthlyStarsRemaining = Math.max(0, maxMonthlyStars - starsUsedMonth);
+  const totalStarsAvailable = monthlyStarsRemaining + starBalance;
+  
+  const starsRemaining = totalStarsAvailable > 99 ? '99+' : totalStarsAvailable.toString();
+
+  const [pan] = useState(new Animated.ValueXY());
+  const [boostTimeLeft, setBoostTimeLeft] = useState<number | null>(null);
+
+  // Timer for active boost
+  useEffect(() => {
+    if (store.currentUser?.boostExpiresAt) {
+      const expiresAt = new Date(store.currentUser.boostExpiresAt).getTime();
+      
+      const updateTimer = () => {
+        const now = Date.now();
+        if (expiresAt > now) {
+          setBoostTimeLeft(Math.floor((expiresAt - now) / 1000));
+        } else {
+          setBoostTimeLeft(null);
+        }
+      };
+
+      updateTimer(); // Initial call
+      const interval = setInterval(updateTimer, 1000);
+      return () => clearInterval(interval);
+    } else {
+      setBoostTimeLeft(null);
+    }
+  }, [store.currentUser?.boostExpiresAt]);
+
+  const formatTime = (seconds: number) => {
+    const m = Math.floor(seconds / 60);
+    const s = seconds % 60;
+    return `${m}:${s < 10 ? '0' : ''}${s}`;
+  };
+
   const rotate = pan.x.interpolate({
     inputRange: [-SCREEN_WIDTH / 2, 0, SCREEN_WIDTH / 2],
     outputRange: ['-10deg', '0deg', '10deg'],
@@ -129,9 +172,8 @@ export default function DiscoverView({
     if (!isVerified) return setShowKycLock(true);
     
     // Optimistic Limit Check
-    if (isFree && (store.currentUser?.lastLikeDate === today ? (store.currentUser?.likesToday || 0) : 0) >= 10) {
-      store.triggerToast('Out of Likes! Upgrade to Premium.');
-      store.setActiveView('premium');
+    if (isFree && (store.currentUser?.lastLikeDate === today ? (store.currentUser?.likesToday || 0) : 0) >= 15) {
+      store.triggerToast('Out of Likes! Come back tomorrow for 15 more likes.');
       Animated.spring(pan, { toValue: { x: 0, y: 0 }, friction: 4, useNativeDriver: true }).start();
       return;
     }
@@ -156,12 +198,9 @@ export default function DiscoverView({
     if (!isVerified) return setShowKycLock(true);
     
     // Optimistic Limit Check
-    const currentStars = store.currentUser?.starBalance || 0;
-    const starsToday = store.currentUser?.lastStarDate === today ? (store.currentUser?.starsToday || 0) : 0;
-    
-    if (currentStars <= 0 && isFree && starsToday >= 1) {
-      store.triggerToast('Out of Stars! Upgrade to Premium.');
-      store.setActiveView('premium');
+    if (totalStarsAvailable <= 0) {
+      store.triggerToast('Out of Stars! Purchase more to continue.');
+      store.setActiveView('starStore');
       Animated.spring(pan, { toValue: { x: 0, y: 0 }, friction: 4, useNativeDriver: true }).start();
       return;
     }
@@ -180,10 +219,13 @@ export default function DiscoverView({
     
     setShowSuperLikeMessageModal(false);
 
-    const currentStars = store.currentUser?.starBalance || 0;
-    if (currentStars > 0) {
+    if (monthlyStarsRemaining > 0) {
       useAppStore.setState(s => ({
-        currentUser: { ...s.currentUser!, starBalance: currentStars - 1 }
+        currentUser: { ...s.currentUser!, starsUsedMonth: starsUsedMonth + 1 }
+      }));
+    } else if (starBalance > 0) {
+      useAppStore.setState(s => ({
+        currentUser: { ...s.currentUser!, starBalance: starBalance - 1 }
       }));
     }
 
@@ -214,31 +256,33 @@ export default function DiscoverView({
       return;
     }
     
-    const restoredUserId = await store.rewindSwipe();
+    const restoredProfile = await store.rewindSwipe();
     
-    if (restoredUserId && currentIndex > 0) {
-      // Check if the previous profile in our local array is the restored user
-      if (profiles[currentIndex - 1]?.id === restoredUserId) {
-        // Set pan off-screen left (since it was a dislike)
-        pan.setValue({ x: -SCREEN_WIDTH - 100, y: 0 });
+    if (restoredProfile) {
+      // Pre-position the card off-screen left before it becomes the active profile
+      pan.setValue({ x: -SCREEN_WIDTH - 100, y: 0 });
+
+      if (currentIndex > 0 && profiles[currentIndex - 1]?.id === restoredProfile.id) {
+        // The profile is already in the array right behind our current index
         setCurrentIndex(currentIndex - 1);
         setCurrentPhotoIndex(0);
-        // Animate them sliding back to center
-        Animated.spring(pan, {
-          toValue: { x: 0, y: 0 },
-          friction: 6,
-          tension: 40,
-          useNativeDriver: true
-        }).start();
-        return;
+      } else {
+        // The profile is NOT in the array (or we are at index 0 and it was cleared)
+        // Inject it to the front and stay at index 0
+        useAppStore.setState(s => ({
+          profiles: [restoredProfile, ...s.profiles]
+        }));
+        setCurrentIndex(0);
+        setCurrentPhotoIndex(0);
       }
-    }
-    
-    // If not in local array or currentIndex === 0, refetch to reset feed
-    if (restoredUserId) {
-      setCurrentIndex(0);
-      setCurrentPhotoIndex(0);
-      store.fetchDiscoverProfiles();
+
+      // Animate them sliding back to center from the left
+      Animated.spring(pan, {
+        toValue: { x: 0, y: 0 },
+        friction: 6,
+        tension: 40,
+        useNativeDriver: true
+      }).start();
     }
   };
 
@@ -585,16 +629,29 @@ export default function DiscoverView({
           )}
         </TouchableOpacity>
 
-        <TouchableOpacity style={s.actionBtnSmall} onPress={() => {
-          if (store.currentUser?.premiumPlanType === 'free') {
-            store.triggerToast('Boost is a Premium feature.');
-            store.setActiveView('premium');
-            return;
-          }
-          store.activateBoost();
-        }}>
-          <Ionicons name="flash" size={28} color="#A855F7" />
-          {store.currentUser?.premiumPlanType === 'free' && (
+        <TouchableOpacity 
+          style={[s.actionBtnSmall, boostTimeLeft !== null && { backgroundColor: 'rgba(168, 85, 247, 0.2)', borderWidth: 1, borderColor: '#A855F7' }]} 
+          onPress={() => {
+            if (store.currentUser?.premiumPlanType === 'free') {
+              store.triggerToast('Boost is a Premium feature.');
+              store.setActiveView('premium');
+              return;
+            }
+            if (boostTimeLeft !== null) {
+              store.triggerToast('Boost is already active!');
+              return;
+            }
+            store.activateBoost();
+          }}
+          disabled={boostTimeLeft !== null}
+        >
+          {boostTimeLeft !== null ? (
+            <Text style={{ color: '#A855F7', fontWeight: 'bold', fontSize: 12 }}>{formatTime(boostTimeLeft)}</Text>
+          ) : (
+            <Ionicons name="flash" size={28} color="#A855F7" />
+          )}
+          
+          {(store.currentUser?.premiumPlanType === 'free' || !store.currentUser?.premiumPlanType) && (
             <View style={{ position: 'absolute', top: 0, left: 0, right: 0, bottom: 0, backgroundColor: 'rgba(0,0,0,0.6)', borderRadius: 28, alignItems: 'center', justifyContent: 'center' }}>
               <Ionicons name="lock-closed" size={16} color={colors.white} />
             </View>

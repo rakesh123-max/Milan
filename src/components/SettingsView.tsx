@@ -4,6 +4,16 @@ import { Ionicons } from '@expo/vector-icons';
 import { useAppStore } from '../store';
 import { useTheme } from '../theme';
 import { supabase } from '../supabase';
+import { trackAccountDeletionRequested } from '../analytics';
+
+let IAP: any = null;
+if (Platform.OS !== 'web') {
+  try {
+    IAP = require('react-native-iap');
+  } catch (e) {
+    // console.warn('react-native-iap not found.');
+  }
+}
 
 // Enable layout animation on Android
 if (Platform.OS === 'android' && UIManager.setLayoutAnimationEnabledExperimental) {
@@ -55,6 +65,7 @@ export default function SettingsView() {
 
       if (error) throw error;
 
+      trackAccountDeletionRequested(deletionReason);
       store.triggerToast("Deletion request submitted. We will process it shortly.");
       setShowDeletionModal(false);
       setDeletionReason('');
@@ -63,6 +74,45 @@ export default function SettingsView() {
       store.triggerToast(err.message || "Failed to submit request.");
     } finally {
       setIsSubmittingDeletion(false);
+    }
+  };
+
+  const handleRestorePurchases = async () => {
+    if (Platform.OS === 'web' || !IAP) {
+      if (!IAP && Platform.OS !== 'web') store.triggerToast("Restore not available in this environment.");
+      return;
+    }
+    try {
+      await IAP.initConnection();
+      const results = await IAP.getAvailablePurchases();
+      
+      if (results && results.length > 0) {
+        let restoredCount = 0;
+        for (const purchase of results) {
+          // Verify and activate each past purchase
+          await supabase.functions.invoke('verify-google-purchase', {
+            body: {
+              purchaseToken: Platform.OS === 'android' ? purchase.purchaseToken : purchase.transactionId,
+              productId: purchase.productId,
+              userId: sUser?.id
+            }
+          });
+          restoredCount++;
+        }
+        if (restoredCount > 0) {
+          await store.handleAuthChange(store.supabaseUser);
+          store.triggerToast(`Restored ${restoredCount} purchases.`);
+        } else {
+          store.triggerToast("No new purchases to restore.");
+        }
+      } else {
+        store.triggerToast("No previous purchases found.");
+      }
+    } catch (e) {
+      console.error('Restore failed:', e);
+      store.triggerToast("Failed to restore purchases.");
+    } finally {
+      IAP.endConnection();
     }
   };
 
@@ -305,6 +355,15 @@ export default function SettingsView() {
               </TouchableOpacity>
             )}
           </View>
+          
+          {Platform.OS !== 'web' && (
+            <TouchableOpacity 
+              onPress={handleRestorePurchases} 
+              style={{ marginTop: 16, paddingVertical: 12, borderTopWidth: 1, borderTopColor: colors.borderLight, alignItems: 'center' }}
+            >
+              <Text style={{ color: colors.primary, fontWeight: '700', fontSize: 12 }}>RESTORE PURCHASES</Text>
+            </TouchableOpacity>
+          )}
         </View>
 
         {/* 5. FAQs Accordion */}

@@ -48,7 +48,7 @@ export default function NotificationsView() {
       </View>
 
       <ScrollView contentContainerStyle={s.content}>
-        {store.notifications.length === 0 ? (
+        {(store.notifications || []).length === 0 ? (
           <View style={s.emptyState}>
             <Ionicons name="notifications-off-outline" size={64} color={colors.border} />
             <Text style={s.emptyText}>No new notifications</Text>

@@ -1,11 +1,12 @@
 import React from 'react';
 import { useState } from 'react';
-import { View, Text, StyleSheet, ImageBackground, TouchableOpacity, TextInput, ActivityIndicator, KeyboardAvoidingView, Platform, ScrollView } from 'react-native';
+import { View, Text, StyleSheet, ImageBackground, TouchableOpacity, TextInput, ActivityIndicator, KeyboardAvoidingView, Platform, ScrollView, Image } from 'react-native';
 import { supabase } from '../supabase';
 import { useAppStore } from '../store';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { Ionicons } from '@expo/vector-icons';
 import { useTheme } from '../theme';
+import { trackRegistrationStarted } from '../analytics';
 
 interface SplashViewProps {
   onLoginSuccess: () => void;
@@ -39,6 +40,7 @@ export default function SplashView({ onLoginSuccess }: SplashViewProps) {
     }
 
     if (authMode === 'signup') {
+      trackRegistrationStarted();
       if (password.length < 8) {
         triggerError('Password should be at least 8 characters.');
         return;
@@ -118,8 +120,8 @@ export default function SplashView({ onLoginSuccess }: SplashViewProps) {
           >
           {/* Header */}
           <View style={s.headerSection}>
-            <View style={s.logoBox}>
-              <Ionicons name="heart" size={36} color={colors.primary} />
+            <View style={[s.logoBox, { overflow: 'hidden' }]}>
+              <Image source={require('../../app/assets/Hook app logo.png')} style={{ width: '100%', height: '100%' }} resizeMode="cover" />
             </View>
             
             <Text style={s.title}>

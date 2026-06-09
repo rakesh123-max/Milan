@@ -1,5 +1,5 @@
 import React, { useEffect, useState } from 'react';
-import { View, Text, ActivityIndicator, TouchableOpacity, StatusBar, StyleSheet, Animated } from 'react-native';
+import { View, Text, ActivityIndicator, TouchableOpacity, StatusBar, StyleSheet, Animated, Image } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { Ionicons } from '@expo/vector-icons';
 import { useAppStore } from '../src/store';
@@ -117,9 +117,9 @@ export default function App() {
               setProfileSourceView('discover');
               setActiveView('profileDetail');
             }}
-            onLike={store.likeProfile}
-            onDislike={store.dislikeProfile}
-            onSuperLike={store.superLikeProfile}
+            onLike={(p, isSuper) => { store.likeProfile(p, isSuper); }}
+            onDislike={(p) => { store.dislikeProfile(p); }}
+            onSuperLike={(p, msg) => { store.superLikeProfile(p); }}
           />
         );
       case 'profileDetail':
@@ -131,8 +131,8 @@ export default function App() {
               setSelectedProfile(null);
               setActiveView(profileSourceView);
             }}
-            onLike={store.likeProfile}
-            onDislike={store.dislikeProfile}
+            onLike={(p) => { store.likeProfile(p); }}
+            onDislike={(p) => { store.dislikeProfile(p); }}
           />
         );
       case 'myProfile':
@@ -200,7 +200,7 @@ export default function App() {
       {showTabBar && activeView !== 'profileDetail' && activeView !== 'myProfile' && (
         <View style={s.header}>
           <View style={s.headerLeft}>
-            <Ionicons name="heart" size={24} color={colors.primary} />
+            <Image source={require('./assets/Hook app logo.png')} style={{ width: 28, height: 28 }} resizeMode="contain" />
             <Text style={s.headerTitle}>Hook</Text>
           </View>
           <View style={s.headerRight}>
@@ -286,11 +286,11 @@ export default function App() {
       {store.matchModalUser && (
         <MatchFoundModal 
           currentUser={store.currentUser}
-          matchedUser={store.matchModalUser.user}
-          isSuperMatch={store.matchModalUser.isSuperMatch}
+          matchedUser={store.matchModalUser}
+          isSuperMatch={false}
           onClose={() => store.setMatchModalUser(null)}
           onStartChat={() => {
-            const matchedUser = store.matchModalUser?.user;
+            const matchedUser = store.matchModalUser;
             store.setMatchModalUser(null);
             if (matchedUser) {
               store.setActiveChatProfile(matchedUser);

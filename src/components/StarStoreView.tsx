@@ -6,6 +6,7 @@ import { Ionicons } from '@expo/vector-icons';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { supabase } from '../supabase';
 import * as WebBrowser from 'expo-web-browser';
+import { Platform } from 'react-native';
 
 export function StarStoreView() {
   const colors = useTheme();
@@ -25,13 +26,17 @@ export function StarStoreView() {
   const handlePurchase = (packId: string) => {
     let priceText = '';
     let planName = '';
+    const isMobile = Platform.OS === 'android' || Platform.OS === 'ios';
+
     if (packId === 'star_5') { priceText = '₹49'; planName = '5 Stars Pack'; }
     if (packId === 'star_10') { priceText = '₹89'; planName = '10 Stars Pack'; }
     if (packId === 'star_20') { priceText = '₹169'; planName = '20 Stars Pack'; }
     if (packId === 'star_50') { priceText = '₹399'; planName = '50 Stars Pack'; }
 
+    const mappedPackId = isMobile ? `hook_${packId}` : packId;
+
     store.setCheckoutItem({
-      planType: packId,
+      planType: mappedPackId,
       priceText,
       planName
     });

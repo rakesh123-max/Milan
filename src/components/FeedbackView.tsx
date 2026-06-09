@@ -5,6 +5,7 @@ import * as ImagePicker from 'expo-image-picker';
 import { useAppStore } from '../store';
 import { useTheme } from '../theme';
 import { supabase } from '../supabase';
+import { trackFeedbackSubmitted } from '../analytics';
 
 const FEEDBACK_TYPES = [
   { id: 'bug_report', label: 'Bug Report', icon: 'bug', color: '#FF6464' },
@@ -77,6 +78,7 @@ export default function FeedbackView() {
 
       if (error) throw error;
 
+      trackFeedbackSubmitted(feedbackType);
       setSubmitted(true);
     } catch (err: any) {
       console.error('Feedback submission error:', err);

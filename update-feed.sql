@@ -36,7 +36,10 @@ RETURNS TABLE (
   priority_level INT,
   has_super_liked_me BOOLEAN,
   super_like_message TEXT,
-  ranking_score INT
+  ranking_score INT,
+  is_boosted BOOLEAN,
+  boost_started_at TIMESTAMPTZ,
+  boost_expires_at TIMESTAMPTZ
 ) AS $$
 DECLARE
   current_user_city TEXT;
@@ -100,7 +103,10 @@ BEGIN
     sub.priority_level,
     sub.has_super_liked_me,
     sub.super_like_message,
-    (100 + sub.compatibility_score + sub.boost_bonus)::INT AS ranking_score
+    (100 + sub.compatibility_score)::INT AS ranking_score,
+    sub.is_boosted,
+    sub.boost_started_at,
+    sub.boost_expires_at
   FROM (
     SELECT 
       u.id,
@@ -122,6 +128,10 @@ BEGIN
       u.additional_images,
       u.verification_status,
       u.profile_completed,
+      u.boost_started_at,
+      u.boost_expires_at,
+      (u.boost_expires_at > NOW()) AS is_boosted,
+      u.created_at,
       
       -- COMPATIBILITY SCORE CALCULATION (Capped at 99)
       LEAST((
@@ -156,17 +166,11 @@ BEGIN
          END)
       ), 99)::INT AS compatibility_score,
 
-      -- BOOST BONUS
-      (CASE WHEN u.boost_end_time > NOW() THEN 50 ELSE 0 END)::INT AS boost_bonus,
-
       -- FEED PRIORITIZATION LEVEL
       (
         CASE 
           -- Priority 0: Super Liked Me
-          WHEN EXISTS (
-            SELECT 1 FROM public.swipes s 
-            WHERE s.swiper_user_id = u.id AND s.swiped_user_id = current_user_id AND s.action = 'super_like'
-          ) THEN 0
+          WHEN sl.has_super_liked THEN 0
           -- Priority 1: Same city users
           WHEN u.city = current_user_city THEN 1
           -- Priority 2: Same state users (checking substring overlap)
@@ -180,19 +184,18 @@ BEGIN
       )::INT AS priority_level,
 
       -- SUPER LIKED ME FLAG
-      EXISTS (
-        SELECT 1 FROM public.swipes s 
-        WHERE s.swiper_user_id = u.id AND s.swiped_user_id = current_user_id AND s.action = 'super_like'
-      ) AS has_super_liked_me,
+      COALESCE(sl.has_super_liked, false) AS has_super_liked_me,
 
       -- SUPER LIKE MESSAGE
-      (
-        SELECT message FROM public.swipes s 
-        WHERE s.swiper_user_id = u.id AND s.swiped_user_id = current_user_id AND s.action = 'super_like'
-        ORDER BY created_at DESC LIMIT 1
-      ) AS super_like_message
+      sl.super_like_message
 
     FROM public.users u
+    LEFT JOIN LATERAL (
+      SELECT true AS has_super_liked, s.message AS super_like_message
+      FROM public.swipes s
+      WHERE s.swiper_user_id = u.id AND s.swiped_user_id = current_user_id AND s.action = 'super_like'
+      ORDER BY s.created_at DESC LIMIT 1
+    ) sl ON true
     WHERE 
       -- EXCLUSIONS
       u.id != current_user_id
@@ -226,7 +229,10 @@ BEGIN
   -- SORT BY SUPER LIKES FIRST (Priority 0), THEN BY TOTAL RANKING SCORE DESC, THEN RANDOM
   ORDER BY 
     (CASE WHEN sub.priority_level = 0 THEN 0 ELSE 1 END) ASC,
-    (100 + sub.compatibility_score + sub.boost_bonus) DESC,
+    sub.is_boosted DESC,
+    COALESCE(sub.boost_started_at, '1970-01-01'::TIMESTAMPTZ) DESC,
+    (100 + sub.compatibility_score) DESC,
+    sub.created_at DESC,
     random()
   LIMIT limit_val 
   OFFSET offset_val;

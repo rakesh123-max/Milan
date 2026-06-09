@@ -17,6 +17,7 @@ import TermsOfServiceView from './components/TermsOfServiceView';
 import SettingsView from './components/SettingsView';
 import MatchFoundModal from './components/MatchFoundModal';
 import CheckoutView from './components/CheckoutView';
+import { StarStoreView } from './components/StarStoreView';
 
 export default function App() {
   const store = useAppStore();
@@ -110,9 +111,9 @@ export default function App() {
                 setProfileSourceView('discover');
                 setActiveView('profileDetail');
               }}
-              onLike={store.likeProfile}
-              onDislike={store.dislikeProfile}
-              onSuperLike={store.superLikeProfile}
+              onLike={(p, isSuper) => { store.likeProfile(p, isSuper); }}
+              onDislike={(p) => { store.dislikeProfile(p); }}
+              onSuperLike={(p, msg) => { store.superLikeProfile(p); }}
             />
           </div>
         );
@@ -148,6 +149,12 @@ export default function App() {
             <CheckoutView />
           </div>
         );
+      case 'starStore':
+        return (
+          <div className="py-6 px-4 w-full h-full">
+            <StarStoreView />
+          </div>
+        );
       case 'profileDetail':
         if (!selectedProfile) return null;
         return (
@@ -157,8 +164,8 @@ export default function App() {
               setSelectedProfile(null);
               setActiveView(profileSourceView);
             }}
-            onLike={store.likeProfile}
-            onDislike={store.dislikeProfile}
+            onLike={(p) => { store.likeProfile(p); }}
+            onDislike={(p) => { store.dislikeProfile(p); }}
           />
         );
       case 'myProfile':
@@ -201,7 +208,7 @@ export default function App() {
       {showTabBar && activeView !== 'profileDetail' && activeView !== 'myProfile' && (
         <header style={safeAreaStyle} className={`shrink-0 w-full z-40 bg-surface/80 backdrop-blur-xl border-b border-white/5 flex items-center justify-between px-4 py-3 ${ptSafeClass}`}>
           <div className="flex items-center gap-2">
-            <span className="material-symbols-outlined text-primary material-icons-filled text-2xl shadow-sm">volunteer_activism</span>
+            <img src="/assets/Hook app logo.png" alt="Hook Logo" className="w-7 h-7 object-contain" />
             <span className="text-lg font-black text-on-surface tracking-tight hidden sm:block">Hook</span>
           </div>
           <div className="flex gap-3 items-center">
@@ -261,11 +268,11 @@ export default function App() {
       {store.matchModalUser && (
         <MatchFoundModal 
           currentUser={store.currentUser}
-          matchedUser={store.matchModalUser.user}
-          isSuperMatch={store.matchModalUser.isSuperMatch}
+          matchedUser={store.matchModalUser}
+          isSuperMatch={false}
           onClose={() => store.setMatchModalUser(null)}
           onStartChat={() => {
-            store.setActiveChatProfile(store.matchModalUser.user);
+            store.setActiveChatProfile(store.matchModalUser);
             store.setMatchModalUser(null);
             setActiveView('chat');
           }}

@@ -49,24 +49,25 @@ export interface UserProfile {
   superLikeMessage?: string;
 
   // Monetization & Limits
-  premiumPlanType?: 'free' | 'plus' | 'gold' | 'platinum';
+  premiumPlanType?: string;
   is_premium?: boolean;
   premium_expires_at?: string;
   starBalance?: number;
   lastStarDate?: string;
-  starsToday?: number;
+  starsUsedMonth?: number;
   likesToday?: number;
   lastLikeDate?: string;
   rewindsRemaining?: number;
   boostsRemaining?: number;
-  boostStartTime?: string;
-  boostEndTime?: string;
+  boostStartedAt?: string;
+  boostExpiresAt?: string;
 
   // Chat-related optional fields (injected dynamically)
   lastMessage?: string;
   lastMessageAt?: Date | string | null;
   unreadCount?: number;
   isOnline?: boolean;
+  chatId?: string;
 
   // AI-Ready Extensible Structure
   aiCompatScore?: number;
@@ -137,6 +138,12 @@ export interface FilterState {
   ageMax: number;
   city: string;
   diet: string;
+}
+
+export interface SwipeAction {
+  profile: UserProfile;
+  action: 'like' | 'dislike' | 'super_like';
+  timestamp: number;
 }
 
 export interface ChatMessage {

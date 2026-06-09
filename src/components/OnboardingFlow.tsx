@@ -6,6 +6,7 @@ import { OnboardingState } from '../types';
 import { supabase } from '../supabase';
 import { useTheme } from '../theme';
 import { useAppStore } from '../store';
+import { trackRegistrationStarted, trackRegistrationCompleted, trackVerificationSubmitted } from '../analytics';
 
 interface OnboardingFlowProps {
   state: OnboardingState;
@@ -48,6 +49,10 @@ export default function OnboardingFlow({ state, onChange, onBack, onComplete }: 
   
   const [uploading, setUploading] = useState(false);
   const [uploadStatus, setUploadStatus] = useState('');
+
+  React.useEffect(() => {
+    trackRegistrationStarted();
+  }, []);
 
   const triggerError = (msg: string) => setError(msg);
 
@@ -182,6 +187,9 @@ export default function OnboardingFlow({ state, onChange, onBack, onComplete }: 
         user_id: fUser.id, document_type: 'ID Card', document_image_url: frontUrl,
         back_document_image_url: backUrl, selfie_image_url: selfieUrl, status: 'pending'
       });
+
+      trackRegistrationCompleted();
+      trackVerificationSubmitted();
 
       setUploading(false);
       onComplete();

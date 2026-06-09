@@ -4,6 +4,12 @@ import AsyncStorage from '@react-native-async-storage/async-storage';
 import { UserProfile, OnboardingState, DiscoverFilters } from './types';
 import { supabase } from './supabase';
 import { User as SupabaseUser } from '@supabase/supabase-js';
+import { 
+  trackVerificationApproved, 
+  trackProfileLiked, 
+  trackProfileStarred, 
+  trackMatchCreated 
+} from './analytics';
 
 interface AppState {
   currentUser: UserProfile | null;
@@ -24,6 +30,7 @@ interface AppState {
   discoverFilters: DiscoverFilters;
   checkoutItem: { planType: string; priceText: string; planName: string } | null;
   setCheckoutItem: (item: { planType: string; priceText: string; planName: string } | null) => void;
+  notifications?: any[];
 
   // Loading states
   isLoadingProfiles: boolean;
@@ -53,6 +60,22 @@ interface AppState {
   markMessagesAsRead: (chatId: string) => Promise<void>;
   toggleTheme: () => void;
   setTheme: (theme: AppState['theme']) => void;
+  
+  // Chat Extensions
+  activeMessages: import('./types').ChatMessage[];
+  lastSwipeAction: import('./types').SwipeAction | null;
+  fetchMessages: (chatId: string) => Promise<void>;
+  sendMessage: (chatId: string, text: string, type?: string) => Promise<void>;
+  blockUser: (userId: string) => Promise<void>;
+  deleteConversation: (userId: string) => Promise<void>;
+  
+  // Discover Extensions
+  rewindSwipe: () => Promise<UserProfile | null>;
+  activateBoost: () => Promise<void>;
+
+  // Notifications
+  fetchNotifications: () => Promise<void>;
+  markNotificationAsRead: (id: string) => Promise<void>;
 
   // Internal
   handleAuthChange: (sUser: SupabaseUser | null) => Promise<void>;
@@ -102,6 +125,8 @@ export const useAppStore = create<AppState>()(
     (set, get) => {
       let profileSubscription: any = null;
       let conversationsSubscription: any = null;
+      let presenceChannel: any = null;
+      let authChangePromise: Promise<void> | null = null;
 
       return {
         currentUser: null,
@@ -112,12 +137,16 @@ export const useAppStore = create<AppState>()(
         likedProfiles: [],
         dislikedProfiles: [],
         profiles: [],
+        lastSwipeAction: null,
         conversations: [],
         activeChatProfile: null,
         matchModalUser: null,
         globalAlert: null,
+        notifications: [],
         isUpgraded: false,
         theme: 'light',
+        checkoutItem: null,
+        setCheckoutItem: (item) => set({ checkoutItem: item }),
         isLoadingProfiles: false,
         isLoadingChats: false,
         onboardingState: { ...defaultOnboardingState },
@@ -128,6 +157,156 @@ export const useAppStore = create<AppState>()(
           diet: 'All',
           subCommunity: 'All',
           genderPreference: 'All',
+        },
+        activeMessages: [],
+
+        fetchMessages: async (chatId: string) => {
+          const sUser = get().supabaseUser;
+          if (!sUser || !chatId) return;
+          try {
+            const { data, error } = await supabase
+              .from('messages')
+              .select('*')
+              .eq('chat_id', chatId)
+              .order('created_at', { ascending: true });
+            
+            if (error) throw error;
+            
+            if (data) {
+              const mapped = data.map((m: any) => ({
+                id: m.id,
+                profilesId: m.sender_id || '',
+                sender: (m.message_type === 'system' ? 'system' : (m.sender_id === sUser.id ? 'user' : 'match')) as 'system' | 'user' | 'match',
+                text: m.message_content,
+                timestamp: new Date(m.created_at),
+                isRead: m.is_read || false,
+                imageUrl: m.message_type === 'image' ? m.message_content : undefined
+              }));
+              set({ activeMessages: mapped });
+            }
+          } catch (err) {
+            console.error('Error fetching messages:', err);
+          }
+        },
+        sendMessage: async (chatId, text, type = 'text') => {
+          const sUser = get().supabaseUser;
+          if (!sUser || !chatId) return;
+          try {
+            const { error } = await supabase.from('messages').insert({
+              chat_id: chatId,
+              sender_id: sUser.id,
+              message_content: text,
+              message_type: type
+            });
+            if (error) throw error;
+            
+            // Trigger a notification for the recipient so they know they received a message
+            const currentChat = get().conversations.find(c => c.chatId === chatId);
+            if (currentChat) {
+              await supabase.from('notifications').insert({
+                user_id: currentChat.id,
+                sender_id: sUser.id,
+                type: 'message',
+                title: 'New Message',
+                message: type === 'image' ? 'Sent you an image' : text
+              });
+            }
+            
+            // Realtime will handle updating the UI
+          } catch (err: any) {
+            console.error('Error sending message:', err);
+            get().triggerToast(err.message || 'Failed to send message.');
+          }
+        },
+        blockUser: async (userId) => {},
+        deleteConversation: async (userId) => {},
+        rewindSwipe: async () => {
+          const sUser = get().supabaseUser;
+          const { lastSwipeAction } = get();
+
+          if (!sUser || !lastSwipeAction || lastSwipeAction.action !== 'dislike') {
+            get().triggerToast('Nothing to rewind.');
+            return null;
+          }
+
+          try {
+            // Delete the swipe from DB
+            const { error } = await supabase
+              .from('swipes')
+              .delete()
+              .eq('swiper_user_id', sUser.id)
+              .eq('swiped_user_id', lastSwipeAction.profile.id)
+              .eq('action', 'dislike');
+
+            if (error) {
+              console.error('Failed to rewind swipe in DB', error);
+              // We will continue optimistically anyway to unblock the user
+            }
+
+            // Remove from local dislikedProfiles array
+            set((state) => ({
+              dislikedProfiles: state.dislikedProfiles.filter(id => id !== lastSwipeAction.profile.id),
+              lastSwipeAction: null // Clear the action so they can't rewind it twice
+            }));
+
+            // Return the entire cached profile so the UI can inject it immediately
+            return lastSwipeAction.profile;
+          } catch (err) {
+            console.error('Error rewinding swipe:', err);
+            get().triggerToast('Failed to rewind.');
+            return null;
+          }
+        },
+        activateBoost: async () => {
+          const sUser = get().supabaseUser;
+          if (!sUser) return;
+          try {
+            const { error } = await supabase.rpc('activate_boost');
+            if (error) {
+              if (error.message.includes('Boost is a Premium feature')) {
+                get().triggerToast('Boost is a Premium feature.');
+                get().setActiveView('premium');
+                return;
+              }
+              throw error;
+            }
+            get().triggerToast('Boost activated successfully!');
+            // Re-fetch user profile to sync boost_expires_at
+            get().handleAuthChange(sUser);
+          } catch (err: any) {
+            console.error('Error activating boost:', err);
+            get().triggerToast(err.message || 'Failed to activate boost.');
+          }
+        },
+
+        fetchNotifications: async () => {
+          const user = get().currentUser;
+          if (!user) return;
+          try {
+            const { data, error } = await supabase
+              .from('notifications')
+              .select('*')
+              .eq('user_id', user.id)
+              .order('created_at', { ascending: false })
+              .limit(50);
+            if (!error && data) {
+              set({ notifications: data });
+            }
+          } catch (error) {
+            console.error('Error fetching notifications:', error);
+          }
+        },
+        markNotificationAsRead: async (id: string) => {
+          try {
+            await supabase.from('notifications').update({ is_read: true }).eq('id', id);
+            set((state) => ({
+              notifications: (state.notifications || []).map((n: any) =>
+                n.id === id ? { ...n, is_read: true } : n
+              ),
+            }));
+          } catch (error) {
+            console.error('Error marking notification read:', error);
+          }
         },
 
         initializeAuthListener: () => {
@@ -143,7 +322,13 @@ export const useAppStore = create<AppState>()(
         },
 
     handleAuthChange: async (sUser: SupabaseUser | null) => {
-      set({ supabaseUser: sUser, isAuthenticated: !!sUser });
+      // Use a promise to serialize concurrent calls
+      if (authChangePromise) {
+        await authChangePromise;
+      }
+      
+      const doAuthChange = async () => {
+        set({ supabaseUser: sUser, isAuthenticated: !!sUser });
 
       if (profileSubscription) {
         supabase.removeChannel(profileSubscription);
@@ -194,6 +379,11 @@ export const useAppStore = create<AppState>()(
             premiumPlanType: profile.premium_plan_type || 'free',
             likesToday: profile.likes_today || 0,
             lastLikeDate: profile.last_like_date,
+            starsUsedMonth: profile.stars_used_month || 0,
+            lastStarDate: profile.last_star_reset_date,
+            boostsRemaining: profile.boosts_remaining || 0,
+            boostStartedAt: profile.boost_started_at,
+            boostExpiresAt: profile.boost_expires_at,
           } as any;
 
           set({ currentUser: formattedProfile });
@@ -285,6 +475,7 @@ export const useAppStore = create<AppState>()(
         }
 
         get().fetchConversations();
+        get().fetchNotifications();
         set({ authLoading: false });
 
         // Set up real-time listener for this user
@@ -294,20 +485,77 @@ export const useAppStore = create<AppState>()(
              get().handleAuthChange(sUser);
           }).subscribe();
 
+        // Realtime Presence tracking
+        if (!presenceChannel) {
+          // Clean up any lingering channel from hot reloads
+          const existingChannels = supabase.getChannels();
+          existingChannels.forEach(c => {
+            if (c.topic === 'realtime:online-users') {
+              supabase.removeChannel(c);
+            }
+          });
+
+          presenceChannel = supabase.channel('online-users', {
+            config: {
+              presence: { key: sUser.id },
+            },
+          });
+
+          presenceChannel
+            .on('presence', { event: 'sync' }, () => {
+              const state = presenceChannel.presenceState();
+              const onlineIds = Object.keys(state);
+              
+              set((s) => {
+                const newConversations = s.conversations.map(c => ({
+                  ...c,
+                  isOnline: onlineIds.includes(c.id)
+                }));
+                const newActiveChat = s.activeChatProfile ? {
+                  ...s.activeChatProfile,
+                  isOnline: onlineIds.includes(s.activeChatProfile.id)
+                } : null;
+                
+                return {
+                  conversations: newConversations,
+                  activeChatProfile: newActiveChat
+                };
+              });
+            })
+            .subscribe(async (status: string) => {
+              if (status === 'SUBSCRIBED') {
+                await presenceChannel.track({ online_at: new Date().toISOString() });
+              }
+            });
+        }
+
       } else {
+        if (presenceChannel) {
+          supabase.removeChannel(presenceChannel);
+          presenceChannel = null;
+        }
         set({
           currentUser: null,
           likedProfiles: [],
           dislikedProfiles: [],
+          profiles: [],
+          lastSwipeAction: null,
           conversations: [],
           activeChatProfile: null,
           matchModalUser: null,
           authLoading: false,
         });
       }
-    },
+    };
+    
+    authChangePromise = doAuthChange().finally(() => {
+      authChangePromise = null;
+    });
+    
+    await authChangePromise;
+  },
 
-    setAuthLoading: (loading) => set({ authLoading: loading }),
+  setAuthLoading: (loading) => set({ authLoading: loading }),
 
     setActiveView: (view) => {
       const current = get().currentUser;
@@ -365,7 +613,7 @@ export const useAppStore = create<AppState>()(
       }
     },
 
-    setCheckoutItem: (item) => set({ checkoutItem: item }),
+
 
     registerPushToken: async () => {
       const sUser = get().supabaseUser;
@@ -474,51 +722,34 @@ export const useAppStore = create<AppState>()(
       if (!sUser || !current) return;
 
       const profileId = profile.id;
-      const selfUid = sUser.id;
 
       try {
-        await supabase.from('swipes').upsert({
-          swiper_user_id: selfUid,
-          swiped_user_id: profileId,
-          action: isSuperLike ? 'super_like' : 'like'
+        const { data, error } = await supabase.rpc('process_swipe', {
+          target_user_id: profileId,
+          swipe_action: isSuperLike ? 'super_like' : 'like'
         });
-        
-        set((state) => ({ likedProfiles: [...state.likedProfiles, profileId] }));
 
-        // Check for mutual match
-        const { data: theirSwipe } = await supabase
-          .from('swipes')
-          .select('*')
-          .eq('swiper_user_id', profileId)
-          .eq('swiped_user_id', selfUid)
-          .in('action', ['like', 'super_like'])
-          .maybeSingle();
-
-        if (theirSwipe) {
-          // Mutual Match!
-          const { data: match } = await supabase.from('matches').insert({
-            user_one_id: selfUid,
-            user_two_id: profileId
-          }).select().single();
-
-          if (match) {
-            const { data: chat } = await supabase.from('chats').insert({
-              match_id: match.id,
-              last_message: `Namaste! ${current.name.split(' ')[0]} and ${profile.name.split(' ')[0]} are now connected.`
-            }).select().single();
-
-            if (chat) {
-              await supabase.from('messages').insert({
-                chat_id: chat.id,
-                sender_id: selfUid, // use self as system for now
-                message_content: `Namaste! You both shared mutual interest. Start your conversation!`
-              });
-            }
-            get().setMatchModalUser(profile);
-          }
+        if (error) {
+          get().triggerToast(error.message || 'Failed to swipe.');
+          return;
         }
-      } catch (err) {
+        
+        if (isSuperLike) trackProfileStarred(profileId);
+        else trackProfileLiked(profileId);
+
+        set((state) => ({ 
+          likedProfiles: [...state.likedProfiles, profileId],
+          lastSwipeAction: null // Clear rewind state on like
+        }));
+
+        // Check for mutual match returned from RPC
+        if (data && data.mutual_match) {
+          trackMatchCreated(profileId);
+          get().setMatchModalUser(profile);
+        }
+      } catch (err: any) {
         console.error('Error swiping like:', err);
+        get().triggerToast(err.message || 'An error occurred while swiping.');
       }
     },
 
@@ -526,12 +757,22 @@ export const useAppStore = create<AppState>()(
       const sUser = get().supabaseUser;
       if (!sUser) return;
       try {
-        await supabase.from('swipes').upsert({
-          swiper_user_id: sUser.id,
-          swiped_user_id: profile.id,
-          action: 'dislike'
+        console.log('Attempting dislike on profile.id:', profile.id, 'sUser.id:', sUser.id);
+        const { error } = await supabase.rpc('process_swipe', {
+          target_user_id: profile.id,
+          swipe_action: 'dislike'
         });
-        set((state) => ({ dislikedProfiles: [...state.dislikedProfiles, profile.id] }));
+        
+        if (error) {
+          console.warn('Backend swipe rejection:', error.message);
+          // If the backend rejects it (e.g. "Cannot swipe on yourself"), we still advance the UI
+          // so the user doesn't get stuck.
+        }
+        
+        set((state) => ({ 
+          dislikedProfiles: [...state.dislikedProfiles, profile.id],
+          lastSwipeAction: { profile, action: 'dislike', timestamp: Date.now() }
+        }));
       } catch (err) {
         console.error('Error swiping dislike:', err);
       }
@@ -612,6 +853,7 @@ export const useAppStore = create<AppState>()(
               familyFather: otherUser.father_name,
               interests: otherUser.interests || [],
               // Chat specific fields
+              chatId: chatId,
               lastMessage: chatInfo.last_message || 'Tap to start conversation',
               lastMessageAt: chatInfo.last_message_at ? new Date(chatInfo.last_message_at) : null,
               unreadCount: chatId ? (unreadCountsMap[chatId] || 0) : 0,
@@ -634,12 +876,31 @@ export const useAppStore = create<AppState>()(
 
           // Sort by last message time
           deduplicatedProfiles.sort((a: any, b: any) => {
-            if (!a.lastMessageAt) return 1;
-            if (!b.lastMessageAt) return -1;
-            return b.lastMessageAt.getTime() - a.lastMessageAt.getTime();
+            const timeA = a.lastMessageAt ? a.lastMessageAt.getTime() : 0;
+            const timeB = b.lastMessageAt ? b.lastMessageAt.getTime() : 0;
+            return timeB - timeA;
           });
 
-          set({ conversations: deduplicatedProfiles, isLoadingChats: false });
+          // Apply presence state
+          const currentPresenceState = presenceChannel ? presenceChannel.presenceState() : {};
+          const onlineIds = Object.keys(currentPresenceState);
+          
+          const finalProfiles = deduplicatedProfiles.map(p => ({
+            ...p,
+            isOnline: onlineIds.includes(p.id)
+          }));
+
+          set({ conversations: finalProfiles, isLoadingChats: false });
+          
+          // Keep activeChatProfile in sync with latest data (e.g. lastMessage updates)
+          const currentActiveChat = get().activeChatProfile;
+          if (currentActiveChat) {
+            const updatedActive = finalProfiles.find(p => p.id === currentActiveChat.id);
+            if (updatedActive) {
+              set({ activeChatProfile: updatedActive });
+            }
+          }
+
         } else {
           set({ conversations: [], isLoadingChats: false });
         }
@@ -654,8 +915,17 @@ export const useAppStore = create<AppState>()(
         .on('postgres_changes', { event: '*', schema: 'public', table: 'chats' }, () => {
           fetchChats();
         })
-        .on('postgres_changes', { event: '*', schema: 'public', table: 'messages' }, () => {
+        .on('postgres_changes', { event: '*', schema: 'public', table: 'messages' }, (payload: any) => {
           fetchChats();
+          
+          // Realtime updates for active messages
+          const state = get();
+          if (state.activeChatProfile) {
+            const currentChat = state.conversations.find(c => c.id === state.activeChatProfile?.id);
+            if (currentChat && payload.new && payload.new.chat_id === currentChat.chatId) {
+              state.fetchMessages(currentChat.chatId);
+            }
+          }
         })
         .subscribe();
     },
@@ -690,6 +960,9 @@ export const useAppStore = create<AppState>()(
       try {
         await supabase.from('users').update({ verification_status: 'approved' }).eq('id', userId);
         await supabase.from('verification_documents').update({ status: 'approved' }).eq('user_id', userId);
+        
+        trackVerificationApproved(userId);
+        
         get().triggerToast('Profile approved and verified successfully.');
       } catch (err) {
         console.error('Error approving verification:', err);
