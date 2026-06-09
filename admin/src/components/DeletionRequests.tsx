@@ -1,6 +1,6 @@
 import { useState } from 'react';
 import { useAdminStore } from '../store';
-import { Trash2, AlertCircle, CheckCircle, XCircle } from 'lucide-react';
+import { Trash2, CheckCircle, XCircle } from 'lucide-react';
 
 export default function DeletionRequests() {
   const { deletionRequests, approveDeletion, rejectDeletion } = useAdminStore();
