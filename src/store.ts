@@ -120,8 +120,12 @@ const defaultOnboardingState: OnboardingState = {
   selfieTaken: false,
 };
 
-export const useAppStore = create<AppState>()(
-  persist(
+export let useAppStore: any = null;
+export let storeStartupError: any = null;
+
+try {
+  useAppStore = create<AppState>()(
+    persist(
     (set, get) => {
       let profileSubscription: any = null;
       let conversationsSubscription: any = null;
@@ -310,14 +314,19 @@ export const useAppStore = create<AppState>()(
         },
 
         initializeAuthListener: () => {
-          supabase.auth.getSession().then(({ data: { session } }) => {
+          supabase.auth.getSession().then(({ data: { session }, error }) => {
+            if (error) {
+              console.warn('Supabase getSession warning:', error.message);
+            }
             const user = session?.user ?? null;
-            get().handleAuthChange(user);
+            get().handleAuthChange(user).catch(console.warn);
+          }).catch((err) => {
+            console.warn('Unhandled getSession error:', err);
           });
 
-          supabase.auth.onAuthStateChange((_event, session) => {
+          supabase.auth.onAuthStateChange((event, session) => {
             const user = session?.user ?? null;
-            get().handleAuthChange(user);
+            get().handleAuthChange(user).catch(console.warn);
           });
         },
 
@@ -524,7 +533,11 @@ export const useAppStore = create<AppState>()(
             })
             .subscribe(async (status: string) => {
               if (status === 'SUBSCRIBED') {
-                await presenceChannel.track({ online_at: new Date().toISOString() });
+                try {
+                  await presenceChannel.track({ online_at: new Date().toISOString() });
+                } catch (e) {
+                  console.error('Failed to track presence', e);
+                }
               }
             });
         }
@@ -704,7 +717,8 @@ export const useAppStore = create<AppState>()(
           compatibilityPct: u.compatibility_score || 0,
           familyFather: u.father_name,
           interests: u.interests || [],
-          hasSuperLikedMe: u.has_super_liked_me || false
+          hasSuperLikedMe: u.has_super_liked_me || false,
+          isBoosted: u.is_boosted || false
         } as unknown as UserProfile));
 
         set({ profiles: fetched, isLoadingProfiles: false });
@@ -1040,3 +1054,9 @@ export const useAppStore = create<AppState>()(
 }
 )
 );
+} catch (error) {
+  storeStartupError = { module: 'Zustand Store', error };
+  console.error("Zustand Store Initialization Failed:", error);
+  // Fallback dummy store to prevent import crash
+  useAppStore = create<AppState>()(() => ({} as unknown as AppState));
+}

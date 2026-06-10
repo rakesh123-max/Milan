@@ -2,6 +2,8 @@ import React, { useState } from 'react';
 import { View, Text, TextInput, TouchableOpacity, ScrollView, Image, ActivityIndicator, KeyboardAvoidingView, Platform, Alert, StyleSheet } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
 import * as ImagePicker from 'expo-image-picker';
+import * as FileSystem from 'expo-file-system/legacy';
+import { decode } from 'base64-arraybuffer';
 import { OnboardingState } from '../types';
 import { supabase } from '../supabase';
 import { useTheme } from '../theme';
@@ -127,19 +129,18 @@ export default function OnboardingFlow({ state, onChange, onBack, onComplete }: 
   };
 
   const uploadProfilePhoto = async (uri: string, path: string) => {
-    const res = await fetch(uri);
-    const blob = await res.blob();
-    const { error } = await supabase.storage.from('profile-images').upload(path, blob, { contentType: blob.type || 'image/jpeg' });
+    const base64 = await FileSystem.readAsStringAsync(uri, { encoding: 'base64' });
+    const { error } = await supabase.storage.from('profile-images').upload(path, decode(base64), { contentType: 'image/jpeg' });
     if (error) throw error;
     return supabase.storage.from('profile-images').getPublicUrl(path).data.publicUrl;
   };
 
   const uploadVerificationDocument = async (uri: string, path: string) => {
-    const res = await fetch(uri);
-    const blob = await res.blob();
-    const { error } = await supabase.storage.from('verification-documents').upload(path, blob, { contentType: blob.type || 'image/jpeg' });
+    const base64 = await FileSystem.readAsStringAsync(uri, { encoding: 'base64' });
+    const { error } = await supabase.storage.from('verification-documents').upload(path, decode(base64), { contentType: 'image/jpeg' });
     if (error) throw error;
-    return supabase.storage.from('verification-documents').getPublicUrl(path).data.publicUrl;
+    // Return the raw storage path securely, not a public URL
+    return path;
   };
 
   const handleFinalSubmit = async () => {

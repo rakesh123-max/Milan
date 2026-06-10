@@ -13,17 +13,27 @@ const firebaseConfig = {
 };
 
 // Initialize Firebase
-const app = initializeApp(firebaseConfig);
-
-// Initialize Analytics conditionally
+let app: any = null;
 let analytics: any = null;
-isSupported().then((supported) => {
-  if (supported) {
-    analytics = getAnalytics(app);
-  }
-}).catch((err) => {
-  console.warn("Firebase Analytics is not supported in this environment:", err);
-});
+export let firebaseStartupError: any = null;
+
+try {
+  app = initializeApp(firebaseConfig);
+
+  // Initialize Analytics conditionally
+  isSupported().then((supported) => {
+    if (supported) {
+      analytics = getAnalytics(app);
+    }
+  }).catch((err) => {
+    console.warn("Firebase Analytics is not supported in this environment:", err);
+  });
+} catch (error) {
+  firebaseStartupError = { module: 'Firebase', error };
+  console.error("Firebase Initialization Failed:", error);
+}
+
+console.log("Firebase Initialized");
 
 export { app, analytics, logEvent };
 

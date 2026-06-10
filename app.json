@@ -20,12 +20,12 @@
       "bundleIdentifier": "com.hook.app",
       "icon": "./app/assets/Hook app logo.png"
     },
-    "main": "expo-router/entry",
     "scheme": "hook-matchmaker",
     "plugins": [
       "expo-router",
       "expo-web-browser",
-      "react-native-iap"
+      "react-native-iap",
+      "expo-font"
     ],
     "android": {
       "permissions": [
@@ -41,9 +41,7 @@
     "updates": {
       "url": "https://u.expo.dev/c645f8ff-f13e-4193-b64e-aea5add408ab"
     },
-    "runtimeVersion": {
-      "policy": "appVersion"
-    },
+    "runtimeVersion": "1.0.0",
     "extra": {
       "eas": {
         "projectId": "c645f8ff-f13e-4193-b64e-aea5add408ab"

@@ -407,6 +407,7 @@ export default function DiscoverView({
           {...(isTop ? panResponder.panHandlers : {})}
           style={[
             s.card,
+            profile.isBoosted && s.boostedCard,
             isTop ? {
               transform: [
                 { translateX: pan.x },
@@ -421,6 +422,12 @@ export default function DiscoverView({
             },
           ]}
         >
+          {profile.isBoosted && (
+            <View style={s.boostBadge}>
+              <Ionicons name="flash" size={14} color="#FFF" style={{ marginRight: 4 }} />
+              <Text style={s.boostBadgeText}>BOOSTED</Text>
+            </View>
+          )}
           {/* Stamp Overlays */}
           {isTop && (
             <>
@@ -855,6 +862,9 @@ const useStyles = (colors: any) => StyleSheet.create({
   resetBtn: { backgroundColor: colors.primaryContainer, borderWidth: 1, borderColor: 'rgba(255,126,95,0.2)', paddingHorizontal: 24, paddingVertical: 16, borderRadius: 12 },
   resetBtnText: { color: colors.primary, fontWeight: '700' },
   card: { position: 'absolute', top: 16, bottom: 96, left: 16, right: 16, borderRadius: 24, backgroundColor: colors.surface, overflow: 'hidden', borderWidth: 1, borderColor: colors.border },
+  boostedCard: { shadowColor: '#A855F7', shadowOffset: { width: 0, height: 0 }, shadowOpacity: 0.8, shadowRadius: 20, borderColor: '#A855F7', borderWidth: 2 },
+  boostBadge: { position: 'absolute', top: 16, right: 16, backgroundColor: 'rgba(168, 85, 247, 0.9)', paddingHorizontal: 12, paddingVertical: 6, borderRadius: 16, zIndex: 50, flexDirection: 'row', alignItems: 'center', shadowColor: '#A855F7', shadowOpacity: 0.5, shadowRadius: 10, borderWidth: 1, borderColor: '#FFF' },
+  boostBadgeText: { color: colors.staticWhite, fontWeight: '900', fontSize: 12, letterSpacing: 1 },
   stampLike: { position: 'absolute', top: 40, left: 32, zIndex: 30, borderWidth: 4, borderColor: colors.success, borderRadius: 12, paddingHorizontal: 16, paddingVertical: 8, transform: [{ rotate: '-12deg' }] },
   stampLikeText: { color: colors.success, fontWeight: '900', fontSize: 30, letterSpacing: 4 },
   stampNope: { position: 'absolute', top: 40, right: 32, zIndex: 30, borderWidth: 4, borderColor: colors.error, borderRadius: 12, paddingHorizontal: 16, paddingVertical: 8, transform: [{ rotate: '12deg' }] },

@@ -76,6 +76,7 @@ export interface UserProfile {
 
   // Frontend State Flags
   isSuperMatch?: boolean;
+  isBoosted?: boolean;
 }
 
 export type SubCommunityOption = 'Maheshwari' | 'Agarwal' | 'Oswal' | 'Khandelwal' | 'Other';

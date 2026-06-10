@@ -22,6 +22,7 @@ import { UserProfile } from '../src/types';
 import { useTheme } from '../src/theme';
 
 export default function App() {
+  console.log("App Started");
   const colors = useTheme();
   const s = React.useMemo(() => useStyles(colors), [colors]);
 

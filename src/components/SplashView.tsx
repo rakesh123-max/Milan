@@ -71,7 +71,7 @@ export default function SplashView({ onLoginSuccess }: SplashViewProps) {
       }
       onLoginSuccess();
     } catch (err: any) {
-      console.error('Auth error:', err);
+      console.warn('Auth error:', err);
       if (err.message?.includes('Invalid login credentials')) {
         triggerError('Invalid email or password.');
       } else if (err.message?.includes('already registered') || err.code === 'user_already_exists') {

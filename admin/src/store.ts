@@ -99,26 +99,72 @@ export const useAdminStore = create<AdminState>((set) => ({
     const handleUser = async (user: User | null) => {
       if (user) {
         try {
-          // For simplicity in this demo, anyone logged into admin is admin
+          // SECURE ADMIN CHECK: Verify through the database function
+          const { data: isAdminData, error: adminError } = await supabase.rpc('is_admin');
+          if (adminError || !isAdminData) {
+            await supabase.auth.signOut();
+            set({ user: null, isAdmin: false, loading: false, error: 'Access denied. You are not authorized to view the admin dashboard.' });
+            return;
+          }
+
           set({ user, isAdmin: true, loading: false });
 
           const fetchRequests = async () => {
             const { data, error } = await supabase.from('verification_documents').select('*').order('created_at', { ascending: false });
             if (error) throw error;
             if (data) {
-              set({
-                requests: data.map((d: any) => ({
+              
+              const extractPath = (urlOrPath: string) => {
+                if (!urlOrPath) return '';
+                if (urlOrPath.startsWith('http')) {
+                  try {
+                    const match = urlOrPath.match(/verification-documents\/(.*)$/);
+                    if (match && match[1]) return decodeURIComponent(match[1]);
+                  } catch (e) {}
+                }
+                return urlOrPath;
+              };
+
+              // Generate signed URLs dynamically for secure document rendering
+              const mappedRequests = await Promise.all(data.map(async (d: any) => {
+                let frontUrl = '';
+                let backUrl = '';
+                let selfieUrl = '';
+
+                // Securely fetch signed URLs with 1-hour expiration
+                if (d.document_image_url) {
+                   const path = extractPath(d.document_image_url);
+                   const { data: fData, error: fErr } = await supabase.storage.from('verification-documents').createSignedUrl(path, 3600);
+                   if (fErr) console.error('Error signing front ID:', fErr);
+                   frontUrl = fData?.signedUrl || '';
+                }
+                if (d.back_document_image_url) {
+                   const path = extractPath(d.back_document_image_url);
+                   const { data: bData, error: bErr } = await supabase.storage.from('verification-documents').createSignedUrl(path, 3600);
+                   if (bErr) console.error('Error signing back ID:', bErr);
+                   backUrl = bData?.signedUrl || '';
+                }
+                if (d.selfie_image_url) {
+                   const path = extractPath(d.selfie_image_url);
+                   const { data: sData, error: sErr } = await supabase.storage.from('verification-documents').createSignedUrl(path, 3600);
+                   if (sErr) console.error('Error signing selfie:', sErr);
+                   selfieUrl = sData?.signedUrl || '';
+                }
+
+                return {
                   id: d.user_id,
-                  frontIdUrl: d.document_image_url,
-                  backIdUrl: d.back_document_image_url || '',
-                  selfieUrl: d.selfie_image_url,
+                  frontIdUrl: frontUrl,
+                  backIdUrl: backUrl,
+                  selfieUrl: selfieUrl,
                   status: d.status,
                   submittedAt: new Date(d.created_at),
                   reviewedAt: d.reviewed_at ? new Date(d.reviewed_at) : undefined,
                   rejectionReasons: d.rejection_reason ? [d.rejection_reason] : [],
                   rejectionNote: d.admin_notes
-                }))
-              });
+                };
+              }));
+              
+              set({ requests: mappedRequests });
             }
           };
 

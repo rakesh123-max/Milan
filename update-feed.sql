@@ -103,7 +103,7 @@ BEGIN
     sub.priority_level,
     sub.has_super_liked_me,
     sub.super_like_message,
-    (100 + sub.compatibility_score)::INT AS ranking_score,
+    (100 + sub.compatibility_score + (CASE WHEN sub.is_boosted THEN 50 ELSE 0 END))::INT AS ranking_score,
     sub.is_boosted,
     sub.boost_started_at,
     sub.boost_expires_at
@@ -229,9 +229,8 @@ BEGIN
   -- SORT BY SUPER LIKES FIRST (Priority 0), THEN BY TOTAL RANKING SCORE DESC, THEN RANDOM
   ORDER BY 
     (CASE WHEN sub.priority_level = 0 THEN 0 ELSE 1 END) ASC,
-    sub.is_boosted DESC,
+    ranking_score DESC,
     COALESCE(sub.boost_started_at, '1970-01-01'::TIMESTAMPTZ) DESC,
-    (100 + sub.compatibility_score) DESC,
     sub.created_at DESC,
     random()
   LIMIT limit_val 
