@@ -36,7 +36,7 @@ export default function PaymentCompletePage() {
       return () => clearTimeout(timer);
     }
 
-    // 2. Poll the database for webhook status updates (up to 10 attempts)
+    // 2. Poll the database for webMilan status updates (up to 10 attempts)
     let attempts = 0;
     const maxAttempts = 10;
     const intervalTime = 1500; // 1.5 seconds
@@ -80,10 +80,10 @@ export default function PaymentCompletePage() {
             clearInterval(pollInterval);
             setStatus('failure');
             setErrorMessage('Payment is taking longer than expected to process. We will update your profile as soon as it clears.');
-            
+
             // Still refresh user profile in case it updated in the last second
             await store.handleAuthChange(store.supabaseUser);
-            
+
             setTimeout(() => {
               router.replace('/');
               store.setActiveView('discover');
@@ -153,8 +153,8 @@ export default function PaymentCompletePage() {
             <Text style={[styles.subtitle, { color: colors.onSurfaceVariant }]}>
               {errorMessage}
             </Text>
-            <TouchableOpacity 
-              style={[styles.button, { backgroundColor: colors.primary }]} 
+            <TouchableOpacity
+              style={[styles.button, { backgroundColor: colors.primary }]}
               onPress={handleReturnHome}
             >
               <Text style={styles.buttonText}>Return Home</Text>

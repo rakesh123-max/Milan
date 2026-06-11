@@ -22,9 +22,9 @@ interface PremiumViewProps {
 }
 
 const GOOGLE_PRODUCT_IDS = [
-  'hook_plus_monthly',
-  'hook_premium_quarterly',
-  'hook_premium_annual'
+  'Milan_plus_monthly',
+  'Milan_premium_quarterly',
+  'Milan_premium_annual'
 ];
 
 export default function PremiumView({ onUpgradeSuccess, onBack }: PremiumViewProps) {
@@ -53,80 +53,11 @@ export default function PremiumView({ onUpgradeSuccess, onBack }: PremiumViewPro
     }
   }, []);
 
-  const pricingPlans = [
-    {
-      name: 'Plus',
-      priceText: '₹199 / month',
-      badge: '',
-      tagline: 'Basic premium features.',
-      features: [
-        { text: 'Unlimited Likes', active: true },
-        { text: '10 Stars per month', active: true },
-        { text: '5 Rewinds per month', active: true },
-        { text: 'Location Filter', active: true },
-        { text: 'Premium Theme Pack', active: true },
-        { text: 'Premium Badge', active: true },
-      ],
-      featured: false,
-    },
-    {
-      name: 'Premium',
-      priceText: '₹499 / 3 Months',
-      badge: '🔥 MOST POPULAR',
-      tagline: 'The gold standard in matchmaking.',
-      features: [
-        { text: 'Everything in Plus', active: true, highlighted: true },
-        { text: '30 Stars per month', active: true, highlighted: true },
-        { text: 'Unlimited Rewinds', active: true, highlighted: true },
-        { text: 'Location Change', active: true, highlighted: true },
-        { text: 'AI Chat Assistant', active: true, highlighted: true },
-        { text: 'AI Conversation Starters', active: true, highlighted: true },
-        { text: 'Visibility Score Boost', active: true, highlighted: true },
-        { text: 'Premium Theme Pack', active: true, highlighted: true },
-        { text: 'Premium Badge', active: true, highlighted: true },
-      ],
-      featured: true,
-    },
-    {
-      name: 'Premium Annual',
-      priceText: '₹1499 / year',
-      badge: '👑 BEST VALUE',
-      tagline: 'Maximum value and features.',
-      features: [
-        { text: 'Everything in Premium', active: true },
-        { text: '50 Stars per month', active: true },
-        { text: 'Increased Visibility Boosts', active: true },
-        { text: 'Exclusive Theme Pack', active: true },
-        { text: 'Early Access Features', active: true },
-        { text: 'Premium Annual Badge', active: true },
-      ],
-      featured: false,
-    },
-  ];
-
-  const handleCheckout = (planName: string) => {
-    let planType = '';
-    let priceText = '';
-    
-    const isMobile = Platform.OS === 'android' || Platform.OS === 'ios';
-
-    if (planName === 'Plus') { 
-      planType = isMobile ? 'hook_plus_monthly' : 'plus_monthly'; 
-      priceText = '₹199'; 
-    }
-    if (planName === 'Premium') { 
-      planType = isMobile ? 'hook_premium_quarterly' : 'premium_quarterly'; 
-      priceText = '₹499'; 
-    }
-    if (planName === 'Premium Annual') { 
-      planType = isMobile ? 'hook_premium_annual' : 'premium_annual'; 
-      priceText = '₹1499'; 
-    }
-
+  const handleCheckout = (plan: any) => {
     store.setCheckoutItem({
-      planType,
-      priceText,
-      planName: `${planName} Plan`
+      planType: plan.plan_key,
+      priceText: `₹${plan.price}`,
+      planName: plan.name
     });
     store.setActiveView('checkout');
   };
@@ -149,8 +80,8 @@ export default function PremiumView({ onUpgradeSuccess, onBack }: PremiumViewPro
         </Text>
       </View>
 
-      <TouchableOpacity 
-        style={s.starStoreBanner} 
+      <TouchableOpacity
+        style={s.starStoreBanner}
         onPress={() => store.setActiveView('starStore')}
       >
         <Ionicons name="star" size={24} color="#FFD700" />
@@ -162,31 +93,37 @@ export default function PremiumView({ onUpgradeSuccess, onBack }: PremiumViewPro
       </TouchableOpacity>
 
       <View style={s.plansWrap}>
-        {pricingPlans.map((plan) => {
-          const loadingThisPlan = selectedPlan === plan.name;
+        {store.subscriptionPlans.filter(p => p.is_active).map((plan) => {
+          const loadingThisPlan = selectedPlan === plan.plan_key;
+          const features = Array.isArray(plan.features) ? plan.features : [];
 
           return (
-            <View key={plan.name} style={[s.planCard, plan.featured ? s.planCardFeatured : s.planCardStandard]}>
-              {plan.badge ? (
+            <View key={plan.plan_key} style={[s.planCard, plan.is_popular ? s.planCardFeatured : s.planCardStandard]}>
+              {plan.offer_title ? (
                 <View style={s.featuredBadge}>
-                  <Text style={s.featuredBadgeText}>{plan.badge}</Text>
+                  <Text style={s.featuredBadgeText}>{plan.offer_title}</Text>
                 </View>
               ) : null}
 
-              <Text style={[s.planName, plan.featured && s.planNameFeatured]}>{plan.name}</Text>
-              <Text style={s.planTagline}>{plan.tagline}</Text>
+              <Text style={[s.planName, plan.is_popular && s.planNameFeatured]}>{plan.name}</Text>
+              <Text style={s.planTagline}>{plan.description}</Text>
 
               <View style={s.priceWrap}>
-                <Text style={s.priceAmount}>{plan.priceText}</Text>
+                <Text style={s.priceAmount}>₹{plan.price} / {plan.billing_cycle}</Text>
+                {plan.original_price ? (
+                  <Text style={{ fontSize: 14, color: colors.onSurfaceVariant, textDecorationLine: 'line-through', marginLeft: 8 }}>
+                    ₹{plan.original_price}
+                  </Text>
+                ) : null}
               </View>
 
               <View style={s.featuresWrap}>
-                {plan.features.map((feature, fIdx) => (
+                {features.map((feature: any, fIdx: number) => (
                   <View key={fIdx} style={[s.featureItem, !feature.active && { opacity: 0.3 }]}>
-                    <Ionicons 
-                      name={feature.active ? "checkmark-circle" : "close-circle"} 
-                      size={20} 
-                      color={!feature.active ? colors.onSurfaceVariant : feature.highlighted ? colors.primary : 'rgba(255,126,95,0.75)'} 
+                    <Ionicons
+                      name={feature.active ? "checkmark-circle" : "close-circle"}
+                      size={20}
+                      color={!feature.active ? colors.onSurfaceVariant : feature.highlighted ? colors.primary : 'rgba(255,126,95,0.75)'}
                       style={{ marginRight: 12 }}
                     />
                     <Text style={[s.featureText, feature.highlighted ? { color: colors.primary, fontWeight: '700' } : {}]}>
@@ -198,14 +135,18 @@ export default function PremiumView({ onUpgradeSuccess, onBack }: PremiumViewPro
 
               <TouchableOpacity
                 disabled={!!selectedPlan}
-                onPress={() => handleCheckout(plan.name)}
-                style={[s.btn, plan.featured ? s.btnPrimary : s.btnStandard, !!selectedPlan && { opacity: 0.5 }]}
+                onPress={() => {
+                  setSelectedPlan(plan.plan_key);
+                  handleCheckout(plan);
+                  setTimeout(() => setSelectedPlan(''), 500);
+                }}
+                style={[s.btn, plan.is_popular ? s.btnPrimary : s.btnStandard, !!selectedPlan && { opacity: 0.5 }]}
               >
                 {loadingThisPlan ? (
-                  <ActivityIndicator color={plan.featured ? colors.white : colors.primary} />
+                  <ActivityIndicator color={plan.is_popular ? colors.white : colors.primary} />
                 ) : (
-                  <Text style={[s.btnText, plan.featured ? s.btnTextPrimary : s.btnTextStandard]}>
-                    {plan.featured ? 'UPGRADE NOW' : 'GET STARTED'}
+                  <Text style={[s.btnText, plan.is_popular ? s.btnTextPrimary : s.btnTextStandard]}>
+                    Select {plan.name}
                   </Text>
                 )}
               </TouchableOpacity>

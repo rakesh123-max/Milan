@@ -1,26 +1,26 @@
 {
   "expo": {
-    "name": "Hook - Marwadi Dating",
-    "slug": "hook-matchmaker",
+    "name": "Milan - Marwadi Dating",
+    "slug": "Milan-matchmaker",
     "version": "1.0.0",
     "orientation": "portrait",
     "userInterfaceStyle": "dark",
     "backgroundColor": "#121214",
-    "icon": "./app/assets/Hook app logo.png",
+    "icon": "./app/assets/Milan app logo.png",
     "splash": {
-      "image": "./app/assets/Hook app logo.png",
+      "image": "./app/assets/Milan app logo.png",
       "resizeMode": "contain",
       "backgroundColor": "#121214"
     },
     "ios": {
       "supportsTablet": true,
       "infoPlist": {
-        "NSCameraUsageDescription": "Hook needs camera access to capture government ID curation photos and live selfies."
+        "NSCameraUsageDescription": "Milan needs camera access to capture government ID curation photos and live selfies."
       },
-      "bundleIdentifier": "com.hook.app",
-      "icon": "./app/assets/Hook app logo.png"
+      "bundleIdentifier": "com.Milan.app",
+      "icon": "./app/assets/Milan app logo.png"
     },
-    "scheme": "hook-matchmaker",
+    "scheme": "Milan-matchmaker",
     "plugins": [
       "expo-router",
       "expo-web-browser",
@@ -32,9 +32,9 @@
         "android.permission.CAMERA",
         "android.permission.RECORD_AUDIO"
       ],
-      "package": "com.hook.android",
+      "package": "com.Milan.android",
       "adaptiveIcon": {
-        "foregroundImage": "./app/assets/Hook app logo.png",
+        "foregroundImage": "./app/assets/Milan app logo.png",
         "backgroundColor": "#121214"
       }
     },

@@ -1,6 +1,10 @@
 {
-  "name": "Hook - Marwadi Dating",
+  "name": "Milan - Marwadi Dating",
   "description": "A modern heritage matrimonial platform exclusively for the Marwadi community, fostering lifelong commitments built on high trust and shared values.",
-  "requestFramePermissions": ["camera"],
-  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+  "requestFramePermissions": [
+    "camera"
+  ],
+  "majorCapabilities": [
+    "MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"
+  ]
 }

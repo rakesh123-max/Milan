@@ -94,7 +94,7 @@ export const platinumSilverColors = {
 // Legacy fallback for files that haven't migrated yet
 export const colors = lightColors;
 
-// Theme Hook
+// Theme Milan
 export function useTheme() {
   const theme = useAppStore(state => state.theme);
   switch (theme) {

@@ -1,4 +1,4 @@
--- HOOK - Verification System & Admin Access Migration
+-- Milan - Verification System & Admin Access Migration
 -- DO NOT RUN IF THESE POLICIES ALREADY EXIST.
 
 -- 1. Create admin_users table

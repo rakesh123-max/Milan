@@ -223,16 +223,21 @@ export default function ChatView({ onBack, onViewProfile }: ChatViewProps) {
           </TouchableOpacity>
           <TouchableOpacity onPress={() => onViewProfile(activeChatProfile)} style={s.chatHeaderProfile}>
             <View style={s.chatHeaderAvatarContainer}>
-              <Image source={{ uri: activeChatProfile.imageUrl }} style={s.chatHeaderAvatar} />
-              {activeChatProfile.isOnline && <View style={s.onlineIndicator} />}
+              <Image 
+                source={{ uri: (activeChatProfile.isBlockedByMe || activeChatProfile.hasBlockedMe) ? 'https://ui-avatars.com/api/?name=Blocked&background=333&color=fff' : activeChatProfile.imageUrl }} 
+                style={s.chatHeaderAvatar} 
+              />
+              {activeChatProfile.isOnline && !(activeChatProfile.isBlockedByMe || activeChatProfile.hasBlockedMe) && <View style={s.onlineIndicator} />}
             </View>
             <View>
               <View style={{ flexDirection: 'row', alignItems: 'center' }}>
-                <Text style={s.chatHeaderName}>{activeChatProfile.name}</Text>
-                {activeChatProfile.isVerified && <Ionicons name="checkmark-circle" size={14} color={colors.success} />}
+                <Text style={s.chatHeaderName}>
+                  {(activeChatProfile.isBlockedByMe || activeChatProfile.hasBlockedMe) ? 'Blocked User' : activeChatProfile.name}
+                </Text>
+                {activeChatProfile.isVerified && !(activeChatProfile.isBlockedByMe || activeChatProfile.hasBlockedMe) && <Ionicons name="checkmark-circle" size={14} color={colors.success} />}
               </View>
-              <Text style={s.chatHeaderSub}>{activeChatProfile.isOnline ? 'Online' : 'Offline'}</Text>
-              <Text style={s.chatHeaderLocation}>{activeChatProfile.city}</Text>
+              <Text style={s.chatHeaderSub}>{activeChatProfile.isOnline && !(activeChatProfile.isBlockedByMe || activeChatProfile.hasBlockedMe) ? 'Online' : 'Offline'}</Text>
+              <Text style={s.chatHeaderLocation}>{(activeChatProfile.isBlockedByMe || activeChatProfile.hasBlockedMe) ? 'Unknown' : activeChatProfile.city}</Text>
             </View>
           </TouchableOpacity>
           <TouchableOpacity onPress={() => setShowMoreMenu(!showMoreMenu)} style={{ padding: 8 }}>
@@ -355,45 +360,54 @@ export default function ChatView({ onBack, onViewProfile }: ChatViewProps) {
         )}
 
         {/* Chat Input */}
-        <View style={s.inputBar}>
-          <View style={{ flexDirection: 'row', marginBottom: 8, gap: 8 }}>
-            {activeMessages.length === 0 ? (
-              <TouchableOpacity onPress={() => handleAIAssist('starter')} disabled={isGeneratingAI} style={s.aiBtn}>
-                <Ionicons name="sparkles" size={14} color={colors.tertiary} />
-                <Text style={s.aiBtnText}>{isGeneratingAI ? 'Thinking...' : 'AI Starter'}</Text>
-              </TouchableOpacity>
-            ) : (
-              <TouchableOpacity onPress={() => handleAIAssist('reply_suggestion')} disabled={isGeneratingAI} style={s.aiBtn}>
-                <Ionicons name="sparkles" size={14} color={colors.tertiary} />
-                <Text style={s.aiBtnText}>{isGeneratingAI ? 'Thinking...' : 'AI Reply Suggestion'}</Text>
-              </TouchableOpacity>
-            )}
+        {(activeChatProfile.isBlockedByMe || activeChatProfile.hasBlockedMe) ? (
+          <View style={[s.inputBar, { alignItems: 'center', paddingVertical: 24 }]}>
+             <Ionicons name="ban" size={24} color={colors.error} style={{ marginBottom: 8 }} />
+             <Text style={{ color: colors.error, fontWeight: '700' }}>
+               {activeChatProfile.isBlockedByMe ? 'You have blocked this user.' : 'You are blocked.'}
+             </Text>
           </View>
-          <View style={s.inputWrap}>
-            <TouchableOpacity onPress={handleImagePick} disabled={isUploading} style={{ padding: 8 }}>
-              {isUploading ? (
-                <ActivityIndicator size="small" color={colors.primary} />
+        ) : (
+          <View style={s.inputBar}>
+            <View style={{ flexDirection: 'row', marginBottom: 8, gap: 8 }}>
+              {activeMessages.length === 0 ? (
+                <TouchableOpacity onPress={() => handleAIAssist('starter')} disabled={isGeneratingAI} style={s.aiBtn}>
+                  <Ionicons name="sparkles" size={14} color={colors.tertiary} />
+                  <Text style={s.aiBtnText}>{isGeneratingAI ? 'Thinking...' : 'AI Starter'}</Text>
+                </TouchableOpacity>
               ) : (
-                <Ionicons name="image" size={24} color={colors.onSurfaceVariant} />
+                <TouchableOpacity onPress={() => handleAIAssist('reply_suggestion')} disabled={isGeneratingAI} style={s.aiBtn}>
+                  <Ionicons name="sparkles" size={14} color={colors.tertiary} />
+                  <Text style={s.aiBtnText}>{isGeneratingAI ? 'Thinking...' : 'AI Reply Suggestion'}</Text>
+                </TouchableOpacity>
               )}
-            </TouchableOpacity>
-            <TextInput
-              value={inputText}
-              onChangeText={setInputText}
-              placeholder="Message..."
-              placeholderTextColor={colors.onSurfaceVariant}
-              multiline
-              style={s.textInput}
-            />
-            <TouchableOpacity 
-              onPress={handleSend}
-              disabled={!inputText.trim()}
-              style={[s.sendBtn, inputText.trim() ? { backgroundColor: colors.primary } : { backgroundColor: colors.surfaceContainer }]}
-            >
-              <Ionicons name="send" size={16} color={inputText.trim() ? colors.white : colors.onSurfaceVariant} />
-            </TouchableOpacity>
+            </View>
+            <View style={s.inputWrap}>
+              <TouchableOpacity onPress={handleImagePick} disabled={isUploading} style={{ padding: 8 }}>
+                {isUploading ? (
+                  <ActivityIndicator size="small" color={colors.primary} />
+                ) : (
+                  <Ionicons name="image" size={24} color={colors.onSurfaceVariant} />
+                )}
+              </TouchableOpacity>
+              <TextInput
+                value={inputText}
+                onChangeText={setInputText}
+                placeholder="Message..."
+                placeholderTextColor={colors.onSurfaceVariant}
+                multiline
+                style={s.textInput}
+              />
+              <TouchableOpacity 
+                onPress={handleSend}
+                disabled={!inputText.trim()}
+                style={[s.sendBtn, inputText.trim() ? { backgroundColor: colors.primary } : { backgroundColor: colors.surfaceContainer }]}
+              >
+                <Ionicons name="send" size={16} color={inputText.trim() ? colors.white : colors.onSurfaceVariant} />
+              </TouchableOpacity>
+            </View>
           </View>
-        </View>
+        )}
       </KeyboardAvoidingView>
     );
   }
@@ -401,15 +415,20 @@ export default function ChatView({ onBack, onViewProfile }: ChatViewProps) {
   const renderChatItem = ({ item: profile }: { item: any }) => {
     const unreadCount = profile.unreadCount || 0;
     const lastTime = formatMessageTime(profile.lastMessageAt);
+    const isBlocked = profile.isBlockedByMe || profile.hasBlockedMe;
+    
     return (
       <TouchableOpacity onPress={() => setActiveChatProfile(profile)} style={s.chatRow}>
         <View style={s.chatRowAvatarWrap}>
-          <Image source={{ uri: profile.imageUrl }} style={s.chatRowAvatar} />
-          {profile.isOnline && <View style={s.onlineDot} />}
+          <Image 
+            source={{ uri: isBlocked ? 'https://ui-avatars.com/api/?name=Blocked&background=333&color=fff' : profile.imageUrl }} 
+            style={s.chatRowAvatar} 
+          />
+          {profile.isOnline && !isBlocked && <View style={s.onlineDot} />}
         </View>
         <View style={{ flex: 1 }}>
           <View style={s.chatRowTopLine}>
-            <Text style={s.chatRowName} numberOfLines={1}>{profile.name}</Text>
+            <Text style={s.chatRowName} numberOfLines={1}>{isBlocked ? 'Blocked User' : profile.name}</Text>
             <Text style={s.chatRowTime}>{lastTime}</Text>
           </View>
           <View style={s.chatRowBottomLine}>

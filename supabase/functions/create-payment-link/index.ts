@@ -66,9 +66,9 @@ serve(async (req) => {
       const code = coupon_code.toUpperCase().trim()
       if (code === 'WELCOME20') {
         amount = Math.round(baseAmount * 0.8)
-      } else if (code === 'HOOK50') {
+      } else if (code === 'Milan50') {
         if (plan_type.startsWith('star_')) {
-          throw new Error('HOOK50 coupon is not applicable for star packs')
+          throw new Error('Milan50 coupon is not applicable for star packs')
         }
         amount = Math.round(baseAmount * 0.5)
       } else if (code === 'ROYAL100') {
@@ -91,10 +91,10 @@ serve(async (req) => {
       amount,
       currency: "INR",
       accept_partial: false,
-      description: `Hook Premium - ${planName}`,
+      description: `Milan Premium - ${planName}`,
       customer: {
-        name: user.user_metadata?.full_name || 'Hook User',
-        email: user.email || 'user@hookapp.com',
+        name: user.user_metadata?.full_name || 'Milan User',
+        email: user.email || 'user@Milanapp.com',
       },
       options: {
         checkout: {
@@ -106,7 +106,7 @@ serve(async (req) => {
         email: !!user.email
       },
       reminder_enable: false,
-      callback_url: redirect_url || "hook-matchmaker://payment-complete",
+      callback_url: redirect_url || "Milan-matchmaker://payment-complete",
       callback_method: "get"
     }
 

@@ -1,4 +1,4 @@
-package com.hook.android
+package com.Milan.android
 
 import android.app.Application
 import android.content.res.Configuration

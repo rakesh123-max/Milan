@@ -43,7 +43,7 @@ export default function CheckoutView() {
   // Available discount options
   const coupons = [
     { code: 'WELCOME20', description: '20% off first purchase' },
-    { code: 'HOOK50', description: '50% off subscriptions' },
+    { code: 'Milan50', description: '50% off subscriptions' },
     { code: 'ROYAL100', description: 'Flat ₹100 off' },
   ];
 
@@ -59,7 +59,7 @@ export default function CheckoutView() {
       return () => {
         subscription.remove();
       };
-      } else if (IAP) {
+    } else if (IAP) {
       // Mobile IAP listeners
       const purchaseUpdateSubscription = IAP.purchaseUpdatedListener(async (purchase: any) => {
 
@@ -160,7 +160,7 @@ export default function CheckoutView() {
       // 2. Invoke checkout edge function
       const redirectUrl = Linking.createURL('payment-complete');
       const { data, error } = await supabase.functions.invoke('create-payment-link', {
-        body: { 
+        body: {
           plan_type: checkoutItem.planType,
           coupon_code: appliedCoupon || undefined,
           redirect_url: redirectUrl
@@ -176,31 +176,31 @@ export default function CheckoutView() {
       if (data?.short_url) {
         console.log(`[Payment] Payment initiated for plan ${checkoutItem.planType}. URL: ${data.short_url}`);
         const channelName = `checkout-payment-${Date.now()}`;
-        
-        // Listen for subscription status update (webhook fulfillment)
+
+        // Listen for subscription status update (webMilan fulfillment)
         const channel = supabase.channel(channelName)
-          .on('postgres_changes', { 
-            event: 'UPDATE', 
-            schema: 'public', 
-            table: 'subscriptions', 
-            filter: `razorpay_payment_link_id=eq.${data.id}` 
+          .on('postgres_changes', {
+            event: 'UPDATE',
+            schema: 'public',
+            table: 'subscriptions',
+            filter: `razorpay_payment_link_id=eq.${data.id}`
           }, async (payload) => {
             if (payload.new.status === 'active' || payload.new.status === 'completed') {
-              console.log('[Payment] Payment verified via webhook. Activating premium.');
+              console.log('[Payment] Payment verified via webMilan. Activating premium.');
               const isStar = checkoutItem.planType.startsWith('star_');
-              
+
               trackPremiumPurchaseCompleted(checkoutItem.planType);
-              
+
               // Refresh user profile state to instantly activate premium/stars in the UI
               await store.handleAuthChange(store.supabaseUser);
               console.log('[Payment] Premium state activated and store refreshed.');
-              
+
               if (isStar) {
                 triggerToast('Purchase successful! Stars added.');
               } else {
                 triggerToast('Premium upgraded successfully!');
               }
-              
+
               WebBrowser.dismissBrowser();
               supabase.removeChannel(channel);
               setCheckoutItem(null);
@@ -211,7 +211,7 @@ export default function CheckoutView() {
 
         // 3. Open Razorpay page in Native Browser Overlay
         const result = await WebBrowser.openBrowserAsync(data.short_url);
-        
+
         // 4. Handle manual cancel / dismissal of browser window
         if (result.type === 'cancel' || result.type === 'dismiss') {
           console.log(`[Payment] Payment flow was aborted by user. Result type: ${result.type}`);
@@ -234,7 +234,7 @@ export default function CheckoutView() {
     if (code === 'WELCOME20') {
       setDiscountAmount(Math.round(basePrice * 0.2));
       setAppliedCoupon(code);
-    } else if (code === 'HOOK50') {
+    } else if (code === 'Milan50') {
       setDiscountAmount(Math.round(basePrice * 0.5));
       setAppliedCoupon(code);
     } else if (code === 'ROYAL100') {
@@ -268,8 +268,8 @@ export default function CheckoutView() {
     <ScrollView style={s.container} contentContainerStyle={s.content}>
       {/* Header */}
       <View style={s.header}>
-        <TouchableOpacity 
-          style={s.iconBtn} 
+        <TouchableOpacity
+          style={s.iconBtn}
           onPress={() => {
             setCheckoutItem(null);
             setActiveView(checkoutItem.planType.startsWith('star_') ? 'discover' : 'premium');
@@ -284,15 +284,15 @@ export default function CheckoutView() {
       {/* Main Order Info Card */}
       <View style={s.orderCard}>
         <View style={s.itemBadge}>
-          <Ionicons 
-            name={checkoutItem.planType.startsWith('star_') ? "star" : "ribbon"} 
-            size={24} 
-            color={colors.primary} 
+          <Ionicons
+            name={checkoutItem.planType.startsWith('star_') ? "star" : "ribbon"}
+            size={24}
+            color={colors.primary}
           />
         </View>
         <Text style={s.itemName}>{checkoutItem.planName}</Text>
         <Text style={s.itemSubtitle}>
-          {checkoutItem.planType.startsWith('star_') 
+          {checkoutItem.planType.startsWith('star_')
             ? 'Boost your profile visibility and Super Like potential partners.'
             : 'Unlocks unlimited swipes, custom messaging, and premium search circles.'
           }
@@ -318,8 +318,8 @@ export default function CheckoutView() {
               <Text style={s.removeText}>Remove</Text>
             </TouchableOpacity>
           ) : (
-            <TouchableOpacity 
-              style={[s.applyBtn, !couponCode && { opacity: 0.5 }]} 
+            <TouchableOpacity
+              style={[s.applyBtn, !couponCode && { opacity: 0.5 }]}
               onPress={() => handleApplyCoupon(couponCode)}
               disabled={!couponCode}
             >
@@ -332,8 +332,8 @@ export default function CheckoutView() {
         {!appliedCoupon && (
           <View style={s.couponSuggestions}>
             {coupons.map((c) => (
-              <TouchableOpacity 
-                key={c.code} 
+              <TouchableOpacity
+                key={c.code}
                 style={s.couponTag}
                 onPress={() => {
                   setCouponCode(c.code);
@@ -351,7 +351,7 @@ export default function CheckoutView() {
       {/* Order Summary & Pricing Math */}
       <View style={s.summaryCard}>
         <Text style={s.sectionTitle}>Order Summary</Text>
-        
+
         <View style={s.summaryRow}>
           <Text style={s.summaryLabel}>Original Price</Text>
           <Text style={s.summaryValue}>₹{basePrice}</Text>
@@ -388,8 +388,8 @@ export default function CheckoutView() {
       )}
 
       {/* Proceed Button */}
-      <TouchableOpacity 
-        style={[s.payBtn, isLoading && { opacity: 0.7 }]} 
+      <TouchableOpacity
+        style={[s.payBtn, isLoading && { opacity: 0.7 }]}
         onPress={handlePayNow}
         disabled={isLoading}
       >

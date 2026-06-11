@@ -57,7 +57,7 @@ export default function App() {
 
   useEffect(() => {
     initializeAuthListener();
-    
+
     let interval: ReturnType<typeof setInterval>;
     if (isAuthenticated) {
       updateLastActive();
@@ -65,7 +65,7 @@ export default function App() {
         updateLastActive();
       }, 60000);
     }
-    
+
     return () => {
       if (interval) clearInterval(interval);
     };
@@ -97,7 +97,7 @@ export default function App() {
     return (
       <View style={s.loadingContainer}>
         <ActivityIndicator size="large" color={colors.primary} />
-        <Text style={s.loadingText}>Hook - Marwadi Dating</Text>
+        <Text style={s.loadingText}>Milan - Marwadi Dating</Text>
       </View>
     );
   }
@@ -105,7 +105,7 @@ export default function App() {
   const renderActiveView = () => {
     switch (activeView) {
       case 'splash':
-        return <SplashView onLoginSuccess={() => {}} />;
+        return <SplashView onLoginSuccess={() => { }} />;
       case 'onboarding':
         return (
           <OnboardingFlow
@@ -175,12 +175,12 @@ export default function App() {
         );
       case 'premium':
         return (
-          <PremiumView 
+          <PremiumView
             onUpgradeSuccess={(plan) => {
               useAppStore.setState({ isUpgraded: true });
               triggerToast(`Successfully upgraded to ${plan} tier!`);
               setActiveView('settings');
-            }} 
+            }}
           />
         );
       case 'checkout':
@@ -211,13 +211,13 @@ export default function App() {
   return (
     <SafeAreaView style={s.safeArea}>
       <StatusBar barStyle={theme === 'dark' ? 'light-content' : 'dark-content'} />
-      
+
       {/* Top Header */}
       {showTabBar && activeView !== 'profileDetail' && activeView !== 'myProfile' && (
         <View style={s.header}>
           <View style={s.headerLeft}>
-            <Image source={require('./assets/Hook app logo.png')} style={{ width: 28, height: 28 }} resizeMode="contain" />
-            <Text style={s.headerTitle}>Hook</Text>
+            <Image source={require('./assets/Milan app logo.png')} style={{ width: 28, height: 28 }} resizeMode="contain" />
+            <Text style={s.headerTitle}>Milan</Text>
           </View>
           <View style={s.headerRight}>
             <TouchableOpacity onPress={() => setActiveView('notifications')} style={s.notifBtn}>
@@ -242,33 +242,33 @@ export default function App() {
       {/* Bottom Tab Bar */}
       {showTabBar && (
         <View style={s.tabBar}>
-          <TabButton 
-            icon="compass" 
-            label="Discover" 
-            isActive={activeView === 'discover' || activeView === 'profileDetail'} 
-            onClick={() => setActiveView('discover')} 
+          <TabButton
+            icon="compass"
+            label="Discover"
+            isActive={activeView === 'discover' || activeView === 'profileDetail'}
+            onClick={() => setActiveView('discover')}
             colors={colors} s={s}
           />
-          <TabButton 
-            icon="chatbubbles" 
-            label="Chats" 
-            isActive={activeView === 'chat'} 
-            onClick={() => setActiveView('chat')} 
-            badge={conversations?.reduce((sum: number, c: any) => sum + (c.unreadCount || 0), 0) || 0} 
+          <TabButton
+            icon="chatbubbles"
+            label="Chats"
+            isActive={activeView === 'chat'}
+            onClick={() => setActiveView('chat')}
+            badge={conversations?.reduce((sum: number, c: any) => sum + (c.unreadCount || 0), 0) || 0}
             colors={colors} s={s}
           />
-          <TabButton 
-            icon="person" 
-            label="Profile" 
-            isActive={activeView === 'myProfile'} 
-            onClick={() => setActiveView('myProfile')} 
+          <TabButton
+            icon="person"
+            label="Profile"
+            isActive={activeView === 'myProfile'}
+            onClick={() => setActiveView('myProfile')}
             colors={colors} s={s}
           />
-          <TabButton 
-            icon="settings" 
-            label="Settings" 
-            isActive={activeView === 'settings'} 
-            onClick={() => setActiveView('settings')} 
+          <TabButton
+            icon="settings"
+            label="Settings"
+            isActive={activeView === 'settings'}
+            onClick={() => setActiveView('settings')}
             colors={colors} s={s}
           />
         </View>
@@ -291,16 +291,16 @@ export default function App() {
 
       {/* Smooth Theme Transition Overlay */}
       {isTransitioning && (
-        <Animated.View 
-          pointerEvents="none" 
+        <Animated.View
+          pointerEvents="none"
           style={[
-            StyleSheet.absoluteFill, 
+            StyleSheet.absoluteFill,
             { backgroundColor: colors.background, opacity: fadeAnim, zIndex: 9999 }
-          ]} 
+          ]}
         />
       )}
       {matchModalUser && (
-        <MatchFoundModal 
+        <MatchFoundModal
           currentUser={currentUser}
           matchedUser={matchModalUser}
           isSuperMatch={false}

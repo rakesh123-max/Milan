@@ -25,7 +25,7 @@ export default function TermsOfServiceView() {
     {
       icon: 'calendar-outline',
       title: 'Minimum Age Requirement (18+)',
-      content: 'Hook is designed exclusively for marriage matchmaking and mature relationship discovery. You must be strictly 18 years of age or older to register an account, utilize the app, or swipe on profiles. By signing up, you represent and warrant that you meet this requirement. Any account discovered to be operated by a minor will be immediately deleted.'
+      content: 'Milan is designed exclusively for marriage matchmaking and mature relationship discovery. You must be strictly 18 years of age or older to register an account, utilize the app, or swipe on profiles. By signing up, you represent and warrant that you meet this requirement. Any account discovered to be operated by a minor will be immediately deleted.'
     },
     {
       icon: 'hammer-outline',
@@ -40,34 +40,34 @@ export default function TermsOfServiceView() {
     {
       icon: 'close-circle-outline',
       title: 'Harassment & Abuse Policy',
-      content: 'Hook maintains a zero-tolerance policy against cyberbullying, harassment, hate speech, stalking, unsolicited offensive media, threats, or abuse of any kind. You must treat all matched partners with absolute respect. Reporting a user for abusive behavior initiates a swift review, and verified harassment will result in permanent banishment.'
+      content: 'Milan maintains a zero-tolerance policy against cyberbullying, harassment, hate speech, stalking, unsolicited offensive media, threats, or abuse of any kind. You must treat all matched partners with absolute respect. Reporting a user for abusive behavior initiates a swift review, and verified harassment will result in permanent banishment.'
     },
     {
       icon: 'shield-checkmark-outline',
       title: 'Identity Verification Requirements',
-      content: 'To unlock discover feeds, mutual matching, and messaging, all users are required to submit a valid government ID (Front & Back) and a live webcam selfie. Feeds are only accessible to accounts whose identities have been manually reviewed and verified by Hook administrators. This ensures an authentic, secure environment.'
+      content: 'To unlock discover feeds, mutual matching, and messaging, all users are required to submit a valid government ID (Front & Back) and a live webcam selfie. Feeds are only accessible to accounts whose identities have been manually reviewed and verified by Milan administrators. This ensures an authentic, secure environment.'
     },
     {
       icon: 'sad-outline',
       title: 'Account Suspension & Bans',
-      content: 'Hook reserves the absolute right to suspend, terminate, or permanently disable your account at any time if you violate these Terms of Service. If an account is suspended or banned for severe safety breaches (such as harassment or identity fraud), the user will be blacklisted from re-signing up, and all match associations will be permanently dissolved.'
+      content: 'Milan reserves the absolute right to suspend, terminate, or permanently disable your account at any time if you violate these Terms of Service. If an account is suspended or banned for severe safety breaches (such as harassment or identity fraud), the user will be blacklisted from re-signing up, and all match associations will be permanently dissolved.'
     },
     {
       icon: 'cog-outline',
       title: 'Moderation & Administrative Rights',
-      content: 'Hook administrators reserve full executive rights to audit, review, hide, or delete profiles that fail to meet our community standard. We reserve the right to reject submitted verification documents if they are blurry, suspicious, or do not match the live selfie, with or without notice.'
+      content: 'Milan administrators reserve full executive rights to audit, review, hide, or delete profiles that fail to meet our community standard. We reserve the right to reject submitted verification documents if they are blurry, suspicious, or do not match the live selfie, with or without notice.'
     },
     {
       icon: 'business-outline',
       title: 'Platform Ownership',
-      content: 'The Hook application, codebase, visual designs, brand names, and platform services are the sole property of our company. You agree not to copy, reverse-engineer, scrape, or maliciously flood the API endpoints of our services.'
+      content: 'The Milan application, codebase, visual designs, brand names, and platform services are the sole property of our company. You agree not to copy, reverse-engineer, scrape, or maliciously flood the API endpoints of our services.'
     }
   ];
 
   return (
     <View style={s.container}>
       <ScrollView contentContainerStyle={s.content}>
-        
+
         {/* Header */}
         <View style={s.headerRow}>
           <TouchableOpacity onPress={handleBack} style={s.backBtn}>
@@ -86,7 +86,7 @@ export default function TermsOfServiceView() {
           </View>
           <Text style={s.mainTitle}>Terms of Service</Text>
           <Text style={s.mainSub}>
-            By accessing Hook, you join a sacred community. These terms outline our mutual agreement and community rules.
+            By accessing Milan, you join a sacred community. These terms outline our mutual agreement and community rules.
           </Text>
         </View>
 
@@ -111,7 +111,7 @@ export default function TermsOfServiceView() {
           <View style={{ flex: 1 }}>
             <Text style={s.disclaimerTitle}>Enforceable Legal Agreement</Text>
             <Text style={s.disclaimerText}>
-              These Terms of Service constitute a legally binding agreement between you and Hook. Failing to comply with these rules constitutes a breach of contract and will result in immediate, irreversible suspension.
+              These Terms of Service constitute a legally binding agreement between you and Milan. Failing to comply with these rules constitutes a breach of contract and will result in immediate, irreversible suspension.
             </Text>
           </View>
         </View>

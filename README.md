@@ -1,5 +1,5 @@
-# Hook - Marwadi Dating
-Hook app
+# Milan - Marwadi Dating
+Milan app
 
 This contains everything you need to run your app locally.
 

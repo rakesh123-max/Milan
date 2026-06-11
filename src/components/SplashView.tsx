@@ -18,8 +18,8 @@ export default function SplashView({ onLoginSuccess }: SplashViewProps) {
   const s = React.useMemo(() => useStyles(colors), [colors]);
   const store = useAppStore();
   const [showAuthModal, setShowAuthModal] = useState(false);
-  const [authMode, setAuthMode] = useState<'login' | 'signup'>('login');
-  
+  const [authMode, setAuthMode] = useState<'login' | 'signup'>('signup');
+
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
   const [confirmPassword, setConfirmPassword] = useState('');
@@ -61,7 +61,7 @@ export default function SplashView({ onLoginSuccess }: SplashViewProps) {
       } else {
         const { data, error: signupError } = await supabase.auth.signUp({ email, password });
         if (signupError) throw signupError;
-        
+
         if (!data.session) {
           store.triggerToast('Verification email sent! Please check your inbox.');
           setAuthMode('login');
@@ -109,141 +109,163 @@ export default function SplashView({ onLoginSuccess }: SplashViewProps) {
       imageStyle={{ opacity: 0.4 }}
     >
       <SafeAreaView style={{ flex: 1 }}>
-        <KeyboardAvoidingView 
+        <KeyboardAvoidingView
           behavior={Platform.OS === 'ios' ? 'padding' : 'height'}
           style={{ flex: 1 }}
         >
-          <ScrollView 
-            contentContainerStyle={s.container} 
+          <ScrollView
+            contentContainerStyle={s.container}
             style={{ flex: 1, width: '100%' }}
             keyboardShouldPersistTaps="handled"
           >
-          {/* Header */}
-          <View style={s.headerSection}>
-            <View style={[s.logoBox, { overflow: 'hidden' }]}>
-              <Image source={require('../../app/assets/Hook app logo.png')} style={{ width: '100%', height: '100%' }} resizeMode="cover" />
-            </View>
-            
-            <Text style={s.title}>
-              Hook - <Text style={s.titleAccent}>Marwadi Dating</Text>
-            </Text>
-            
-            <Text style={s.subtitle}>
-              Curated matchmaking for the modern Marwadi community. Authentic, Verified, and Private.
-            </Text>
-          </View>
-
-          {/* Bottom Action Area */}
-          <View style={s.bottomSection}>
-            {!showAuthModal ? (
-              <View style={s.ctaContainer}>
-                <View style={s.statsRow}>
-                  <View style={s.statItem}>
-                    <Text style={s.statValue}>12K+</Text>
-                    <Text style={s.statLabel}>PROFILES</Text>
-                  </View>
-                  <View style={s.statDivider} />
-                  <View style={s.statItem}>
-                    <Text style={s.statValue}>100%</Text>
-                    <Text style={s.statLabel}>VERIFIED</Text>
-                  </View>
-                </View>
-
-                <TouchableOpacity 
-                  onPress={() => setShowAuthModal(true)}
-                  style={s.ctaButton}
-                >
-                  <Text style={s.ctaButtonText}>Continue with Email</Text>
-                </TouchableOpacity>
-
-                <Text style={s.disclaimer}>
-                  By continuing, you agree to our Terms of Service and Privacy Policy.
-                </Text>
+            {/* Header */}
+            <View style={s.headerSection}>
+              <View style={[s.logoBox, { overflow: 'hidden' }]}>
+                <Image source={require('../../app/assets/Milan app logo.png')} style={{ width: '100%', height: '100%' }} resizeMode="cover" />
               </View>
-            ) : (
-              <View style={s.authModal}>
-                <View style={s.authHeader}>
-                  <Text style={s.authTitle}>
-                    {authMode === 'login' ? 'Welcome Back' : 'Create Account'}
-                  </Text>
-                  <TouchableOpacity onPress={() => setShowAuthModal(false)}>
-                    <Ionicons name="close" size={24} color={colors.onSurfaceVariant} />
+
+              <Text style={s.title}>
+                Milan - <Text style={s.titleAccent}>Marwadi Dating</Text>
+              </Text>
+
+              <Text style={s.subtitle}>
+                Curated matchmaking for the modern Marwadi community. Authentic, Verified, and Private.
+              </Text>
+            </View>
+
+            {/* Bottom Action Area */}
+            <View style={s.bottomSection}>
+              {!showAuthModal ? (
+                <View style={s.ctaContainer}>
+                  <View style={s.statsRow}>
+                    <View style={s.statItem}>
+                      <Text style={s.statValue}>12K+</Text>
+                      <Text style={s.statLabel}>PROFILES</Text>
+                    </View>
+                    <View style={s.statDivider} />
+                    <View style={s.statItem}>
+                      <Text style={s.statValue}>100%</Text>
+                      <Text style={s.statLabel}>VERIFIED</Text>
+                    </View>
+                  </View>
+
+                  {Platform.OS === 'android' && (
+                    <TouchableOpacity
+                      onPress={() => supabase.auth.signInWithOAuth({ provider: 'google' })}
+                      style={[s.submitButton, { backgroundColor: '#DB4437', marginBottom: 12, flexDirection: 'row', justifyContent: 'center', gap: 12, elevation: 4 }]}
+                    >
+                      <Ionicons name="logo-google" size={20} color={colors.white} />
+                      <Text style={s.submitButtonText}>Continue with Google</Text>
+                    </TouchableOpacity>
+                  )}
+
+                  {Platform.OS === 'ios' && (
+                    <TouchableOpacity
+                      onPress={() => supabase.auth.signInWithOAuth({ provider: 'apple' })}
+                      style={[s.submitButton, { backgroundColor: '#000000', marginBottom: 12, flexDirection: 'row', justifyContent: 'center', gap: 12, elevation: 4 }]}
+                    >
+                      <Ionicons name="logo-apple" size={20} color={colors.white} />
+                      <Text style={s.submitButtonText}>Continue with Apple</Text>
+                    </TouchableOpacity>
+                  )}
+
+                  <TouchableOpacity
+                    onPress={() => setShowAuthModal(true)}
+                    style={[s.ctaButton, { backgroundColor: colors.surface, borderWidth: 1, borderColor: colors.border }]}
+                  >
+                    <Text style={[s.ctaButtonText, { color: colors.onSurface }]}>Continue with Email</Text>
                   </TouchableOpacity>
+
+                  <Text style={s.disclaimer}>
+                    By continuing, you agree to our Terms of Service and Privacy Policy.
+                  </Text>
                 </View>
+              ) : (
+                <View style={s.authModal}>
+                  <View style={s.authHeader}>
+                    <Text style={s.authTitle}>
+                      {authMode === 'login' ? 'Welcome Back' : 'Create Account'}
+                    </Text>
+                    <TouchableOpacity onPress={() => setShowAuthModal(false)}>
+                      <Ionicons name="close" size={24} color={colors.onSurfaceVariant} />
+                    </TouchableOpacity>
+                  </View>
 
-                <TextInput
-                  value={email}
-                  onChangeText={setEmail}
-                  placeholder="Email Address"
-                  placeholderTextColor={colors.onSurfaceVariant}
-                  autoCapitalize="none"
-                  keyboardType="email-address"
-                  style={s.input}
-                />
+                  <View style={{ marginBottom: 16 }} />
 
-                <TextInput
-                  value={password}
-                  onChangeText={setPassword}
-                  placeholder="Password"
-                  placeholderTextColor={colors.onSurfaceVariant}
-                  secureTextEntry
-                  style={[s.input, { marginBottom: authMode === 'signup' ? 16 : 8 }]}
-                />
-
-                {authMode === 'signup' && (
                   <TextInput
-                    value={confirmPassword}
-                    onChangeText={setConfirmPassword}
-                    placeholder="Confirm Password"
+                    value={email}
+                    onChangeText={setEmail}
+                    placeholder="Email Address"
+                    placeholderTextColor={colors.onSurfaceVariant}
+                    autoCapitalize="none"
+                    keyboardType="email-address"
+                    style={s.input}
+                  />
+
+                  <TextInput
+                    value={password}
+                    onChangeText={setPassword}
+                    placeholder="Password"
                     placeholderTextColor={colors.onSurfaceVariant}
                     secureTextEntry
-                    style={[s.input, { marginBottom: 8 }]}
+                    style={[s.input, { marginBottom: authMode === 'signup' ? 16 : 8 }]}
                   />
-                )}
 
-                {authMode === 'login' && (
-                  <TouchableOpacity onPress={handleResetPassword} style={s.forgotBtn}>
-                    <Text style={s.forgotText}>Forgot Password?</Text>
-                  </TouchableOpacity>
-                )}
-
-                {error ? (
-                  <Text style={s.errorText}>{error}</Text>
-                ) : <View style={{ height: 16, marginBottom: 16 }} />}
-
-                <TouchableOpacity 
-                  onPress={handleAuth}
-                  disabled={loading}
-                  style={s.submitButton}
-                >
-                  {loading ? (
-                    <ActivityIndicator color={colors.white} />
-                  ) : (
-                    <Text style={s.submitButtonText}>
-                      {authMode === 'login' ? 'Login' : 'Sign Up'}
-                    </Text>
+                  {authMode === 'signup' && (
+                    <TextInput
+                      value={confirmPassword}
+                      onChangeText={setConfirmPassword}
+                      placeholder="Confirm Password"
+                      placeholderTextColor={colors.onSurfaceVariant}
+                      secureTextEntry
+                      style={[s.input, { marginBottom: 8 }]}
+                    />
                   )}
-                </TouchableOpacity>
 
-                <TouchableOpacity 
-                  onPress={() => {
-                    setAuthMode(authMode === 'login' ? 'signup' : 'login');
-                    setError('');
-                  }}
-                  style={s.switchBtn}
-                >
-                  <Text style={s.switchText}>
-                    {authMode === 'login' ? "Don't have an account? " : "Already have an account? "}
-                    <Text style={s.switchTextAccent}>
-                      {authMode === 'login' ? 'Sign Up' : 'Login'}
+                  {authMode === 'login' && (
+                    <TouchableOpacity onPress={handleResetPassword} style={s.forgotBtn}>
+                      <Text style={s.forgotText}>Forgot Password?</Text>
+                    </TouchableOpacity>
+                  )}
+
+                  {error ? (
+                    <Text style={s.errorText}>{error}</Text>
+                  ) : <View style={{ height: 16, marginBottom: 16 }} />}
+
+                  <TouchableOpacity
+                    onPress={handleAuth}
+                    disabled={loading}
+                    style={s.submitButton}
+                  >
+                    {loading ? (
+                      <ActivityIndicator color={colors.white} />
+                    ) : (
+                      <Text style={s.submitButtonText}>
+                        {authMode === 'login' ? 'Login' : 'Sign Up'}
+                      </Text>
+                    )}
+                  </TouchableOpacity>
+
+                  <TouchableOpacity
+                    onPress={() => {
+                      setAuthMode(authMode === 'login' ? 'signup' : 'login');
+                      setError('');
+                    }}
+                    style={s.switchBtn}
+                  >
+                    <Text style={s.switchText}>
+                      {authMode === 'login' ? "Don't have an account? " : "Already have an account? "}
+                      <Text style={s.switchTextAccent}>
+                        {authMode === 'login' ? 'Sign Up' : 'Sign In'}
+                      </Text>
                     </Text>
-                  </Text>
-                </TouchableOpacity>
-              </View>
-            )}
-          </View>
-        </ScrollView>
-      </KeyboardAvoidingView>
+                  </TouchableOpacity>
+                </View>
+              )}
+            </View>
+          </ScrollView>
+        </KeyboardAvoidingView>
       </SafeAreaView>
     </ImageBackground>
   );

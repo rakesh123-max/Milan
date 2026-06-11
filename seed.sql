@@ -6,14 +6,14 @@ ALTER TABLE public.users DISABLE TRIGGER enforce_user_consent_before_completion;
 
 -- 2. Clear existing dummy data if any
 DELETE FROM public.users WHERE email LIKE 'dummy%@soulbound.com';
-DELETE FROM public.users WHERE email LIKE 'dummy%@hook.com';
+DELETE FROM public.users WHERE email LIKE 'dummy%@Milan.com';
 
 -- 3. Insert Dummy Profiles representing Pune, Mumbai, Bangalore, Delhi, Jaipur, Chennai, Ahmedabad, Hyderabad
 INSERT INTO public.users (id, email, full_name, age, gender, city, native_place, community, gothra, height, education, occupation, father_name, lifestyle_preferences, relationship_intention, bio, profile_image, additional_images, verification_status, profile_completed, interests)
 VALUES 
 (
   uuid_generate_v4(), 
-  'dummy1@hook.com', 
+  'dummy1@Milan.com', 
   'Aarav Khandelwal', 
   26, 
   'Male', 
@@ -37,7 +37,7 @@ VALUES
 
 (
   uuid_generate_v4(), 
-  'dummy2@hook.com', 
+  'dummy2@Milan.com', 
   'Ananya Maheshwari', 
   24, 
   'Female', 
@@ -61,7 +61,7 @@ VALUES
 
 (
   uuid_generate_v4(), 
-  'dummy3@hook.com', 
+  'dummy3@Milan.com', 
   'Rohan Agarwal', 
   28, 
   'Male', 
@@ -85,7 +85,7 @@ VALUES
 
 (
   uuid_generate_v4(), 
-  'dummy4@hook.com', 
+  'dummy4@Milan.com', 
   'Priya Oswal', 
   25, 
   'Female', 
@@ -109,7 +109,7 @@ VALUES
 
 (
   uuid_generate_v4(), 
-  'dummy5@hook.com', 
+  'dummy5@Milan.com', 
   'Karan Rathi', 
   27, 
   'Male', 
@@ -133,7 +133,7 @@ VALUES
 
 (
   uuid_generate_v4(), 
-  'dummy6@hook.com', 
+  'dummy6@Milan.com', 
   'Neha Somani', 
   24, 
   'Female', 
@@ -157,7 +157,7 @@ VALUES
 
 (
   uuid_generate_v4(), 
-  'dummy7@hook.com', 
+  'dummy7@Milan.com', 
   'Rahul Biyani', 
   29, 
   'Male', 
@@ -181,7 +181,7 @@ VALUES
 
 (
   uuid_generate_v4(), 
-  'dummy8@hook.com', 
+  'dummy8@Milan.com', 
   'Kavya Jain', 
   26, 
   'Female', 
@@ -205,7 +205,7 @@ VALUES
 
 (
   uuid_generate_v4(), 
-  'dummy9@hook.com', 
+  'dummy9@Milan.com', 
   'Vikram Baheti', 
   28, 
   'Male', 
@@ -229,7 +229,7 @@ VALUES
 
 (
   uuid_generate_v4(), 
-  'dummy10@hook.com', 
+  'dummy10@Milan.com', 
   'Simran Mundra', 
   25, 
   'Female', 
@@ -253,7 +253,7 @@ VALUES
 
 (
   uuid_generate_v4(), 
-  'dummy11@hook.com', 
+  'dummy11@Milan.com', 
   'Sneha Rathi', 
   23, 
   'Female', 
@@ -277,7 +277,7 @@ VALUES
 
 (
   uuid_generate_v4(), 
-  'dummy12@hook.com', 
+  'dummy12@Milan.com', 
   'Devendra Garg', 
   30, 
   'Male', 

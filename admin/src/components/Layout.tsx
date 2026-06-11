@@ -1,6 +1,6 @@
 import { Outlet, NavLink } from 'react-router-dom';
 import { useAdminStore } from '../store';
-import { LogOut, LayoutDashboard, Users, Settings, ShieldAlert, BadgeCheck, MessageSquare, Trash2 } from 'lucide-react';
+import { LogOut, LayoutDashboard, Users, Settings, ShieldAlert, BadgeCheck, MessageSquare, Trash2, Store } from 'lucide-react';
 import { motion } from 'motion/react';
 export default function Layout() {
   const { logout, user, error, clearError } = useAdminStore();
@@ -14,7 +14,7 @@ export default function Layout() {
             <ShieldAlert className="w-6 h-6 text-white" />
           </div>
           <div>
-            <h2 className="font-bold text-white tracking-wide">Hook Admin</h2>
+            <h2 className="font-bold text-white tracking-wide">Milan Admin</h2>
             <p className="text-[10px] text-primary uppercase font-bold tracking-widest">Production</p>
           </div>
         </div>
@@ -25,6 +25,7 @@ export default function Layout() {
           <SidebarItem to="/users" icon={<Users size={20} />} label="User Management" />
           <SidebarItem to="/feedback" icon={<MessageSquare size={20} />} label="Feedback" />
           <SidebarItem to="/deletions" icon={<Trash2 size={20} />} label="Account Deletions" />
+          <SidebarItem to="/store" icon={<Store size={20} />} label="Store & Pricing" />
           <SidebarItem to="/settings" icon={<Settings size={20} />} label="System Settings" />
         </div>
 
@@ -33,7 +34,7 @@ export default function Layout() {
             <p className="text-[10px] font-bold text-gray-500 uppercase tracking-wider mb-1">Current Session</p>
             <p className="text-sm font-semibold text-gray-300 truncate">{user?.email}</p>
           </div>
-          <button 
+          <button
             onClick={logout}
             className="w-full flex items-center justify-center gap-2 px-4 py-3 rounded-xl bg-danger/10 text-danger font-bold text-sm border border-danger/20 hover:bg-danger/20 hover:border-danger/40 transition-colors"
           >
@@ -53,8 +54,8 @@ export default function Layout() {
                 {error}
               </p>
             </div>
-            <button 
-              onClick={clearError} 
+            <button
+              onClick={clearError}
               className="px-3 py-1.5 rounded-lg bg-white/5 hover:bg-white/10 text-xs font-bold transition-all border border-white/5"
             >
               Dismiss
@@ -69,12 +70,12 @@ export default function Layout() {
 
 function SidebarItem({ icon, label, to }: { icon: React.ReactNode, label: string, to: string }) {
   return (
-    <NavLink 
-      to={to} 
+    <NavLink
+      to={to}
       className={({ isActive }) => `
         relative w-full flex items-center gap-4 px-4 py-3.5 rounded-xl text-sm font-semibold transition-all duration-300
-        ${isActive 
-          ? 'bg-primary/10 text-primary border border-primary/20 shadow-[inset_0_0_20px_rgba(139,92,246,0.05)]' 
+        ${isActive
+          ? 'bg-primary/10 text-primary border border-primary/20 shadow-[inset_0_0_20px_rgba(139,92,246,0.05)]'
           : 'text-gray-400 hover:bg-white/5 hover:text-white'
         }
       `}

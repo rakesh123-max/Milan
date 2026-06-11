@@ -85,7 +85,7 @@ export default function SettingsView() {
     try {
       await IAP.initConnection();
       const results = await IAP.getAvailablePurchases();
-      
+
       if (results && results.length > 0) {
         let restoredCount = 0;
         for (const purchase of results) {
@@ -124,11 +124,11 @@ export default function SettingsView() {
   const faqs = [
     {
       q: "Is my personal information kept secure?",
-      a: "Yes. Hook enforces strict Row Level Security (RLS) policies on your Supabase Postgres database. Sensitive details like phone numbers and email addresses are encrypted, visible only to yourself, and never shared with other matches."
+      a: "Yes. Milan enforces strict Row Level Security (RLS) policies on your Supabase Postgres database. Sensitive details like phone numbers and email addresses are encrypted, visible only to yourself, and never shared with other matches."
     },
     {
       q: "How are uploaded verification IDs handled?",
-      a: "Verification documents are uploaded directly to a private, non-public storage bucket. They are manually reviewed and audited by Hook administrators to verify identity and are strictly hidden from all other users and discovery feeds."
+      a: "Verification documents are uploaded directly to a private, non-public storage bucket. They are manually reviewed and audited by Milan administrators to verify identity and are strictly hidden from all other users and discovery feeds."
     },
     {
       q: "What community rules must I follow?",
@@ -204,8 +204,8 @@ export default function SettingsView() {
 
             <View style={{ marginBottom: 16 }}>
               {deletionReasons.map(reason => (
-                <TouchableOpacity 
-                  key={reason} 
+                <TouchableOpacity
+                  key={reason}
                   onPress={() => setDeletionReason(reason)}
                   style={[s.reasonBtn, deletionReason === reason && s.reasonBtnActive]}
                 >
@@ -225,8 +225,8 @@ export default function SettingsView() {
               maxLength={200}
             />
 
-            <TouchableOpacity 
-              onPress={handleDeletionSubmit} 
+            <TouchableOpacity
+              onPress={handleDeletionSubmit}
               disabled={isSubmittingDeletion}
               style={[s.submitBtn, (!deletionReason || isSubmittingDeletion) && { opacity: 0.5 }]}
             >
@@ -237,7 +237,7 @@ export default function SettingsView() {
       </Modal>
 
       <ScrollView contentContainerStyle={s.scrollContent}>
-        
+
         {/* Header Title */}
         <View style={s.headerWrap}>
           <Text style={s.headerTitle}>App Settings</Text>
@@ -283,7 +283,7 @@ export default function SettingsView() {
               { id: 'emeraldGreen', name: 'Emerald', color: '#10b981', premium: true },
               { id: 'platinumSilver', name: 'Platinum', color: '#e5e7eb', premium: true },
             ].map(themeOpt => (
-              <TouchableOpacity 
+              <TouchableOpacity
                 key={themeOpt.id}
                 onPress={() => {
                   if (themeOpt.premium && (store.currentUser?.premiumPlanType === 'free')) {
@@ -324,9 +324,9 @@ export default function SettingsView() {
               <Text style={[s.kycBadgeTitle, getKYCTextStyle(kycStatus)]}>{getKYCStatusText(kycStatus)}</Text>
               <Text style={s.kycBadgeDesc}>
                 {kycStatus === 'approved' ? 'Your identity has been fully verified by our safety audits. You now have complete access to the discover feed.' :
-                 kycStatus === 'pending' ? 'Our admins are currently checking your government ID and live selfie. This manually takes between 1-6 hours.' :
-                 kycStatus === 'rejected' ? 'Verification was declined. Please check that your documents are clear and match your live photo.' :
-                 'Complete your onboarding setup to upload ID verification and enter discover matchmaking.'}
+                  kycStatus === 'pending' ? 'Our admins are currently checking your government ID and live selfie. This manually takes between 1-6 hours.' :
+                    kycStatus === 'rejected' ? 'Verification was declined. Please check that your documents are clear and match your live photo.' :
+                      'Complete your onboarding setup to upload ID verification and enter discover matchmaking.'}
               </Text>
             </View>
           </View>
@@ -355,10 +355,10 @@ export default function SettingsView() {
               </TouchableOpacity>
             )}
           </View>
-          
+
           {Platform.OS !== 'web' && (
-            <TouchableOpacity 
-              onPress={handleRestorePurchases} 
+            <TouchableOpacity
+              onPress={handleRestorePurchases}
               style={{ marginTop: 16, paddingVertical: 12, borderTopWidth: 1, borderTopColor: colors.borderLight, alignItems: 'center' }}
             >
               <Text style={{ color: colors.primary, fontWeight: '700', fontSize: 12 }}>RESTORE PURCHASES</Text>
@@ -402,7 +402,7 @@ export default function SettingsView() {
 
           <View style={{ flexDirection: 'row', gap: 12 }}>
             <TouchableOpacity onPress={() => {
-              Linking.openURL('mailto:support@hook.koncs.com?subject=Hook%20Support%20Request');
+              Linking.openURL('mailto:support@Milan.koncs.com?subject=Milan%20Support%20Request');
             }} style={s.actionBox}>
               <Ionicons name="mail" size={24} color={colors.primary} style={{ marginBottom: 8 }} />
               <Text style={s.actionBoxText}>Contact Support</Text>
@@ -432,7 +432,7 @@ export default function SettingsView() {
         </View>
 
         {/* 8. Version Details */}
-        <TouchableOpacity 
+        <TouchableOpacity
           activeOpacity={1}
           onPress={() => {
             const newTaps = devTaps + 1;
@@ -444,7 +444,7 @@ export default function SettingsView() {
           }}
           style={s.versionWrap}
         >
-          <Text style={s.versionText}>Hook Matchmaking • v1.0.0 (Build 240)</Text>
+          <Text style={s.versionText}>Milan Matchmaking • v1.0.0 (Build 240)</Text>
         </TouchableOpacity>
 
         {/* 8.5 Developer Menu (Hidden) */}

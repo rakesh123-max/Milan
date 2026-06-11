@@ -26,7 +26,7 @@ DROP POLICY IF EXISTS "Users can update own subscriptions" ON public.subscriptio
 CREATE POLICY "Users can update own subscriptions" ON public.subscriptions
     FOR UPDATE USING (auth.uid() = user_id);
 
--- Only service role can insert/update subscriptions (via webhook/edge function)
+-- Only service role can insert/update subscriptions (via webMilan/edge function)
 CREATE POLICY "Service role can insert subscriptions" ON public.subscriptions
   FOR INSERT
   WITH CHECK (true);

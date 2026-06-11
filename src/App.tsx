@@ -11,7 +11,7 @@ import DiscoverView from './components/DiscoverView';
 import ChatView from './components/ChatView';
 import ProfileDetailView from './components/ProfileDetailView';
 import PremiumView from './components/PremiumView';
-import AdminConsole from './components/AdminConsole';
+
 import PrivacyPolicyView from './components/PrivacyPolicyView';
 import TermsOfServiceView from './components/TermsOfServiceView';
 import SettingsView from './components/SettingsView';
@@ -45,12 +45,11 @@ export default function App() {
   const setActiveChatProfile = useAppStore((s: any) => s.setActiveChatProfile);
 
   const [selectedProfile, setSelectedProfile] = useState<UserProfile | null>(null);
-  const [showAdmin, setShowAdmin] = useState(false);
   const [profileSourceView, setProfileSourceView] = useState<'discover' | 'chat'>('discover');
 
   useEffect(() => {
     initializeAuthListener();
-    
+
     // Heartbeat for online status
     let interval: ReturnType<typeof setInterval>;
     if (isAuthenticated) {
@@ -59,7 +58,7 @@ export default function App() {
         updateLastActive();
       }, 60000); // every minute
     }
-    
+
     return () => {
       if (interval) clearInterval(interval);
     };
@@ -75,7 +74,7 @@ export default function App() {
           </span>
         </div>
         <div className="text-center">
-          <h1 className="text-xl font-black text-on-surface tracking-tight mb-2">Hook - Marwadi Dating</h1>
+          <h1 className="text-xl font-black text-on-surface tracking-tight mb-2">Milan - Marwadi Dating</h1>
           <div className="w-32 h-1 bg-surface-container rounded-full mx-auto overflow-hidden">
             <div className="h-full bg-primary w-1/2 rounded-full animate-shimmer" />
           </div>
@@ -87,7 +86,7 @@ export default function App() {
   const renderActiveView = () => {
     switch (activeView) {
       case 'splash':
-        return <SplashView onLoginSuccess={() => {}} />;
+        return <SplashView onLoginSuccess={() => { }} />;
       case 'onboarding':
         return (
           <div className="px-4 py-6 mt-14 max-w-lg mx-auto w-full h-[calc(100vh-80px)] overflow-y-auto no-scrollbar pb-32">
@@ -144,8 +143,8 @@ export default function App() {
       case 'premium':
         return (
           <div className="py-6 px-4 w-full h-full">
-            <PremiumView 
-              onBack={() => setActiveView('discover')} 
+            <PremiumView
+              onBack={() => setActiveView('discover')}
               onUpgradeSuccess={() => {
                 triggerToast('Welcome to Premium!');
                 setActiveView('discover');
@@ -208,26 +207,22 @@ export default function App() {
   const safeAreaStyle = nativeTopInset ? { paddingTop: `${nativeTopInset}px` } : {};
   // Fallback to CSS env() if not running in the custom Expo wrapper (e.g. mobile browser)
   const ptSafeClass = nativeTopInset ? '' : 'pt-[env(safe-area-inset-top,0px)]';
-  
+
   const showTabBar = ['discover', 'chat', 'premium', 'myProfile', 'settings'].includes(activeView) && !(activeView === 'chat' && activeChatProfile);
 
   return (
     <div className="fixed inset-0 bg-background flex flex-col overflow-hidden font-sans">
-      
+
       {/* Top Navigation Bar - Contextual based on activeView */}
       {showTabBar && activeView !== 'profileDetail' && activeView !== 'myProfile' && (
         <header style={safeAreaStyle} className={`shrink-0 w-full z-40 bg-surface/80 backdrop-blur-xl border-b border-white/5 flex items-center justify-between px-4 py-3 ${ptSafeClass}`}>
           <div className="flex items-center gap-2">
-            <img src="/assets/Hook app logo.png" alt="Hook Logo" className="w-7 h-7 object-contain" />
-            <span className="text-lg font-black text-on-surface tracking-tight hidden sm:block">Hook</span>
+            <img src="/assets/Milan app logo.png" alt="Milan Logo" className="w-7 h-7 object-contain" />
+            <span className="text-lg font-black text-on-surface tracking-tight hidden sm:block">Milan</span>
           </div>
           <div className="flex gap-3 items-center">
-            {currentUser?.role === 'admin' && (
-              <button onClick={() => setShowAdmin(true)} className="w-9 h-9 rounded-full bg-error/20 flex items-center justify-center text-error hover:bg-error/30 transition-colors btn-haptic">
-                <span className="material-symbols-outlined text-[18px]">admin_panel_settings</span>
-              </button>
-            )}
-            <button 
+
+            <button
               className="w-9 h-9 rounded-full bg-on-surface/5 flex items-center justify-center text-on-surface-variant hover:text-on-surface hover:bg-on-surface/10 transition-colors btn-haptic relative"
               onClick={() => triggerToast('No new notifications')}
             >
@@ -271,12 +266,10 @@ export default function App() {
         </nav>
       )}
 
-      {/* Admin Console Modal */}
-      {showAdmin && <AdminConsole onClose={() => setShowAdmin(false)} />}
 
       {/* Match Found Modal */}
       {matchModalUser && (
-        <MatchFoundModal 
+        <MatchFoundModal
           currentUser={currentUser}
           matchedUser={matchModalUser}
           isSuperMatch={false}
@@ -306,7 +299,7 @@ export default function App() {
                 </div>
                 <p className="text-sm font-semibold text-on-surface tracking-wide">{globalAlert}</p>
               </div>
-              <button 
+              <button
                 onClick={() => useAppStore.setState({ globalAlert: null })}
                 className="w-6 h-6 rounded-full hover:bg-white/10 flex items-center justify-center text-gray-400 hover:text-on-surface transition-colors cursor-pointer select-none"
               >

@@ -803,13 +803,10 @@ export default function DiscoverView({
           <BlurView intensity={30} tint="dark" style={StyleSheet.absoluteFillObject} />
           <View style={s.modalContentMessage}>
             <View style={s.modalHeaderMessage}>
-              <Text style={s.modalTitleMessage}>Attach a Message</Text>
-              <TouchableOpacity onPress={() => setShowSuperLikeMessageModal(false)}>
-                <Ionicons name="close" size={24} color={colors.onSurface} />
-              </TouchableOpacity>
+              <Text style={s.modalTitleMessage}>Send Priority Interest?</Text>
             </View>
             <Text style={{ color: colors.onSurfaceVariant, marginBottom: 16 }}>
-              Stand out! Print a message directly on your profile card when they see you.
+              This will use 1 Star. You can optionally attach a message to stand out:
             </Text>
             
             <TextInput
@@ -835,24 +832,43 @@ export default function DiscoverView({
               {superLikeMessageText.length}/140
             </Text>
 
-            <TouchableOpacity 
-              onPress={confirmSuperLike} 
-              style={{
-                backgroundColor: '#FFD700',
-                paddingVertical: 14,
-                borderRadius: 24,
-                alignItems: 'center',
-                marginTop: 24,
-                shadowColor: '#FFD700',
-                shadowOpacity: 0.5,
-                shadowRadius: 10,
-                shadowOffset: { width: 0, height: 4 }
-              }}
-            >
-              <Text style={{ color: '#000', fontWeight: 'bold', fontSize: 16 }}>
-                SEND PRIORITY STAR
-              </Text>
-            </TouchableOpacity>
+            <View style={{ flexDirection: 'row', gap: 12, marginTop: 24 }}>
+              <TouchableOpacity 
+                onPress={() => setShowSuperLikeMessageModal(false)}
+                style={{
+                  flex: 1,
+                  backgroundColor: colors.surface,
+                  paddingVertical: 14,
+                  borderRadius: 24,
+                  alignItems: 'center',
+                  borderWidth: 1,
+                  borderColor: colors.border
+                }}
+              >
+                <Text style={{ color: colors.white, fontWeight: 'bold', fontSize: 16 }}>
+                  Cancel
+                </Text>
+              </TouchableOpacity>
+              
+              <TouchableOpacity 
+                onPress={confirmSuperLike} 
+                style={{
+                  flex: 1,
+                  backgroundColor: '#FFD700',
+                  paddingVertical: 14,
+                  borderRadius: 24,
+                  alignItems: 'center',
+                  shadowColor: '#FFD700',
+                  shadowOpacity: 0.5,
+                  shadowRadius: 10,
+                  shadowOffset: { width: 0, height: 4 }
+                }}
+              >
+                <Text style={{ color: '#000', fontWeight: 'bold', fontSize: 16 }}>
+                  Send Star
+                </Text>
+              </TouchableOpacity>
+            </View>
           </View>
         </View>
       </Modal>

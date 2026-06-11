@@ -15,33 +15,33 @@ export default function Overview() {
     <div className="flex-1 overflow-y-auto p-8 lg:p-12">
       <div className="mb-10">
         <h1 className="text-3xl font-black text-white mb-2">Platform Overview</h1>
-        <p className="text-gray-400 text-sm">Real-time statistics for the Hook platform.</p>
+        <p className="text-gray-400 text-sm">Real-time statistics for the Milan platform.</p>
       </div>
 
       {/* Stats Grid */}
       <div className="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-4 gap-6 mb-12">
-        <StatCard 
-          icon={<Users className="w-8 h-8 text-blue-400" />} 
-          label="Total Registered Users" 
-          value={stats.totalUsers} 
+        <StatCard
+          icon={<Users className="w-8 h-8 text-blue-400" />}
+          label="Total Registered Users"
+          value={stats.totalUsers}
           bg="bg-blue-500/10" border="border-blue-500/20"
         />
-        <StatCard 
-          icon={<UserCheck className="w-8 h-8 text-success" />} 
-          label="Verified Profiles" 
-          value={stats.verifiedUsers} 
+        <StatCard
+          icon={<UserCheck className="w-8 h-8 text-success" />}
+          label="Verified Profiles"
+          value={stats.verifiedUsers}
           bg="bg-success/10" border="border-success/20"
         />
-        <StatCard 
-          icon={<Activity className="w-8 h-8 text-yellow-400" />} 
-          label="Pending Verifications" 
-          value={stats.pendingQueue} 
+        <StatCard
+          icon={<Activity className="w-8 h-8 text-yellow-400" />}
+          label="Pending Verifications"
+          value={stats.pendingQueue}
           bg="bg-yellow-400/10" border="border-yellow-400/20"
         />
-        <StatCard 
-          icon={<UserX className="w-8 h-8 text-danger" />} 
-          label="Banned Accounts" 
-          value={stats.bannedUsers} 
+        <StatCard
+          icon={<UserX className="w-8 h-8 text-danger" />}
+          label="Banned Accounts"
+          value={stats.bannedUsers}
           bg="bg-danger/10" border="border-danger/20"
         />
       </div>
@@ -70,11 +70,10 @@ export default function Overview() {
                     {user.createdAt instanceof Date ? user.createdAt.toLocaleDateString() : 'Unknown'}
                   </td>
                   <td className="p-4">
-                    <span className={`px-3 py-1 rounded-full text-[10px] font-bold uppercase ${
-                      user.isBanned ? 'bg-danger/20 text-danger border border-danger/30' :
-                      user.isVerified ? 'bg-success/20 text-success border border-success/30' :
-                      'bg-gray-500/20 text-gray-400 border border-gray-500/30'
-                    }`}>
+                    <span className={`px-3 py-1 rounded-full text-[10px] font-bold uppercase ${user.isBanned ? 'bg-danger/20 text-danger border border-danger/30' :
+                        user.isVerified ? 'bg-success/20 text-success border border-success/30' :
+                          'bg-gray-500/20 text-gray-400 border border-gray-500/30'
+                      }`}>
                       {user.isBanned ? 'Banned' : user.isVerified ? 'Verified' : 'Unverified'}
                     </span>
                   </td>

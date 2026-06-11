@@ -1,4 +1,4 @@
--- HOOK SUPABASE SCHEMA
+-- Milan SUPABASE SCHEMA
 
 -- Enable UUID extension
 CREATE EXTENSION IF NOT EXISTS "uuid-ossp";

@@ -18,9 +18,9 @@ export default function Login() {
 
     try {
       const { data, error } = await supabase.auth.signInWithPassword({ email, password });
-      
+
       if (error) throw error;
-      
+
       // In a real app we might check a roles table, but for now we assume 
       // if you can login via the admin portal you are admin, 
       // or we can just navigate and let store.ts handle it.
@@ -38,13 +38,13 @@ export default function Login() {
 
   return (
     <div className="flex min-h-screen items-center justify-center p-4">
-      <motion.div 
+      <motion.div
         initial={{ opacity: 0, y: 20 }}
         animate={{ opacity: 1, y: 0 }}
         className="glass-panel w-full max-w-md p-8 relative overflow-hidden"
       >
         <div className="absolute top-0 left-0 w-full h-1 bg-gradient-to-r from-[var(--accent-primary)] to-[hsl(300,80%,75%)]"></div>
-        
+
         <div className="flex flex-col items-center mb-8">
           <div className="w-16 h-16 rounded-2xl bg-[var(--surface-color)] border border-[var(--glass-border)] flex items-center justify-center mb-4 shadow-glow">
             <ShieldCheck className="w-8 h-8 text-[var(--accent-primary)]" />
@@ -67,7 +67,7 @@ export default function Login() {
               value={email}
               onChange={(e) => setEmail(e.target.value)}
               className="input-field"
-              placeholder="admin@hook.com"
+              placeholder="admin@Milan.com"
               required
             />
           </div>

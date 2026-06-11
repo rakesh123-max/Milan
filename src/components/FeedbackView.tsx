@@ -125,7 +125,7 @@ export default function FeedbackView() {
             <Ionicons name="chatbubble-ellipses" size={24} color={colors.primary} />
           </View>
           <Text style={s.titleText}>Send Feedback</Text>
-          <Text style={s.subtitleText}>Help us improve Hook with your feedback</Text>
+          <Text style={s.subtitleText}>Help us improve Milan with your feedback</Text>
         </View>
 
         {/* Feedback Type Selection */}

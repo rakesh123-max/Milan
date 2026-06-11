@@ -9,13 +9,13 @@ const supabase = createClient(
 
 // We need valid user credentials to test. 
 // You can supply these via environment variables or hardcode dummy users.
-const USER_A_EMAIL = 'dummy1@hook.com'; // Replace with a real Free User A
+const USER_A_EMAIL = 'dummy1@Milan.com'; // Replace with a real Free User A
 const USER_B_EMAIL = 'rakeshseervi6321@gmail.com'; // Replace with a real Free User B
-const PASSWORD = 'Password123!'; 
+const PASSWORD = 'Password123!';
 
 async function runTests() {
   console.log('--- STARTING MATCHMAKING ENGINE TESTS ---');
-  
+
   // 1. Sign in User A
   console.log(`\nSigning in as ${USER_A_EMAIL}...`);
   const { data: authA, error: errA } = await supabase.auth.signInWithPassword({
@@ -27,7 +27,7 @@ async function runTests() {
     console.error('Failed to sign in User A. Please ensure the user exists and credentials are correct.');
     return;
   }
-  
+
   const userAId = authA.user.id;
   console.log('User A Signed In. ID:', userAId);
 
@@ -38,7 +38,7 @@ async function runTests() {
   const dummyTargetId = '00000000-0000-0000-0000-000000000000'; // We might get a foreign key constraint error if we use 000. Let's fetch some random users.
 
   const { data: otherUsers } = await supabase.from('users').select('id').neq('id', userAId).limit(20);
-  
+
   if (!otherUsers || otherUsers.length < 16) {
     console.log('Not enough other users in the DB to test 16 likes. Please seed more users or run manually.');
   } else {
@@ -50,10 +50,10 @@ async function runTests() {
       });
 
       if (error) {
-        console.log(`Like ${i+1}: FAILED (Expected if > 15) - ${error.message}`);
+        console.log(`Like ${i + 1}: FAILED (Expected if > 15) - ${error.message}`);
         likesFailed++;
       } else {
-        console.log(`Like ${i+1}: SUCCESS`);
+        console.log(`Like ${i + 1}: SUCCESS`);
         likesSuccess++;
       }
     }
@@ -74,10 +74,10 @@ async function runTests() {
     });
 
     if (error) {
-      console.log(`Star ${i+1}: FAILED (Expected if > 10) - ${error.message}`);
+      console.log(`Star ${i + 1}: FAILED (Expected if > 10) - ${error.message}`);
       starsFailed++;
     } else {
-      console.log(`Star ${i+1}: SUCCESS`);
+      console.log(`Star ${i + 1}: SUCCESS`);
       starsSuccess++;
     }
   }
@@ -85,10 +85,10 @@ async function runTests() {
 
   // Phase 4 & 5: Match & Chat Creation
   console.log('\n--- PHASE 4 & 5: MUTUAL MATCH & CHAT TEST ---');
-  
+
   // Sign out User A, Sign in User B
   await supabase.auth.signOut();
-  
+
   const { data: authB, error: errB } = await supabase.auth.signInWithPassword({
     email: USER_B_EMAIL,
     password: PASSWORD
@@ -98,7 +98,7 @@ async function runTests() {
     console.error('Failed to sign in User B.');
     return;
   }
-  
+
   const userBId = authB.user.id;
   console.log(`User B Signed In. ID: ${userBId}`);
 

@@ -14,31 +14,16 @@ export function StarStoreView() {
   const store = useAppStore();
   const balance = store.currentUser?.starBalance || 0;
 
-  const starPacks = [
-    { amount: 5, price: '₹49', id: 'star_5' },
-    { amount: 10, price: '₹89', id: 'star_10' },
-    { amount: 20, price: '₹169', id: 'star_20', popular: true },
-    { amount: 50, price: '₹399', id: 'star_50', bestValue: true },
-  ];
-
   const [isPurchasing, setIsPurchasing] = React.useState('');
 
-  const handlePurchase = (packId: string) => {
-    let priceText = '';
-    let planName = '';
+  const handlePurchase = (pack: any) => {
     const isMobile = Platform.OS === 'android' || Platform.OS === 'ios';
-
-    if (packId === 'star_5') { priceText = '₹49'; planName = '5 Stars Pack'; }
-    if (packId === 'star_10') { priceText = '₹89'; planName = '10 Stars Pack'; }
-    if (packId === 'star_20') { priceText = '₹169'; planName = '20 Stars Pack'; }
-    if (packId === 'star_50') { priceText = '₹399'; planName = '50 Stars Pack'; }
-
-    const mappedPackId = isMobile ? `hook_${packId}` : packId;
+    const mappedPackId = isMobile ? `Milan_star_${pack.stars}` : `star_${pack.stars}`;
 
     store.setCheckoutItem({
       planType: mappedPackId,
-      priceText,
-      planName
+      priceText: `₹${pack.price}`,
+      planName: pack.name
     });
     store.setActiveView('checkout');
   };
@@ -65,26 +50,39 @@ export function StarStoreView() {
         <Text style={s.sectionTitle}>Get More Stars</Text>
 
         <View style={s.packsGrid}>
-          {starPacks.map((pack) => (
-            <TouchableOpacity key={pack.id} style={[s.packCard, pack.popular && s.packCardPopular, pack.bestValue && s.packCardBest]} onPress={() => handlePurchase(pack.id)}>
-              {pack.popular && (
-                <View style={s.badge}>
-                  <Text style={s.badgeText}>MOST POPULAR</Text>
+          {store.starPackages.filter(p => p.is_active).map((pack) => {
+            const isPopular = pack.offer_title?.toLowerCase().includes('popular');
+            const isBestValue = pack.offer_title?.toLowerCase().includes('best');
+
+            return (
+              <TouchableOpacity 
+                key={pack.id} 
+                style={[s.packCard, isPopular && s.packCardPopular, isBestValue && s.packCardBest]} 
+                onPress={() => handlePurchase(pack)}
+              >
+                {pack.offer_title && (
+                  <View style={[s.badge, isBestValue && { backgroundColor: colors.tertiary }]}>
+                    <Text style={s.badgeText}>{pack.offer_title}</Text>
+                  </View>
+                )}
+                
+                <Ionicons name="star" size={32} color={colors.warning} style={{ marginBottom: 16 }} />
+                <Text style={s.packAmount}>{pack.stars}</Text>
+                <Text style={s.packLabel}>Stars</Text>
+                
+                <View style={s.priceBtn}>
+                  <View style={{ flexDirection: 'row', alignItems: 'center', gap: 4 }}>
+                    <Text style={s.priceText}>₹{pack.price}</Text>
+                    {pack.original_price && (
+                      <Text style={{ fontSize: 10, color: colors.onSurfaceVariant, textDecorationLine: 'line-through' }}>
+                        ₹{pack.original_price}
+                      </Text>
+                    )}
+                  </View>
                 </View>
-              )}
-              {pack.bestValue && (
-                <View style={[s.badge, { backgroundColor: colors.tertiary }]}>
-                  <Text style={s.badgeText}>BEST VALUE</Text>
-                </View>
-              )}
-              <Ionicons name="star" size={32} color={colors.warning} style={{ marginBottom: 16 }} />
-              <Text style={s.packAmount}>{pack.amount}</Text>
-              <Text style={s.packLabel}>Stars</Text>
-              <View style={s.priceBtn}>
-                <Text style={s.priceText}>{pack.price}</Text>
-              </View>
-            </TouchableOpacity>
-          ))}
+              </TouchableOpacity>
+            );
+          })}
         </View>
       </ScrollView>
     </SafeAreaView>

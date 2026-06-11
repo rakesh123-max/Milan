@@ -19,18 +19,18 @@ serve(async (req) => {
   try {
     const rawBody = await req.text()
     const signature = req.headers.get('x-razorpay-signature')
-    
+
     if (!signature) {
       return new Response('Missing signature', { status: 400 })
     }
 
-    const webhookSecret = Deno.env.get('RAZORPAY_WEBHOOK_SECRET')
-    if (!webhookSecret) {
-      console.error('RAZORPAY_WEBHOOK_SECRET not configured')
+    const webMilanSecret = Deno.env.get('RAZORPAY_WEBMilan_SECRET')
+    if (!webMilanSecret) {
+      console.error('RAZORPAY_WEBMilan_SECRET not configured')
       return new Response('Server Error', { status: 500 })
     }
 
-    const expectedSignature = await calculateHMAC(rawBody, webhookSecret)
+    const expectedSignature = await calculateHMAC(rawBody, webMilanSecret)
 
     if (expectedSignature !== signature) {
       console.error('Invalid signature')
@@ -64,7 +64,7 @@ serve(async (req) => {
 
       const userId = sub.user_id
       const planType = sub.plan_type
-      
+
       // Calculate expiration date based on plan
       const now = new Date();
       let expiresAt: Date | null = new Date();
@@ -166,7 +166,7 @@ serve(async (req) => {
 
     return new Response(JSON.stringify({ status: 'ignored' }), { status: 200 })
   } catch (error: any) {
-    console.error('Webhook error:', error.message)
-    return new Response('Webhook Error', { status: 400 })
+    console.error('WebMilan error:', error.message)
+    return new Response('WebMilan Error', { status: 400 })
   }
 })

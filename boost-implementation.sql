@@ -40,9 +40,9 @@ BEGIN
     END IF;
 
     -- Determine duration
-    IF v_plan_type = 'plus_monthly' OR v_plan_type = 'hook_plus_monthly' THEN
+    IF v_plan_type = 'plus_monthly' OR v_plan_type = 'Milan_plus_monthly' THEN
         v_duration_mins := 15;
-    ELSIF v_plan_type = 'premium_quarterly' OR v_plan_type = 'hook_premium_quarterly' OR v_plan_type = 'premium_annual' OR v_plan_type = 'hook_premium_annual' THEN
+    ELSIF v_plan_type = 'premium_quarterly' OR v_plan_type = 'Milan_premium_quarterly' OR v_plan_type = 'premium_annual' OR v_plan_type = 'Milan_premium_annual' THEN
         v_duration_mins := 30;
     ELSE
         -- Fallback for any other valid premium tier

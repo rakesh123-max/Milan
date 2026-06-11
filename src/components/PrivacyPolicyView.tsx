@@ -30,12 +30,12 @@ export default function PrivacyPolicyView() {
     {
       icon: 'camera-outline',
       title: 'Uploaded Photos & Media',
-      content: 'Any profile photos you choose to upload are stored in our secure, public-facing cloud storage bucket ("profile-images") to help represent your profile. By uploading photos, you grant Hook the right to display them to other verified members of our community. You can modify, replace, or delete these photos at any time via your profile settings.'
+      content: 'Any profile photos you choose to upload are stored in our secure, public-facing cloud storage bucket ("profile-images") to help represent your profile. By uploading photos, you grant Milan the right to display them to other verified members of our community. You can modify, replace, or delete these photos at any time via your profile settings.'
     },
     {
       icon: 'id-card-outline',
       title: 'Verification Documents',
-      content: 'To maintain the absolute integrity of our community, we require all users to upload a clear scan/photo of a government-issued ID card (Front & Back) along with a matching live selfie. These document files are transmitted securely and stored in a private, encrypted storage bucket ("verification-documents"). They are only visible to authorized Hook administrators for manual audit reviews and are strictly hidden from all other users.'
+      content: 'To maintain the absolute integrity of our community, we require all users to upload a clear scan/photo of a government-issued ID card (Front & Back) along with a matching live selfie. These document files are transmitted securely and stored in a private, encrypted storage bucket ("verification-documents"). They are only visible to authorized Milan administrators for manual audit reviews and are strictly hidden from all other users.'
     },
     {
       icon: 'chatbubble-outline',
@@ -55,7 +55,7 @@ export default function PrivacyPolicyView() {
     {
       icon: 'lock-closed-outline',
       title: 'Database Security Measures',
-      content: 'Hook implements state-of-the-art security practices to protect your data. All database connections are encrypted, and we enforce strict Postgres Row Level Security (RLS) policies to prevent unauthorized access at the database level. Access keys are stored securely, and we maintain an audit-friendly backend log of administrative actions.'
+      content: 'Milan implements state-of-the-art security practices to protect your data. All database connections are encrypted, and we enforce strict Postgres Row Level Security (RLS) policies to prevent unauthorized access at the database level. Access keys are stored securely, and we maintain an audit-friendly backend log of administrative actions.'
     },
     {
       icon: 'time-outline',
@@ -67,7 +67,7 @@ export default function PrivacyPolicyView() {
   return (
     <View style={s.container}>
       <ScrollView contentContainerStyle={s.content}>
-        
+
         {/* Header */}
         <View style={s.headerRow}>
           <TouchableOpacity onPress={handleBack} style={s.backBtn}>
@@ -86,7 +86,7 @@ export default function PrivacyPolicyView() {
           </View>
           <Text style={s.mainTitle}>Privacy Policy</Text>
           <Text style={s.mainSub}>
-            Your trust is our sacred bond. Learn how we handle, safeguard, and respect your privacy on Hook.
+            Your trust is our sacred bond. Learn how we handle, safeguard, and respect your privacy on Milan.
           </Text>
         </View>
 
@@ -111,7 +111,7 @@ export default function PrivacyPolicyView() {
           <View style={{ flex: 1 }}>
             <Text style={s.disclaimerTitle}>Consent Acknowledgment</Text>
             <Text style={s.disclaimerText}>
-              By registering an account and using the Hook matching platform, you explicitly consent to the collection, storage, and Manual Audit of your identity documents and profile details under these terms.
+              By registering an account and using the Milan matching platform, you explicitly consent to the collection, storage, and Manual Audit of your identity documents and profile details under these terms.
             </Text>
           </View>
         </View>

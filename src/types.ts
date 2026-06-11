@@ -68,6 +68,8 @@ export interface UserProfile {
   unreadCount?: number;
   isOnline?: boolean;
   chatId?: string;
+  isBlockedByMe?: boolean;
+  hasBlockedMe?: boolean;
 
   // AI-Ready Extensible Structure
   aiCompatScore?: number;

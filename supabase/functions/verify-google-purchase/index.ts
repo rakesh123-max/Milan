@@ -21,10 +21,10 @@ serve(async (req) => {
     // 4. Call androidpublisher.purchases.products.get (for one-time) or subscriptions.get.
     // 5. Verify the 'purchaseState' is 0 (Purchased) and 'acknowledgementState' is 1.
     // 6. Ensure the 'productId' matches what the client sent.
-    
+
     // For this implementation, we follow the user's directive to mirror existing activation logic.
-    
-    // 2. Activation logic (Mirrored from razorpay-webhook)
+
+    // 2. Activation logic (Mirrored from razorpay-webMilan)
     const now = new Date();
     let expiresAt: Date | null = new Date();
     let newStars = 0;
@@ -35,7 +35,7 @@ serve(async (req) => {
     if (productId.includes('star')) {
       isStarPurchase = true;
       expiresAt = null;
-      // Extract count from productId like 'hook_star_50'
+      // Extract count from productId like 'Milan_star_50'
       const match = productId.match(/star_(\d+)/);
       newStars = match ? parseInt(match[1], 10) : 10;
     } else {
