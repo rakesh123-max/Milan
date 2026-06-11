@@ -490,8 +490,21 @@ try {
         // Set up real-time listener for this user
         profileSubscription = supabase.channel(`public:users:id=eq.${sUser.id}-${Date.now()}`)
           .on('postgres_changes', { event: 'UPDATE', schema: 'public', table: 'users', filter: `id=eq.${sUser.id}` }, (payload) => {
-             // Re-run the auth change to sync logic
-             get().handleAuthChange(sUser);
+             const p = payload.new;
+             const current = get().currentUser;
+             if (current) {
+               set({ 
+                 currentUser: { 
+                   ...current, 
+                   likesToday: p.likes_today, 
+                   starBalance: p.star_balance, 
+                   starsUsedMonth: p.stars_used_month,
+                   premiumPlanType: p.premium_plan_type,
+                   verificationStatus: p.verification_status,
+                   isBanned: p.is_blocked
+                 } as any 
+               });
+             }
           }).subscribe();
 
         // Realtime Presence tracking

@@ -26,16 +26,31 @@ export default function App() {
   const colors = useTheme();
   const s = React.useMemo(() => useStyles(colors), [colors]);
 
-  const store = useAppStore();
-  const {
-    activeView,
-    setActiveView,
-    authLoading,
-    initializeAuthListener,
-    isAuthenticated,
-    currentUser,
-    logout
-  } = store;
+  const activeView = useAppStore((s: any) => s.activeView);
+  const setActiveView = useAppStore((s: any) => s.setActiveView);
+  const authLoading = useAppStore((s: any) => s.authLoading);
+  const initializeAuthListener = useAppStore((s: any) => s.initializeAuthListener);
+  const isAuthenticated = useAppStore((s: any) => s.isAuthenticated);
+  const currentUser = useAppStore((s: any) => s.currentUser);
+  const logout = useAppStore((s: any) => s.logout);
+  const updateLastActive = useAppStore((s: any) => s.updateLastActive);
+  const theme = useAppStore((s: any) => s.theme);
+  const onboardingState = useAppStore((s: any) => s.onboardingState);
+  const setOnboardingState = useAppStore((s: any) => s.setOnboardingState);
+  const handleAuthChange = useAppStore((s: any) => s.handleAuthChange);
+  const supabaseUser = useAppStore((s: any) => s.supabaseUser);
+  const triggerToast = useAppStore((s: any) => s.triggerToast);
+  const profiles = useAppStore((s: any) => s.profiles);
+  const likeProfile = useAppStore((s: any) => s.likeProfile);
+  const dislikeProfile = useAppStore((s: any) => s.dislikeProfile);
+  const superLikeProfile = useAppStore((s: any) => s.superLikeProfile);
+  const conversations = useAppStore((s: any) => s.conversations);
+  const activeChatProfile = useAppStore((s: any) => s.activeChatProfile);
+  const matchModalUser = useAppStore((s: any) => s.matchModalUser);
+  const setMatchModalUser = useAppStore((s: any) => s.setMatchModalUser);
+  const setActiveChatProfile = useAppStore((s: any) => s.setActiveChatProfile);
+  const notifications = useAppStore((s: any) => s.notifications);
+  const globalAlert = useAppStore((s: any) => s.globalAlert);
 
   const [selectedProfile, setSelectedProfile] = useState<UserProfile | null>(null);
   const [profileSourceView, setProfileSourceView] = useState<'discover' | 'chat'>('discover');
@@ -45,9 +60,9 @@ export default function App() {
     
     let interval: ReturnType<typeof setInterval>;
     if (isAuthenticated) {
-      store.updateLastActive();
+      updateLastActive();
       interval = setInterval(() => {
-        store.updateLastActive();
+        updateLastActive();
       }, 60000);
     }
     
@@ -61,10 +76,10 @@ export default function App() {
   const fadeAnim = React.useRef(new Animated.Value(0)).current;
 
   // Listen for theme changes to trigger flash
-  const prevThemeRef = React.useRef(store.theme);
+  const prevThemeRef = React.useRef(theme);
   useEffect(() => {
-    if (prevThemeRef.current !== store.theme) {
-      prevThemeRef.current = store.theme;
+    if (prevThemeRef.current !== theme) {
+      prevThemeRef.current = theme;
       // Start fade bridge
       setIsTransitioning(true);
       fadeAnim.setValue(1);
@@ -76,7 +91,7 @@ export default function App() {
         setIsTransitioning(false);
       });
     }
-  }, [store.theme]);
+  }, [theme]);
 
   if (authLoading) {
     return (
@@ -94,11 +109,11 @@ export default function App() {
       case 'onboarding':
         return (
           <OnboardingFlow
-            state={store.onboardingState}
-            onChange={store.setOnboardingState}
+            state={onboardingState}
+            onChange={setOnboardingState}
             onBack={logout}
             onComplete={async () => {
-              await store.handleAuthChange(store.supabaseUser);
+              await handleAuthChange(supabaseUser);
               setActiveView('verificationPending');
             }}
           />
@@ -106,21 +121,21 @@ export default function App() {
       case 'verificationPending':
         return (
           <VerificationPendingView
-            onContactSupport={() => store.triggerToast('Support line initiated.')}
+            onContactSupport={() => triggerToast('Support line initiated.')}
           />
         );
       case 'discover':
         return (
           <DiscoverView
-            profiles={store.profiles}
+            profiles={profiles}
             onSelectProfile={(p) => {
               setSelectedProfile(p);
               setProfileSourceView('discover');
               setActiveView('profileDetail');
             }}
-            onLike={(p, isSuper) => { store.likeProfile(p, isSuper); }}
-            onDislike={(p) => { store.dislikeProfile(p); }}
-            onSuperLike={(p, msg) => { store.superLikeProfile(p); }}
+            onLike={(p, isSuper) => { likeProfile(p, isSuper); }}
+            onDislike={(p) => { dislikeProfile(p); }}
+            onSuperLike={(p, msg) => { superLikeProfile(p); }}
           />
         );
       case 'profileDetail':
@@ -132,8 +147,8 @@ export default function App() {
               setSelectedProfile(null);
               setActiveView(profileSourceView);
             }}
-            onLike={(p) => { store.likeProfile(p); }}
-            onDislike={(p) => { store.dislikeProfile(p); }}
+            onLike={(p) => { likeProfile(p); }}
+            onDislike={(p) => { dislikeProfile(p); }}
           />
         );
       case 'myProfile':
@@ -163,8 +178,8 @@ export default function App() {
           <PremiumView 
             onUpgradeSuccess={(plan) => {
               useAppStore.setState({ isUpgraded: true });
-              store.triggerToast(`Successfully upgraded to ${plan} tier!`);
-              store.setActiveView('settings');
+              triggerToast(`Successfully upgraded to ${plan} tier!`);
+              setActiveView('settings');
             }} 
           />
         );
@@ -191,11 +206,11 @@ export default function App() {
     }
   };
 
-  const showTabBar = ['discover', 'chat', 'premium', 'myProfile', 'settings'].includes(activeView) && !(activeView === 'chat' && store.activeChatProfile);
+  const showTabBar = ['discover', 'chat', 'premium', 'myProfile', 'settings'].includes(activeView) && !(activeView === 'chat' && activeChatProfile);
 
   return (
     <SafeAreaView style={s.safeArea}>
-      <StatusBar barStyle={store.theme === 'dark' ? 'light-content' : 'dark-content'} />
+      <StatusBar barStyle={theme === 'dark' ? 'light-content' : 'dark-content'} />
       
       {/* Top Header */}
       {showTabBar && activeView !== 'profileDetail' && activeView !== 'myProfile' && (
@@ -207,9 +222,9 @@ export default function App() {
           <View style={s.headerRight}>
             <TouchableOpacity onPress={() => setActiveView('notifications')} style={s.notifBtn}>
               <Ionicons name="notifications" size={24} color={colors.onSurfaceVariant} />
-              {store.notifications?.some(n => !n.is_read) && <View style={s.notifDot} />}
+              {notifications?.some(n => !n.is_read) && <View style={s.notifDot} />}
             </TouchableOpacity>
-            {(!store.currentUser?.premiumPlanType || store.currentUser?.premiumPlanType === 'free') && (
+            {(!currentUser?.premiumPlanType || currentUser?.premiumPlanType === 'free') && (
               <TouchableOpacity onPress={() => setActiveView('premium')} style={s.premiumBtn}>
                 <Ionicons name="star" size={14} color={colors.primary} />
                 <Text style={s.premiumBtnText}>PREMIUM</Text>
@@ -239,7 +254,7 @@ export default function App() {
             label="Chats" 
             isActive={activeView === 'chat'} 
             onClick={() => setActiveView('chat')} 
-            badge={store.conversations?.reduce((sum: number, c: any) => sum + (c.unreadCount || 0), 0) || 0} 
+            badge={conversations?.reduce((sum: number, c: any) => sum + (c.unreadCount || 0), 0) || 0} 
             colors={colors} s={s}
           />
           <TabButton 
@@ -260,13 +275,13 @@ export default function App() {
       )}
 
       {/* Global Toast */}
-      {store.globalAlert && (
+      {globalAlert && (
         <View style={s.toast}>
           <View style={s.toastInner}>
             <View style={s.toastIcon}>
               <Ionicons name="notifications" size={16} color={colors.primary} />
             </View>
-            <Text style={s.toastText}>{store.globalAlert}</Text>
+            <Text style={s.toastText}>{globalAlert}</Text>
           </View>
           <TouchableOpacity onPress={() => useAppStore.setState({ globalAlert: null })}>
             <Ionicons name="close" size={20} color={colors.onSurfaceVariant} />
@@ -284,17 +299,17 @@ export default function App() {
           ]} 
         />
       )}
-      {store.matchModalUser && (
+      {matchModalUser && (
         <MatchFoundModal 
-          currentUser={store.currentUser}
-          matchedUser={store.matchModalUser}
+          currentUser={currentUser}
+          matchedUser={matchModalUser}
           isSuperMatch={false}
-          onClose={() => store.setMatchModalUser(null)}
+          onClose={() => setMatchModalUser(null)}
           onStartChat={() => {
-            const matchedUser = store.matchModalUser;
-            store.setMatchModalUser(null);
+            const matchedUser = matchModalUser;
+            setMatchModalUser(null);
             if (matchedUser) {
-              store.setActiveChatProfile(matchedUser);
+              setActiveChatProfile(matchedUser);
               setActiveView('chat');
             }
           }}

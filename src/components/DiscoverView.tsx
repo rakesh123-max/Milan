@@ -39,11 +39,19 @@ export default function DiscoverView({
 }: DiscoverViewProps) {
   const colors = useTheme();
   const s = React.useMemo(() => useStyles(colors), [colors]);
-  const store = useAppStore();
-  const { isLoadingProfiles, discoverFilters, setDiscoverFilters } = store;
+  const isLoadingProfiles = useAppStore((s: any) => s.isLoadingProfiles);
+  const discoverFilters = useAppStore((s: any) => s.discoverFilters);
+  const setDiscoverFilters = useAppStore((s: any) => s.setDiscoverFilters);
+  const currentUser = useAppStore((s: any) => s.currentUser);
+  const fetchDiscoverProfiles = useAppStore((s: any) => s.fetchDiscoverProfiles);
+  const triggerToast = useAppStore((s: any) => s.triggerToast);
+  const setActiveView = useAppStore((s: any) => s.setActiveView);
+  const clearSwipes = useAppStore((s: any) => s.clearSwipes);
+  const rewindSwipe = useAppStore((s: any) => s.rewindSwipe);
+  const activateBoost = useAppStore((s: any) => s.activateBoost);
 
   useEffect(() => {
-    store.fetchDiscoverProfiles();
+    fetchDiscoverProfiles();
   }, [discoverFilters.ageMin, discoverFilters.ageMax, discoverFilters.city, discoverFilters.diet, discoverFilters.subCommunity]);
 
   const [currentIndex, setCurrentIndex] = useState(0);
@@ -57,8 +65,9 @@ export default function DiscoverView({
   
   const superStarScale = useRef(new Animated.Value(0)).current;
   const superStarOpacity = useRef(new Animated.Value(0)).current;
+  const isSwipingRef = useRef(false);
 
-  const isVerified = store.currentUser?.verificationStatus === 'approved';
+  const isVerified = currentUser?.verificationStatus === 'approved';
   const activeProfile = profiles[currentIndex] || null;
 
   // Dynamic Limits Calculation in IST
@@ -71,23 +80,23 @@ export default function DiscoverView({
   const istDate = getISTDate();
   const today = `${istDate.getUTCFullYear()}-${String(istDate.getUTCMonth() + 1).padStart(2, '0')}-${String(istDate.getUTCDate()).padStart(2, '0')}`;
   
-  const isFree = store.currentUser?.premiumPlanType === 'free';
+  const isFree = currentUser?.premiumPlanType === 'free';
   
   let likesRemaining = '∞';
   if (isFree) {
-    const likesToday = store.currentUser?.lastLikeDate === today ? (store.currentUser?.likesToday || 0) : 0;
+    const likesToday = currentUser?.lastLikeDate === today ? (currentUser?.likesToday || 0) : 0;
     likesRemaining = Math.max(0, 15 - likesToday).toString();
   }
 
   const currentMonthDateStr = `${istDate.getUTCFullYear()}-${String(istDate.getUTCMonth() + 1).padStart(2, '0')}-01`;
-  const premiumPlan = store.currentUser?.premiumPlanType || 'free';
+  const premiumPlan = currentUser?.premiumPlanType || 'free';
   let maxMonthlyStars = 10;
   if (premiumPlan.includes('plus')) maxMonthlyStars = 20;
   if (premiumPlan.includes('premium') || premiumPlan.includes('annual')) maxMonthlyStars = 30;
 
-  const starBalance = store.currentUser?.starBalance || 0;
-  const starsUsedMonth = (store.currentUser?.lastStarDate && store.currentUser.lastStarDate >= currentMonthDateStr) 
-    ? (store.currentUser?.starsUsedMonth || 0) : 0;
+  const starBalance = currentUser?.starBalance || 0;
+  const starsUsedMonth = (currentUser?.lastStarDate && currentUser.lastStarDate >= currentMonthDateStr) 
+    ? (currentUser?.starsUsedMonth || 0) : 0;
   
   const monthlyStarsRemaining = Math.max(0, maxMonthlyStars - starsUsedMonth);
   const totalStarsAvailable = monthlyStarsRemaining + starBalance;
@@ -99,8 +108,8 @@ export default function DiscoverView({
 
   // Timer for active boost
   useEffect(() => {
-    if (store.currentUser?.boostExpiresAt) {
-      const expiresAt = new Date(store.currentUser.boostExpiresAt).getTime();
+    if (currentUser?.boostExpiresAt) {
+      const expiresAt = new Date(currentUser.boostExpiresAt).getTime();
       
       const updateTimer = () => {
         const now = Date.now();
@@ -117,7 +126,7 @@ export default function DiscoverView({
     } else {
       setBoostTimeLeft(null);
     }
-  }, [store.currentUser?.boostExpiresAt]);
+  }, [currentUser?.boostExpiresAt]);
 
   const formatTime = (seconds: number) => {
     const m = Math.floor(seconds / 60);
@@ -153,9 +162,10 @@ export default function DiscoverView({
     setCurrentIndex((prev) => prev + 1);
     setCurrentPhotoIndex(0);
     pan.setValue({ x: 0, y: 0 });
+    isSwipingRef.current = false;
   };
 
-  const forceSwipe = (direction: 'left' | 'right' | 'up') => {
+  const forceSwipe = (direction: 'left' | 'right' | 'up', callback?: () => void) => {
     let toValue = { x: 0, y: 0 };
     if (direction === 'right') toValue = { x: SCREEN_WIDTH + 100, y: 0 };
     if (direction === 'left') toValue = { x: -SCREEN_WIDTH - 100, y: 0 };
@@ -165,30 +175,35 @@ export default function DiscoverView({
       toValue,
       duration: 250,
       useNativeDriver: true
-    }).start(() => advanceProfile());
+    }).start(() => {
+      advanceProfile();
+      if (callback) callback();
+    });
   };
 
   const triggerLike = () => {
+    if (isSwipingRef.current) return;
     if (!isVerified) return setShowKycLock(true);
     
     // Optimistic Limit Check
-    if (isFree && (store.currentUser?.lastLikeDate === today ? (store.currentUser?.likesToday || 0) : 0) >= 15) {
-      store.triggerToast('Out of Likes! Come back tomorrow for 15 more likes.');
+    if (isFree && (currentUser?.lastLikeDate === today ? (currentUser?.likesToday || 0) : 0) >= 15) {
+      triggerToast('Out of Likes! Come back tomorrow for 15 more likes.');
       Animated.spring(pan, { toValue: { x: 0, y: 0 }, friction: 4, useNativeDriver: true }).start();
       return;
     }
 
     if (activeProfile) {
-      // Swipe UI instantly
+      isSwipingRef.current = true;
       forceSwipe('right');
-      // Sync in background
       onLike(activeProfile);
     }
   };
 
   const triggerDislike = () => {
+    if (isSwipingRef.current) return;
     if (!isVerified) return setShowKycLock(true);
     if (activeProfile) {
+      isSwipingRef.current = true;
       forceSwipe('left');
       onDislike(activeProfile);
     }
@@ -199,8 +214,8 @@ export default function DiscoverView({
     
     // Optimistic Limit Check
     if (totalStarsAvailable <= 0) {
-      store.triggerToast('Out of Stars! Purchase more to continue.');
-      store.setActiveView('starStore');
+      triggerToast('Out of Stars! Purchase more to continue.');
+      setActiveView('starStore');
       Animated.spring(pan, { toValue: { x: 0, y: 0 }, friction: 4, useNativeDriver: true }).start();
       return;
     }
@@ -215,22 +230,27 @@ export default function DiscoverView({
   };
 
   const confirmSuperLike = () => {
+    if (isSwipingRef.current) return;
     if (!activeProfile) return;
     
     setShowSuperLikeMessageModal(false);
 
     if (monthlyStarsRemaining > 0) {
-      useAppStore.setState(s => ({
+      useAppStore.setState((s: any) => ({
         currentUser: { ...s.currentUser!, starsUsedMonth: starsUsedMonth + 1 }
       }));
     } else if (starBalance > 0) {
-      useAppStore.setState(s => ({
+      useAppStore.setState((s: any) => ({
         currentUser: { ...s.currentUser!, starBalance: starBalance - 1 }
       }));
     }
 
+    const profileToSuperLike = activeProfile;
+    const message = superLikeMessageText.trim();
+    
+    isSwipingRef.current = true;
     forceSwipe('up');
-    onSuperLike(activeProfile, superLikeMessageText.trim());
+    onSuperLike(activeProfile, message);
 
     setIsSuperStarAnimating(true);
     Animated.sequence([
@@ -250,13 +270,14 @@ export default function DiscoverView({
   };
 
   const handleRewind = async () => {
-    if (store.currentUser?.premiumPlanType === 'free') {
-      store.triggerToast('Rewind is a Premium feature.');
-      store.setActiveView('premium');
+    if (isSwipingRef.current) return;
+    if (currentUser?.premiumPlanType === 'free') {
+      triggerToast('Rewind is a Premium feature.');
+      setActiveView('premium');
       return;
     }
     
-    const restoredProfile = await store.rewindSwipe();
+    const restoredProfile = await rewindSwipe();
     
     if (restoredProfile) {
       // Pre-position the card off-screen left before it becomes the active profile
@@ -384,7 +405,7 @@ export default function DiscoverView({
           <TouchableOpacity
             onPress={async () => {
               setCurrentIndex(0);
-              await store.clearSwipes();
+              await clearSwipes();
             }}
             style={s.resetBtn}
           >
@@ -394,30 +415,41 @@ export default function DiscoverView({
       );
     }
 
-    return profiles.slice(currentIndex, currentIndex + 3).reverse().map((profile, index, arr) => {
-      const isTop = index === arr.length - 1;
-      const offset = arr.length - 1 - index;
+    const slots = [0, 1, 2];
+    return slots.map((slotIndex) => {
+      const offset = (slotIndex - (currentIndex % 3) + 3) % 3;
+      const isTop = offset === 0;
+      const profileIndex = currentIndex + offset;
+      const profile = profiles[profileIndex];
+
+      if (!profile) {
+        return <View key={`deck-slot-${slotIndex}`} style={[s.card, { backgroundColor: 'transparent', zIndex: 100 - offset }]} pointerEvents="none" />;
+      }
       
       const photos = getPhotos(profile);
       const photoSrc = isTop ? photos[currentPhotoIndex] : photos[0];
 
       return (
         <Animated.View
-          key={profile.id}
-          {...(isTop ? panResponder.panHandlers : {})}
+          key={`deck-slot-${slotIndex}`}
+          {...panResponder.panHandlers}
+          pointerEvents={isTop ? 'auto' : 'none'}
           style={[
             s.card,
             profile.isBoosted && s.boostedCard,
-            isTop ? {
-              transform: [
+            {
+              zIndex: 100 - offset,
+              elevation: 100 - offset,
+              transform: isTop ? [
                 { translateX: pan.x },
                 { translateY: pan.y },
-                { rotate: rotate }
-              ]
-            } : {
-              transform: [
-                { scale: 1 - (offset * 0.05) },
-                { translateY: offset * 20 }
+                { rotate: rotate },
+                { scale: 1 }
+              ] : [
+                { translateX: 0 },
+                { translateY: offset * 20 },
+                { rotate: '0deg' },
+                { scale: 1 - (offset * 0.05) }
               ]
             },
           ]}
@@ -584,7 +616,7 @@ export default function DiscoverView({
       <View style={s.actionBar}>
         <TouchableOpacity style={s.actionBtnSmall} onPress={handleRewind}>
           <Ionicons name="refresh" size={28} color={colors.tertiary} />
-          {store.currentUser?.premiumPlanType === 'free' && (
+          {currentUser?.premiumPlanType === 'free' && (
             <View style={{ position: 'absolute', top: 0, left: 0, right: 0, bottom: 0, backgroundColor: 'rgba(0,0,0,0.6)', borderRadius: 28, alignItems: 'center', justifyContent: 'center' }}>
               <Ionicons name="lock-closed" size={16} color={colors.white} />
             </View>
@@ -639,16 +671,16 @@ export default function DiscoverView({
         <TouchableOpacity 
           style={[s.actionBtnSmall, boostTimeLeft !== null && { backgroundColor: 'rgba(168, 85, 247, 0.2)', borderWidth: 1, borderColor: '#A855F7' }]} 
           onPress={() => {
-            if (store.currentUser?.premiumPlanType === 'free') {
-              store.triggerToast('Boost is a Premium feature.');
-              store.setActiveView('premium');
+            if (currentUser?.premiumPlanType === 'free') {
+              triggerToast('Boost is a Premium feature.');
+              setActiveView('premium');
               return;
             }
             if (boostTimeLeft !== null) {
-              store.triggerToast('Boost is already active!');
+              triggerToast('Boost is already active!');
               return;
             }
-            store.activateBoost();
+            activateBoost();
           }}
           disabled={boostTimeLeft !== null}
         >
@@ -658,7 +690,7 @@ export default function DiscoverView({
             <Ionicons name="flash" size={28} color="#A855F7" />
           )}
           
-          {(store.currentUser?.premiumPlanType === 'free' || !store.currentUser?.premiumPlanType) && (
+          {(currentUser?.premiumPlanType === 'free' || !currentUser?.premiumPlanType) && (
             <View style={{ position: 'absolute', top: 0, left: 0, right: 0, bottom: 0, backgroundColor: 'rgba(0,0,0,0.6)', borderRadius: 28, alignItems: 'center', justifyContent: 'center' }}>
               <Ionicons name="lock-closed" size={16} color={colors.white} />
             </View>
@@ -675,7 +707,7 @@ export default function DiscoverView({
             </View>
             <Text style={s.modalTitle}>Verification Required</Text>
             <Text style={s.modalSubtitle}>
-              Your profile is <Text style={{ fontWeight: '700', color: colors.white }}>{store.currentUser?.verificationStatus?.toUpperCase()}</Text>.
+              Your profile is <Text style={{ fontWeight: '700', color: colors.white }}>{currentUser?.verificationStatus?.toUpperCase()}</Text>.
               You cannot match until approved.
             </Text>
             <TouchableOpacity onPress={() => setShowKycLock(false)} style={s.modalBtn}>
@@ -698,7 +730,7 @@ export default function DiscoverView({
             
             <View style={{ marginBottom: 24 }}>
               <Text style={s.filterLabel}>LOCATION (CITY)</Text>
-              {store.currentUser?.premiumPlanType && store.currentUser.premiumPlanType !== 'free' ? (
+              {currentUser?.premiumPlanType && currentUser.premiumPlanType !== 'free' ? (
                 <TextInput
                   value={discoverFilters.city !== 'All' ? discoverFilters.city : ''}
                   onChangeText={(t) => setDiscoverFilters({ city: t || 'All' })}
@@ -707,7 +739,7 @@ export default function DiscoverView({
                   style={s.input}
                 />
               ) : (
-                <TouchableOpacity style={s.lockedFilterBtn} onPress={() => { setShowFilterModal(false); store.setActiveView('premium'); }}>
+                <TouchableOpacity style={s.lockedFilterBtn} onPress={() => { setShowFilterModal(false); setActiveView('premium'); }}>
                   <Ionicons name="lock-closed" size={18} color={colors.warning} style={{ marginRight: 8 }} />
                   <Text style={s.lockedFilterText}>Unlock Location Filter (Premium)</Text>
                 </TouchableOpacity>

@@ -18,6 +18,7 @@ if (Platform.OS !== 'web') {
 
 interface PremiumViewProps {
   onUpgradeSuccess: (packageName: string) => void;
+  onBack?: () => void;
 }
 
 const GOOGLE_PRODUCT_IDS = [
@@ -26,7 +27,7 @@ const GOOGLE_PRODUCT_IDS = [
   'hook_premium_annual'
 ];
 
-export default function PremiumView({ onUpgradeSuccess }: PremiumViewProps) {
+export default function PremiumView({ onUpgradeSuccess, onBack }: PremiumViewProps) {
   const colors = useTheme();
   const store = useAppStore();
   const s = React.useMemo(() => useStyles(colors), [colors]);
@@ -133,6 +134,11 @@ export default function PremiumView({ onUpgradeSuccess }: PremiumViewProps) {
   return (
     <ScrollView style={s.container} contentContainerStyle={s.content}>
       <View style={s.header}>
+        {onBack && (
+          <TouchableOpacity onPress={onBack} style={{ position: 'absolute', top: 0, left: -10, padding: 8 }}>
+            <Ionicons name="arrow-back" size={28} color={colors.white} />
+          </TouchableOpacity>
+        )}
         <View style={s.iconBox}>
           <Ionicons name="star" size={32} color={colors.primary} />
         </View>

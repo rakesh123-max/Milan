@@ -20,20 +20,29 @@ import CheckoutView from './components/CheckoutView';
 import { StarStoreView } from './components/StarStoreView';
 
 export default function App() {
-  const store = useAppStore();
-  const {
-    activeView,
-    setActiveView,
-    currentUser,
-    isAuthenticated,
-    authLoading,
-    globalAlert,
-    initializeAuthListener,
-    onboardingState,
-    setOnboardingState,
-    profiles,
-    logout,
-  } = store;
+  const activeView = useAppStore((s: any) => s.activeView);
+  const setActiveView = useAppStore((s: any) => s.setActiveView);
+  const currentUser = useAppStore((s: any) => s.currentUser);
+  const isAuthenticated = useAppStore((s: any) => s.isAuthenticated);
+  const authLoading = useAppStore((s: any) => s.authLoading);
+  const globalAlert = useAppStore((s: any) => s.globalAlert);
+  const initializeAuthListener = useAppStore((s: any) => s.initializeAuthListener);
+  const onboardingState = useAppStore((s: any) => s.onboardingState);
+  const setOnboardingState = useAppStore((s: any) => s.setOnboardingState);
+  const profiles = useAppStore((s: any) => s.profiles);
+  const logout = useAppStore((s: any) => s.logout);
+  const updateLastActive = useAppStore((s: any) => s.updateLastActive);
+  const handleAuthChange = useAppStore((s: any) => s.handleAuthChange);
+  const supabaseUser = useAppStore((s: any) => s.supabaseUser);
+  const likeProfile = useAppStore((s: any) => s.likeProfile);
+  const dislikeProfile = useAppStore((s: any) => s.dislikeProfile);
+  const superLikeProfile = useAppStore((s: any) => s.superLikeProfile);
+  const triggerToast = useAppStore((s: any) => s.triggerToast);
+  const conversations = useAppStore((s: any) => s.conversations);
+  const matchModalUser = useAppStore((s: any) => s.matchModalUser);
+  const setMatchModalUser = useAppStore((s: any) => s.setMatchModalUser);
+  const activeChatProfile = useAppStore((s: any) => s.activeChatProfile);
+  const setActiveChatProfile = useAppStore((s: any) => s.setActiveChatProfile);
 
   const [selectedProfile, setSelectedProfile] = useState<UserProfile | null>(null);
   const [showAdmin, setShowAdmin] = useState(false);
@@ -45,9 +54,9 @@ export default function App() {
     // Heartbeat for online status
     let interval: ReturnType<typeof setInterval>;
     if (isAuthenticated) {
-      store.updateLastActive();
+      updateLastActive();
       interval = setInterval(() => {
-        store.updateLastActive();
+        updateLastActive();
       }, 60000); // every minute
     }
     
@@ -87,7 +96,7 @@ export default function App() {
               onChange={setOnboardingState}
               onBack={logout}
               onComplete={async () => {
-                await store.handleAuthChange(store.supabaseUser);
+                await handleAuthChange(supabaseUser);
                 setActiveView('verificationPending');
               }}
             />
@@ -97,7 +106,7 @@ export default function App() {
         return (
           <div className="pt-20 px-4 max-w-lg mx-auto w-full">
             <VerificationPendingView
-              onContactSupport={() => store.triggerToast('Support line initiated.')}
+              onContactSupport={() => triggerToast('Support line initiated.')}
             />
           </div>
         );
@@ -111,9 +120,9 @@ export default function App() {
                 setProfileSourceView('discover');
                 setActiveView('profileDetail');
               }}
-              onLike={(p, isSuper) => { store.likeProfile(p, isSuper); }}
-              onDislike={(p) => { store.dislikeProfile(p); }}
-              onSuperLike={(p, msg) => { store.superLikeProfile(p); }}
+              onLike={(p, isSuper) => { likeProfile(p, isSuper); }}
+              onDislike={(p) => { dislikeProfile(p); }}
+              onSuperLike={(p, msg) => { superLikeProfile(p); }}
             />
           </div>
         );
@@ -135,9 +144,10 @@ export default function App() {
       case 'premium':
         return (
           <div className="py-6 px-4 w-full h-full">
-            <PremiumView
+            <PremiumView 
+              onBack={() => setActiveView('discover')} 
               onUpgradeSuccess={() => {
-                store.triggerToast('Welcome to Premium!');
+                triggerToast('Welcome to Premium!');
                 setActiveView('discover');
               }}
             />
@@ -164,8 +174,8 @@ export default function App() {
               setSelectedProfile(null);
               setActiveView(profileSourceView);
             }}
-            onLike={(p) => { store.likeProfile(p); }}
-            onDislike={(p) => { store.dislikeProfile(p); }}
+            onLike={(p) => { likeProfile(p); }}
+            onDislike={(p) => { dislikeProfile(p); }}
           />
         );
       case 'myProfile':
@@ -199,7 +209,7 @@ export default function App() {
   // Fallback to CSS env() if not running in the custom Expo wrapper (e.g. mobile browser)
   const ptSafeClass = nativeTopInset ? '' : 'pt-[env(safe-area-inset-top,0px)]';
   
-  const showTabBar = ['discover', 'chat', 'premium', 'myProfile', 'settings'].includes(activeView) && !(activeView === 'chat' && store.activeChatProfile);
+  const showTabBar = ['discover', 'chat', 'premium', 'myProfile', 'settings'].includes(activeView) && !(activeView === 'chat' && activeChatProfile);
 
   return (
     <div className="fixed inset-0 bg-background flex flex-col overflow-hidden font-sans">
@@ -219,7 +229,7 @@ export default function App() {
             )}
             <button 
               className="w-9 h-9 rounded-full bg-on-surface/5 flex items-center justify-center text-on-surface-variant hover:text-on-surface hover:bg-on-surface/10 transition-colors btn-haptic relative"
-              onClick={() => store.triggerToast('No new notifications')}
+              onClick={() => triggerToast('No new notifications')}
             >
               <span className="material-symbols-outlined text-[18px]">notifications</span>
               {/* Fake red dot for notifications */}
@@ -255,7 +265,7 @@ export default function App() {
       {showTabBar && (
         <nav className="tab-bar shrink-0 flex justify-around items-center px-6 py-3">
           <TabButton icon="travel_explore" label="Discover" isActive={activeView === 'discover' || activeView === 'profileDetail'} onClick={() => setActiveView('discover')} />
-          <TabButton icon="forum" label="Chats" isActive={activeView === 'chat'} onClick={() => setActiveView('chat')} badge={store.conversations.reduce((sum, c: any) => sum + (c.unreadCount || 0), 0)} />
+          <TabButton icon="forum" label="Chats" isActive={activeView === 'chat'} onClick={() => setActiveView('chat')} badge={conversations.reduce((sum: any, c: any) => sum + (c.unreadCount || 0), 0)} />
           <TabButton icon="person" label="Profile" isActive={activeView === 'myProfile'} onClick={() => setActiveView('myProfile')} />
           <TabButton icon="settings" label="Settings" isActive={activeView === 'settings'} onClick={() => setActiveView('settings')} />
         </nav>
@@ -265,15 +275,15 @@ export default function App() {
       {showAdmin && <AdminConsole onClose={() => setShowAdmin(false)} />}
 
       {/* Match Found Modal */}
-      {store.matchModalUser && (
+      {matchModalUser && (
         <MatchFoundModal 
-          currentUser={store.currentUser}
-          matchedUser={store.matchModalUser}
+          currentUser={currentUser}
+          matchedUser={matchModalUser}
           isSuperMatch={false}
-          onClose={() => store.setMatchModalUser(null)}
+          onClose={() => setMatchModalUser(null)}
           onStartChat={() => {
-            store.setActiveChatProfile(store.matchModalUser);
-            store.setMatchModalUser(null);
+            setActiveChatProfile(matchModalUser);
+            setMatchModalUser(null);
             setActiveView('chat');
           }}
         />
