@@ -56,14 +56,18 @@ export default function StoreManagement() {
   const savePlan = async () => {
     if (!editingPlan) return;
     try {
-      const { error } = await supabase.from('subscription_plans').update({
+      const { data, error } = await supabase.from('subscription_plans').update({
         price: editingPlan.price,
         original_price: editingPlan.original_price,
         offer_title: editingPlan.offer_title,
         is_active: editingPlan.is_active
-      }).eq('id', editingPlan.id);
+      }).eq('id', editingPlan.id).select();
       
       if (error) throw error;
+      if (!data || data.length === 0) {
+        throw new Error('Update failed. Permission denied (RLS blocked the update) or row not found.');
+      }
+      
       setEditingPlan(null);
       fetchData();
     } catch (err: any) {
@@ -74,14 +78,18 @@ export default function StoreManagement() {
   const saveStar = async () => {
     if (!editingStar) return;
     try {
-      const { error } = await supabase.from('star_packages').update({
+      const { data, error } = await supabase.from('star_packages').update({
         price: editingStar.price,
         original_price: editingStar.original_price,
         offer_title: editingStar.offer_title,
         is_active: editingStar.is_active
-      }).eq('id', editingStar.id);
+      }).eq('id', editingStar.id).select();
       
       if (error) throw error;
+      if (!data || data.length === 0) {
+        throw new Error('Update failed. Permission denied (RLS blocked the update) or row not found.');
+      }
+
       setEditingStar(null);
       fetchData();
     } catch (err: any) {

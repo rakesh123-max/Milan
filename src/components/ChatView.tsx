@@ -65,7 +65,7 @@ export default function ChatView({ onBack, onViewProfile }: ChatViewProps) {
 
   useEffect(() => {
     scrollToBottom();
-  }, [activeMessages]);
+  }, [activeMessages?.length]);
 
   useEffect(() => {
     if (activeChatProfile) {
@@ -251,12 +251,18 @@ export default function ChatView({ onBack, onViewProfile }: ChatViewProps) {
             <TouchableOpacity 
               style={s.moreMenuItem}
               onPress={() => {
-                store.blockUser(activeChatProfile.id);
+                if (activeChatProfile.isBlockedByMe) {
+                  store.unblockUser(activeChatProfile.id);
+                } else {
+                  store.blockUser(activeChatProfile.id);
+                }
                 setShowMoreMenu(false);
               }}
             >
-              <Ionicons name="ban" size={16} color={colors.error} />
-              <Text style={[s.moreMenuText, { color: colors.error }]}>Block User</Text>
+              <Ionicons name={activeChatProfile.isBlockedByMe ? "checkmark-circle" : "ban"} size={16} color={activeChatProfile.isBlockedByMe ? colors.success : colors.error} />
+              <Text style={[s.moreMenuText, { color: activeChatProfile.isBlockedByMe ? colors.success : colors.error }]}>
+                {activeChatProfile.isBlockedByMe ? 'Unblock User' : 'Block User'}
+              </Text>
             </TouchableOpacity>
             <View style={s.moreMenuDivider} />
             <TouchableOpacity 
@@ -279,8 +285,6 @@ export default function ChatView({ onBack, onViewProfile }: ChatViewProps) {
           keyExtractor={(msg) => msg.id}
           style={s.messagesArea}
           contentContainerStyle={{ paddingVertical: 16 }}
-          onContentSizeChange={() => scrollToBottom()}
-          onLayout={() => scrollToBottom()}
           ListEmptyComponent={
             <View style={s.emptyChat}>
               <View style={s.emptyChatIcon}>
@@ -363,9 +367,17 @@ export default function ChatView({ onBack, onViewProfile }: ChatViewProps) {
         {(activeChatProfile.isBlockedByMe || activeChatProfile.hasBlockedMe) ? (
           <View style={[s.inputBar, { alignItems: 'center', paddingVertical: 24 }]}>
              <Ionicons name="ban" size={24} color={colors.error} style={{ marginBottom: 8 }} />
-             <Text style={{ color: colors.error, fontWeight: '700' }}>
+             <Text style={{ color: colors.error, fontWeight: '700', marginBottom: activeChatProfile.isBlockedByMe ? 16 : 0 }}>
                {activeChatProfile.isBlockedByMe ? 'You have blocked this user.' : 'You are blocked.'}
              </Text>
+             {activeChatProfile.isBlockedByMe && (
+               <TouchableOpacity 
+                 style={{ backgroundColor: colors.surfaceContainerHigh, paddingHorizontal: 24, paddingVertical: 10, borderRadius: 9999, borderWidth: 1, borderColor: colors.borderLight }}
+                 onPress={() => store.unblockUser(activeChatProfile.id)}
+               >
+                 <Text style={{ color: colors.white, fontWeight: '900', fontSize: 12, textTransform: 'uppercase', letterSpacing: 1 }}>Unblock User</Text>
+               </TouchableOpacity>
+             )}
           </View>
         ) : (
           <View style={s.inputBar}>
@@ -553,7 +565,7 @@ const useStyles = (colors: any) => StyleSheet.create({
   systemMsgBubble: { backgroundColor: colors.surfaceContainer, paddingHorizontal: 16, paddingVertical: 6, borderRadius: 8, borderWidth: 1, borderColor: colors.border },
   systemMsgText: { fontSize: 10, fontWeight: '600', color: colors.onSurfaceVariant, textAlign: 'center', textTransform: 'uppercase', letterSpacing: 1 },
   msgRow: { marginBottom: 12 },
-  timeChip: { backgroundColor: 'rgba(34,34,37,0.5)', paddingHorizontal: 8, paddingVertical: 2, borderRadius: 4, borderWidth: 1, borderColor: colors.borderLight, marginBottom: 8, alignSelf: 'center' },
+  timeChip: { backgroundColor: 'rgba(175, 175, 202, 0.5)', paddingHorizontal: 8, paddingVertical: 2, borderRadius: 4, borderWidth: 1, borderColor: colors.borderLight, marginBottom: 8, alignSelf: 'center' },
   timeChipText: { fontSize: 9, fontWeight: '600', color: 'rgba(160,160,160,0.8)' },
   msgBubble: { maxWidth: '80%', paddingHorizontal: 12, paddingVertical: 8, borderRadius: 16, elevation: 1 },
   msgBubbleUser: { backgroundColor: colors.primary, borderTopRightRadius: 0 },

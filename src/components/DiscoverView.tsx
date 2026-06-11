@@ -187,7 +187,8 @@ export default function DiscoverView({
     
     // Optimistic Limit Check
     if (isFree && (currentUser?.lastLikeDate === today ? (currentUser?.likesToday || 0) : 0) >= 15) {
-      triggerToast('Out of Likes! Come back tomorrow for 15 more likes.');
+      triggerToast('Daily like limit reached! Upgrade to Premium.');
+      setActiveView('premium');
       Animated.spring(pan, { toValue: { x: 0, y: 0 }, friction: 4, useNativeDriver: true }).start();
       return;
     }
@@ -439,7 +440,7 @@ export default function DiscoverView({
             profile.isBoosted && s.boostedCard,
             {
               zIndex: 100 - offset,
-              elevation: 100 - offset,
+              elevation: 5 - offset,
               transform: isTop ? [
                 { translateX: pan.x },
                 { translateY: pan.y },
@@ -939,8 +940,8 @@ const useStyles = (colors: any) => StyleSheet.create({
   tagText: { fontSize: 12, fontWeight: '700', color: colors.primary },
   infoBtn: { position: 'absolute', top: 24, right: 24, width: 48, height: 48, borderRadius: 24, backgroundColor: 'rgba(0,0,0,0.5)', alignItems: 'center', justifyContent: 'center', borderWidth: 1, borderColor: 'rgba(255,255,255,0.3)' },
   actionBar: { position: 'absolute', bottom: 16, left: 0, right: 0, flexDirection: 'row', justifyContent: 'center', alignItems: 'center', gap: 12, paddingVertical: 8, paddingHorizontal: 8, backgroundColor: 'transparent', zIndex: 50 },
-  actionBtnLarge: { width: 60, height: 60, borderRadius: 30, backgroundColor: colors.surfaceContainer, borderWidth: 1, borderColor: colors.border, alignItems: 'center', justifyContent: 'center', elevation: 4, shadowColor: '#000', shadowOffset: { width: 0, height: 4 }, shadowOpacity: 0.3, shadowRadius: 8, position: 'relative' },
-  actionBtnSmall: { width: 48, height: 48, borderRadius: 24, backgroundColor: colors.surfaceContainer, borderWidth: 1, borderColor: colors.border, alignItems: 'center', justifyContent: 'center', elevation: 4, shadowColor: '#000', shadowOffset: { width: 0, height: 4 }, shadowOpacity: 0.3, shadowRadius: 8, position: 'relative' },
+  actionBtnLarge: { width: 60, height: 60, borderRadius: 30, backgroundColor: colors.surface, borderWidth: 1, borderColor: colors.border, alignItems: 'center', justifyContent: 'center', elevation: 2, shadowColor: '#000', shadowOffset: { width: 0, height: 2 }, shadowOpacity: 0.1, shadowRadius: 4, position: 'relative' },
+  actionBtnSmall: { width: 48, height: 48, borderRadius: 24, backgroundColor: colors.surface, borderWidth: 1, borderColor: colors.border, alignItems: 'center', justifyContent: 'center', elevation: 2, shadowColor: '#000', shadowOffset: { width: 0, height: 2 }, shadowOpacity: 0.1, shadowRadius: 4, position: 'relative' },
   badgeOverlay: { position: 'absolute', top: -6, right: -6, backgroundColor: colors.warning, borderRadius: 12, minWidth: 24, height: 24, alignItems: 'center', justifyContent: 'center', borderWidth: 2, borderColor: colors.surfaceContainer, paddingHorizontal: 4 },
   badgeText: { color: colors.staticWhite, fontSize: 10, fontWeight: '900' },
   modalOverlay: { flex: 1, backgroundColor: 'rgba(0,0,0,0.8)', alignItems: 'center', justifyContent: 'center', padding: 24 },

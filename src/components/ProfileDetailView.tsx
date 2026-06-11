@@ -39,7 +39,7 @@ export default function ProfileDetailView({ profile, onBack, onLike, onDislike, 
       <View style={s.stickyHeader}>
         {!isViewOnly ? (
           <TouchableOpacity onPress={onBack} style={s.backBtn}>
-            <Ionicons name="arrow-down" size={24} color={colors.white} />
+            <Ionicons name="arrow-down" size={24} color={colors.black} />
           </TouchableOpacity>
         ) : <View />}
         {isViewOnly && (
@@ -51,12 +51,12 @@ export default function ProfileDetailView({ profile, onBack, onLike, onDislike, 
       </View>
 
       <ScrollView contentContainerStyle={{ paddingBottom: 120 }} bounces={false} showsVerticalScrollIndicator={false}>
-        
+
         {/* Hero Image Carousel */}
         <View style={s.heroWrap}>
-          <ScrollView 
-            horizontal 
-            pagingEnabled 
+          <ScrollView
+            horizontal
+            pagingEnabled
             showsHorizontalScrollIndicator={false}
             onScroll={(e) => {
               const x = e.nativeEvent.contentOffset.x;
@@ -217,7 +217,7 @@ function EditProfileForm({ profile, onSave }: { profile: UserProfile; onSave: (u
     name: profile.name || '', about: profile.about || '', education: profile.education || '',
     occupation: profile.occupation || '', height: profile.height || '', city: profile.city || '',
     nativePlace: profile.nativePlace || '', gothra: profile.gothra || '', subCommunity: profile.subCommunity || '',
-    diet: profile.diet || '', marriageIntent: profile.marriageIntent || '', fitness: profile.fitness || '',
+    diet: profile.diet || '', marriageIntent: profile.marriageIntent || ''
   });
   const [photos, setPhotos] = useState<string[]>(profile.photos || [profile.imageUrl]);
   const [isSaving, setIsSaving] = useState(false);
@@ -245,8 +245,8 @@ function EditProfileForm({ profile, onSave }: { profile: UserProfile; onSave: (u
     return supabase.storage.from('profile-images').getPublicUrl(path).data.publicUrl;
   };
 
-  const handleSave = async () => { 
-    setIsSaving(true); 
+  const handleSave = async () => {
+    setIsSaving(true);
     let finalPhotos = [...photos];
     try {
       const userId = (await supabase.auth.getUser()).data.user?.id;
@@ -255,12 +255,12 @@ function EditProfileForm({ profile, onSave }: { profile: UserProfile; onSave: (u
           finalPhotos[i] = await uploadProfilePhoto(photos[i], `${userId}/photo_update_${Date.now()}_${i}.jpg`);
         }
       }
-    } catch(err) {
+    } catch (err) {
       console.warn("Upload err", err);
     }
-    
-    await onSave({ ...form, photos: finalPhotos.filter(Boolean), profile_image: finalPhotos[0] || profile.imageUrl, imageUrl: finalPhotos[0] || profile.imageUrl }); 
-    setIsSaving(false); 
+
+    await onSave({ ...form, photos: finalPhotos.filter(Boolean), profile_image: finalPhotos[0] || profile.imageUrl, imageUrl: finalPhotos[0] || profile.imageUrl });
+    setIsSaving(false);
   };
   const updateField = (key: string, value: string) => setForm(prev => ({ ...prev, [key]: value }));
 
@@ -273,8 +273,10 @@ function EditProfileForm({ profile, onSave }: { profile: UserProfile; onSave: (u
           {[0, 1, 2, 3, 4, 5].map((idx) => {
             const photo = photos[idx];
             const hasPhoto = !!photo;
+            const ITEM_WIDTH = (SCREEN_WIDTH - 64) / 3;
+            const ITEM_HEIGHT = ITEM_WIDTH * (4 / 3);
             return (
-              <TouchableOpacity key={idx} onPress={() => pickImage(idx)} style={[s.photoBox, hasPhoto ? s.photoBoxHasData : s.photoBoxEmpty]}>
+              <TouchableOpacity key={idx} onPress={() => pickImage(idx)} style={[s.photoBox, hasPhoto ? s.photoBoxHasData : s.photoBoxEmpty, { width: ITEM_WIDTH, height: ITEM_HEIGHT }]}>
                 {hasPhoto ? (
                   <Image source={{ uri: photo }} style={StyleSheet.absoluteFillObject} contentFit="cover" cachePolicy="memory-disk" />
                 ) : (
@@ -286,7 +288,7 @@ function EditProfileForm({ profile, onSave }: { profile: UserProfile; onSave: (u
         </View>
       </View>
 
-      {['name','about','education','occupation','height','city','nativePlace','gothra','subCommunity','diet','marriageIntent','fitness'].map(key => (
+      {['name', 'about', 'education', 'occupation', 'height', 'city', 'nativePlace', 'gothra', 'subCommunity', 'diet', 'marriageIntent'].map(key => (
         <EditField key={key} label={key.replace(/([A-Z])/g, ' $1').toUpperCase()} value={(form as any)[key]} onChange={(v) => updateField(key, v)} multiline={key === 'about'} />
       ))}
       <TouchableOpacity onPress={handleSave} disabled={isSaving} style={[s.saveBtn, isSaving && { opacity: 0.5 }]}>
@@ -351,7 +353,7 @@ const useStyles = (colors: any) => StyleSheet.create({
   saveBtn: { width: '100%', paddingVertical: 16, borderRadius: 12, marginTop: 24, alignItems: 'center', backgroundColor: colors.primary },
   saveBtnText: { color: colors.white, fontWeight: '700', letterSpacing: 2 },
   photoGrid: { flexDirection: 'row', flexWrap: 'wrap', gap: 8 },
-  photoBox: { width: '31%', aspectRatio: 3/4, borderRadius: 12, overflow: 'hidden', borderWidth: 2, borderStyle: 'dashed' },
+  photoBox: { borderRadius: 12, overflow: 'hidden', borderWidth: 2, borderStyle: 'dashed' },
   photoBoxEmpty: { borderColor: colors.borderLight, alignItems: 'center', justifyContent: 'center' },
   photoBoxHasData: { borderColor: 'transparent', borderStyle: 'solid' },
 });

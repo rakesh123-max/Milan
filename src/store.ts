@@ -67,6 +67,7 @@ interface AppState {
   fetchMessages: (chatId: string) => Promise<void>;
   sendMessage: (chatId: string, text: string, type?: string) => Promise<void>;
   blockUser: (userId: string) => Promise<void>;
+  unblockUser: (userId: string) => Promise<void>;
   deleteConversation: (userId: string) => Promise<void>;
   // Dynamic Store Configuration
   subscriptionPlans: any[];
@@ -788,7 +789,14 @@ try {
               });
 
               if (error) {
-                get().triggerToast(error.message || 'Failed to swipe.');
+                if (error.message?.toLowerCase().includes('limit')) {
+                  get().triggerToast('Daily like limit reached! Upgrade to Premium.');
+                  useAppStore.setState({ activeView: 'premium' });
+                  // Rewind the swipe so they don't lose the profile they tried to like
+                  get().rewindSwipe();
+                } else {
+                  get().triggerToast(error.message || 'Failed to swipe.');
+                }
                 return;
               }
 
@@ -1059,19 +1067,59 @@ try {
           blockUser: async (profileId) => {
             const sUser = get().supabaseUser;
             if (!sUser) return;
+            
+            // OPTIMISTIC UPDATE for instant UI
+            const currentProfile = get().activeChatProfile;
+            if (currentProfile && currentProfile.id === profileId) {
+              set({ activeChatProfile: { ...currentProfile, isBlockedByMe: true } });
+            }
+
             try {
               const { error } = await supabase.from('blocked_users').insert({
                 blocker_user_id: sUser.id,
                 blocked_user_id: profileId
               });
               if (error) {
-                // If already blocked (unique constraint), just ignore
                 if (error.code !== '23505') throw error;
               }
               get().triggerToast('User has been blocked.');
               get().fetchConversations();
             } catch (err) {
               console.error('Error blocking user:', err);
+              // REVERT OPTIMISTIC UPDATE
+              if (currentProfile && currentProfile.id === profileId) {
+                set({ activeChatProfile: { ...currentProfile, isBlockedByMe: false } });
+              }
+            }
+          },
+
+          unblockUser: async (profileId) => {
+            const sUser = get().supabaseUser;
+            if (!sUser) return;
+
+            // OPTIMISTIC UPDATE for instant UI
+            const currentProfile = get().activeChatProfile;
+            if (currentProfile && currentProfile.id === profileId) {
+              set({ activeChatProfile: { ...currentProfile, isBlockedByMe: false } });
+            }
+
+            try {
+              const { error } = await supabase
+                .from('blocked_users')
+                .delete()
+                .eq('blocker_user_id', sUser.id)
+                .eq('blocked_user_id', profileId);
+              
+              if (error) throw error;
+              
+              get().triggerToast('User has been unblocked.');
+              get().fetchConversations();
+            } catch (err) {
+              console.error('Error unblocking user:', err);
+              // REVERT OPTIMISTIC UPDATE
+              if (currentProfile && currentProfile.id === profileId) {
+                set({ activeChatProfile: { ...currentProfile, isBlockedByMe: true } });
+              }
             }
           },
 

@@ -1,5 +1,5 @@
 import React, { useEffect, useState } from 'react';
-import { View, Text, ActivityIndicator, TouchableOpacity, StatusBar, StyleSheet, Animated, Image } from 'react-native';
+import { View, Text, ActivityIndicator, TouchableOpacity, StatusBar, StyleSheet, Animated, Image, Platform, LogBox } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { Ionicons } from '@expo/vector-icons';
 import { useAppStore } from '../src/store';
@@ -21,8 +21,12 @@ import TermsOfServiceView from '../src/components/TermsOfServiceView';
 import { UserProfile } from '../src/types';
 import { useTheme } from '../src/theme';
 
+LogBox.ignoreLogs([
+  'VirtualizedList: You have a large list that is slow to update',
+  'Navigation Ready'
+]);
+
 export default function App() {
-  console.log("App Started");
   const colors = useTheme();
   const s = React.useMemo(() => useStyles(colors), [colors]);
 
@@ -216,8 +220,11 @@ export default function App() {
       {showTabBar && activeView !== 'profileDetail' && activeView !== 'myProfile' && (
         <View style={s.header}>
           <View style={s.headerLeft}>
-            <Image source={require('./assets/Milan app logo.png')} style={{ width: 28, height: 28 }} resizeMode="contain" />
-            <Text style={s.headerTitle}>Milan</Text>
+            <Image source={require('./assets/Milan app logo.png')} style={{ width: 34, height: 34 }} resizeMode="contain" />
+            <View style={{ flexDirection: 'row', alignItems: 'flex-end', marginLeft: 8 }}>
+              <Text style={{ fontSize: 28, fontWeight: '900', color: colors.primary, fontFamily: Platform.OS === 'ios' ? 'Didot' : 'serif', letterSpacing: 1, textShadowColor: 'rgba(255, 126, 95, 0.4)', textShadowOffset: { width: 0, height: 2 }, textShadowRadius: 4 }}>M</Text>
+              <Text style={{ fontSize: 20, fontWeight: '700', color: colors.white, fontFamily: Platform.OS === 'ios' ? 'Didot' : 'serif', letterSpacing: 2, marginBottom: 2 }}>ILAN</Text>
+            </View>
           </View>
           <View style={s.headerRight}>
             <TouchableOpacity onPress={() => setActiveView('notifications')} style={s.notifBtn}>
@@ -345,7 +352,7 @@ const useStyles = (colors: any) => StyleSheet.create({
   safeArea: { flex: 1, backgroundColor: colors.background },
   header: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', paddingHorizontal: 16, paddingVertical: 12, backgroundColor: colors.background, borderBottomWidth: 1, borderBottomColor: colors.borderLight },
   headerLeft: { flexDirection: 'row', alignItems: 'center' },
-  headerTitle: { fontSize: 20, fontWeight: '900', color: colors.white, marginLeft: 8 },
+  headerTitle: { fontSize: 24, fontWeight: '900', color: colors.primary, marginLeft: 8, fontStyle: 'italic', letterSpacing: -0.5, textShadowColor: 'rgba(255, 126, 95, 0.3)', textShadowOffset: { width: 0, height: 2 }, textShadowRadius: 4 },
   headerRight: { flexDirection: 'row', alignItems: 'center', gap: 16 },
   notifBtn: { position: 'relative' },
   notifDot: { position: 'absolute', top: 0, right: 0, width: 8, height: 8, backgroundColor: colors.error, borderRadius: 4 },

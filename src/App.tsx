@@ -217,8 +217,8 @@ export default function App() {
       {showTabBar && activeView !== 'profileDetail' && activeView !== 'myProfile' && (
         <header style={safeAreaStyle} className={`shrink-0 w-full z-40 bg-surface/80 backdrop-blur-xl border-b border-white/5 flex items-center justify-between px-4 py-3 ${ptSafeClass}`}>
           <div className="flex items-center gap-2">
-            <img src="/assets/Milan app logo.png" alt="Milan Logo" className="w-7 h-7 object-contain" />
-            <span className="text-lg font-black text-on-surface tracking-tight hidden sm:block">Milan</span>
+            <img src="/assets/Milan app logo.png" alt="Milan Logo" className="w-8 h-8 object-contain drop-shadow-sm" />
+            <span className="text-2xl font-black bg-gradient-to-r from-primary to-[#feb47b] text-transparent bg-clip-text tracking-tighter" style={{ fontFamily: '"Playfair Display", "Georgia", serif', fontStyle: 'italic', paddingRight: '2px' }}>Milan</span>
           </div>
           <div className="flex gap-3 items-center">
 
