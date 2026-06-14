@@ -16,7 +16,7 @@ interface SplashViewProps {
 }
 
 export default function SplashView({ onLoginSuccess }: SplashViewProps) {
-  const { t } = useTranslation();
+  const { t, i18n } = useTranslation();
   const colors = useTheme();
   const s = React.useMemo(() => useStyles(colors), [colors]);
   const store = useAppStore();
