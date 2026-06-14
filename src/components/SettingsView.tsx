@@ -5,6 +5,8 @@ import { useAppStore } from '../store';
 import { useTheme } from '../theme';
 import { supabase } from '../supabase';
 import { trackAccountDeletionRequested } from '../analytics';
+import { useTranslation } from 'react-i18next';
+import i18n from '../i18n';
 
 let IAP: any = null;
 if (Platform.OS !== 'web') {
@@ -21,6 +23,7 @@ if (Platform.OS === 'android' && UIManager.setLayoutAnimationEnabledExperimental
 }
 
 export default function SettingsView() {
+  const { t } = useTranslation();
   const store = useAppStore();
   const colors = useTheme();
   const s = React.useMemo(() => useStyles(colors), [colors]);
@@ -192,14 +195,14 @@ export default function SettingsView() {
         <View style={s.modalOverlay}>
           <View style={s.modalContent}>
             <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', marginBottom: 16 }}>
-              <Text style={s.modalTitle}>Request Account Deletion</Text>
+              <Text style={s.modalTitle}>{t('settings.deleteModal.title', 'Request Account Deletion')}</Text>
               <TouchableOpacity onPress={() => setShowDeletionModal(false)}>
                 <Ionicons name="close" size={24} color={colors.onSurfaceVariant} />
               </TouchableOpacity>
             </View>
 
             <Text style={s.modalSub}>
-              Please select a reason for your request. This will completely wipe your profile, photos, matches, and messages.
+              {t('settings.deleteModal.subtitle', 'Please select a reason for your request. This will completely wipe your profile, photos, matches, and messages.')}
             </Text>
 
             <View style={{ marginBottom: 16 }}>
@@ -230,7 +233,7 @@ export default function SettingsView() {
               disabled={isSubmittingDeletion}
               style={[s.submitBtn, (!deletionReason || isSubmittingDeletion) && { opacity: 0.5 }]}
             >
-              <Text style={s.submitBtnText}>{isSubmittingDeletion ? 'SUBMITTING...' : 'SUBMIT REQUEST'}</Text>
+              <Text style={s.submitBtnText}>{isSubmittingDeletion ? t('common.submitting', 'SUBMITTING...') : t('settings.deleteModal.submit', 'SUBMIT REQUEST')}</Text>
             </TouchableOpacity>
           </View>
         </View>
@@ -240,8 +243,8 @@ export default function SettingsView() {
 
         {/* Header Title */}
         <View style={s.headerWrap}>
-          <Text style={s.headerTitle}>App Settings</Text>
-          <Text style={s.headerSub}>Manage your profile, theme, and legal options</Text>
+          <Text style={s.headerTitle}>{t('settings.title', 'App Settings')}</Text>
+          <Text style={s.headerSub}>{t('settings.subtitle', 'Manage your profile, theme, and legal options')}</Text>
         </View>
 
         {/* 1. Profile Block */}
@@ -306,6 +309,37 @@ export default function SettingsView() {
           </View>
         </View>
 
+        {/* 2.5 Language Selection Card */}
+        <View style={s.card}>
+          <View style={{ flexDirection: 'row', alignItems: 'center', marginBottom: 16 }}>
+            <View style={s.iconBox}>
+              <Ionicons name="language" size={20} color={colors.primary} />
+            </View>
+            <View>
+              <Text style={s.cardTitle}>{t('settings.languageTitle', 'Language')}</Text>
+              <Text style={s.cardSubtitle}>{t('settings.languageSubtitle', 'Choose your preferred language')}</Text>
+            </View>
+          </View>
+          <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 12, justifyContent: 'space-between' }}>
+            <TouchableOpacity
+              onPress={() => i18n.changeLanguage('en')}
+              style={[
+                { padding: 12, borderRadius: 12, borderWidth: 2, borderColor: i18n.language === 'en' ? colors.primary : colors.border, width: '48%', alignItems: 'center' },
+              ]}
+            >
+              <Text style={{ color: colors.white, fontWeight: '600', fontSize: 14 }}>English</Text>
+            </TouchableOpacity>
+            <TouchableOpacity
+              onPress={() => i18n.changeLanguage('hi')}
+              style={[
+                { padding: 12, borderRadius: 12, borderWidth: 2, borderColor: i18n.language === 'hi' ? colors.primary : colors.border, width: '48%', alignItems: 'center' },
+              ]}
+            >
+              <Text style={{ color: colors.white, fontWeight: '600', fontSize: 14 }}>हिंदी</Text>
+            </TouchableOpacity>
+          </View>
+        </View>
+
         {/* 3. KYC Status Card */}
         <View style={s.card}>
           <View style={{ flexDirection: 'row', alignItems: 'center', marginBottom: 16 }}>
@@ -313,8 +347,8 @@ export default function SettingsView() {
               <Ionicons name="shield-checkmark" size={20} color={colors.primary} />
             </View>
             <View>
-              <Text style={s.cardTitle}>KYC Verification Status</Text>
-              <Text style={s.cardSubtitle}>Government identity safety check</Text>
+              <Text style={s.cardTitle}>{t('settings.kyc.title', 'KYC Verification Status')}</Text>
+              <Text style={s.cardSubtitle}>{t('settings.kyc.subtitle', 'Government identity safety check')}</Text>
             </View>
           </View>
 
@@ -340,8 +374,8 @@ export default function SettingsView() {
                 <Ionicons name="star" size={20} color={colors.primary} />
               </View>
               <View>
-                <Text style={s.cardTitle}>Premium Circles</Text>
-                <Text style={s.cardSubtitle}>{isUpgraded ? 'Upgraded Member' : 'Standard Circle'}</Text>
+                <Text style={s.cardTitle}>{t('settings.premium.title', 'Premium Circles')}</Text>
+                <Text style={s.cardSubtitle}>{isUpgraded ? t('settings.premium.upgraded', 'Upgraded Member') : t('settings.premium.standard', 'Standard Circle')}</Text>
               </View>
             </View>
 
@@ -351,7 +385,7 @@ export default function SettingsView() {
               </View>
             ) : (
               <TouchableOpacity onPress={() => store.setActiveView('premium')} style={s.premiumBadgeBtn}>
-                <Text style={s.premiumBadgeBtnText}>UPGRADE</Text>
+                <Text style={s.premiumBadgeBtnText}>{t('settings.premium.upgradeBtn', 'UPGRADE')}</Text>
               </TouchableOpacity>
             )}
           </View>
@@ -370,7 +404,7 @@ export default function SettingsView() {
         <View style={s.card}>
           <View style={{ flexDirection: 'row', alignItems: 'center', marginBottom: 16 }}>
             <Ionicons name="help-circle" size={16} color={colors.primary} style={{ marginRight: 8 }} />
-            <Text style={s.sectionTitle}>FAQS</Text>
+            <Text style={s.sectionTitle}>{t('settings.faqs.title', 'FAQS')}</Text>
           </View>
 
           <View>
@@ -397,7 +431,7 @@ export default function SettingsView() {
         <View style={s.card}>
           <View style={{ flexDirection: 'row', alignItems: 'center', marginBottom: 16 }}>
             <Ionicons name="headset" size={16} color={colors.primary} style={{ marginRight: 8 }} />
-            <Text style={s.sectionTitle}>HELP & FEEDBACK</Text>
+            <Text style={s.sectionTitle}>{t('settings.help.title', 'HELP & FEEDBACK')}</Text>
           </View>
 
           <View style={{ flexDirection: 'row', gap: 12 }}>
@@ -405,12 +439,12 @@ export default function SettingsView() {
               Linking.openURL('mailto:support@Milan.koncs.com?subject=Milan%20Support%20Request');
             }} style={s.actionBox}>
               <Ionicons name="mail" size={24} color={colors.primary} style={{ marginBottom: 8 }} />
-              <Text style={s.actionBoxText}>Contact Support</Text>
+              <Text style={s.actionBoxText}>{t('settings.help.contact', 'Contact Support')}</Text>
             </TouchableOpacity>
 
             <TouchableOpacity onPress={() => store.setActiveView('feedback')} style={s.actionBox}>
               <Ionicons name="chatbubbles" size={24} color={colors.primary} style={{ marginBottom: 8 }} />
-              <Text style={s.actionBoxText}>Send Feedback</Text>
+              <Text style={s.actionBoxText}>{t('settings.help.feedback', 'Send Feedback')}</Text>
             </TouchableOpacity>
           </View>
         </View>
@@ -418,15 +452,15 @@ export default function SettingsView() {
         {/* 7. Legal Options */}
         <View style={s.card}>
           <TouchableOpacity onPress={() => store.setActiveView('privacyPolicy')} style={s.legalRow}>
-            <Text style={s.legalText}>Review Privacy Policy</Text>
+            <Text style={s.legalText}>{t('settings.legal.privacy', 'Review Privacy Policy')}</Text>
             <Ionicons name="chevron-forward" size={16} color={colors.onSurfaceVariant} />
           </TouchableOpacity>
           <TouchableOpacity onPress={() => store.setActiveView('termsOfService')} style={s.legalRow}>
-            <Text style={s.legalText}>Review Terms of Service</Text>
+            <Text style={s.legalText}>{t('settings.legal.terms', 'Review Terms of Service')}</Text>
             <Ionicons name="chevron-forward" size={16} color={colors.onSurfaceVariant} />
           </TouchableOpacity>
           <TouchableOpacity onPress={() => setShowDeletionModal(true)} style={[s.legalRow, { borderBottomWidth: 0, marginTop: 8 }]}>
-            <Text style={s.legalTextDanger}>Request Complete Data Purge (GDPR)</Text>
+            <Text style={s.legalTextDanger}>{t('settings.legal.delete', 'Request Complete Data Purge (GDPR)')}</Text>
             <Ionicons name="trash" size={16} color={colors.error} />
           </TouchableOpacity>
         </View>
@@ -452,11 +486,22 @@ export default function SettingsView() {
           <View style={s.card}>
             <View style={{ flexDirection: 'row', alignItems: 'center', marginBottom: 16 }}>
               <Ionicons name="bug" size={16} color={colors.primary} style={{ marginRight: 8 }} />
-              <Text style={s.sectionTitle}>DEVELOPER TOOLS</Text>
+              <Text style={s.sectionTitle}>{t('settings.developer.title', 'DEVELOPER TOOLS')}</Text>
             </View>
-            <TouchableOpacity onPress={store.clearSwipes} style={[s.logoutBtn, { borderColor: colors.primary, backgroundColor: 'rgba(255, 126, 95, 0.1)', marginBottom: 0 }]}>
+            <TouchableOpacity onPress={store.clearSwipes} style={[s.logoutBtn, { borderColor: colors.primary, backgroundColor: 'rgba(255, 126, 95, 0.1)', marginBottom: 8 }]}>
               <Ionicons name="refresh" size={20} color={colors.primary} style={{ marginRight: 8 }} />
-              <Text style={[s.logoutBtnText, { color: colors.primary }]}>CLEAR SWIPES & RESET FEED</Text>
+              <Text style={[s.logoutBtnText, { color: colors.primary }]}>{t('settings.developer.clearSwipes', 'CLEAR SWIPES & RESET FEED')}</Text>
+            </TouchableOpacity>
+            <TouchableOpacity onPress={async () => {
+              if (store.supabaseUser) {
+                await supabase.from('users').update({ has_seen_tutorial: false }).eq('id', store.supabaseUser.id);
+                store.triggerToast('Tutorial reset. Go to Discover to view it.');
+                useAppStore.setState((s: any) => ({ currentUser: { ...s.currentUser, hasSeenTutorial: false } }));
+                store.setActiveView('discover');
+              }
+            }} style={[s.logoutBtn, { borderColor: colors.primary, backgroundColor: 'rgba(255, 126, 95, 0.1)', marginBottom: 0 }]}>
+              <Ionicons name="school" size={20} color={colors.primary} style={{ marginRight: 8 }} />
+              <Text style={[s.logoutBtnText, { color: colors.primary }]}>RESET & VIEW TUTORIAL</Text>
             </TouchableOpacity>
           </View>
         )}
@@ -464,7 +509,7 @@ export default function SettingsView() {
         {/* 9. Logout */}
         <TouchableOpacity onPress={logout} style={s.logoutBtn}>
           <Ionicons name="log-out" size={20} color={colors.error} style={{ marginRight: 8 }} />
-          <Text style={s.logoutBtnText}>EXIT APP / LOGOUT</Text>
+          <Text style={s.logoutBtnText}>{t('settings.logout', 'EXIT APP / LOGOUT')}</Text>
         </TouchableOpacity>
 
       </ScrollView>

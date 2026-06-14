@@ -6,6 +6,7 @@ import { useTheme } from '../theme';
 import { useAppStore } from '../store';
 import { supabase } from '../supabase';
 import { Platform } from 'react-native';
+import { useTranslation } from 'react-i18next';
 
 let IAP: any = null;
 if (Platform.OS !== 'web') {
@@ -28,6 +29,7 @@ const GOOGLE_PRODUCT_IDS = [
 ];
 
 export default function PremiumView({ onUpgradeSuccess, onBack }: PremiumViewProps) {
+  const { t } = useTranslation();
   const colors = useTheme();
   const store = useAppStore();
   const s = React.useMemo(() => useStyles(colors), [colors]);
@@ -73,10 +75,9 @@ export default function PremiumView({ onUpgradeSuccess, onBack }: PremiumViewPro
         <View style={s.iconBox}>
           <Ionicons name="star" size={32} color={colors.primary} />
         </View>
-        <Text style={s.title}>Choose Your Journey</Text>
+        <Text style={s.title}>{t('premium.title', 'Choose Your Journey')}</Text>
         <Text style={s.subtitle}>
-          Elevate your search for a life partner with our premium circles, designed
-          exclusively for the discerning Marwadi community.
+          {t('premium.subtitle', 'Elevate your search for a life partner with our premium circles, designed exclusively for the discerning Marwadi community.')}
         </Text>
       </View>
 
@@ -86,8 +87,8 @@ export default function PremiumView({ onUpgradeSuccess, onBack }: PremiumViewPro
       >
         <Ionicons name="star" size={24} color="#FFD700" />
         <View style={{ marginLeft: 12, flex: 1 }}>
-          <Text style={s.starStoreTitle}>Need more Priority Stars?</Text>
-          <Text style={s.starStoreSubtitle}>Buy extra stars without upgrading your plan.</Text>
+          <Text style={s.starStoreTitle}>{t('premium.starStore.title', 'Need more Priority Stars?')}</Text>
+          <Text style={s.starStoreSubtitle}>{t('premium.starStore.subtitle', 'Buy extra stars without upgrading your plan.')}</Text>
         </View>
         <Ionicons name="chevron-forward" size={24} color={colors.onSurfaceVariant} />
       </TouchableOpacity>
@@ -146,7 +147,7 @@ export default function PremiumView({ onUpgradeSuccess, onBack }: PremiumViewPro
                   <ActivityIndicator color={plan.is_popular ? colors.white : colors.primary} />
                 ) : (
                   <Text style={[s.btnText, plan.is_popular ? s.btnTextPrimary : s.btnTextStandard]}>
-                    Select {plan.name}
+                    {t('premium.selectPlan', 'Select')} {plan.name}
                   </Text>
                 )}
               </TouchableOpacity>

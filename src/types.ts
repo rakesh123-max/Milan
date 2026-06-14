@@ -38,6 +38,7 @@ export interface UserProfile {
   rejectionNote?: string;
   role?: 'user' | 'admin';
   isBanned?: boolean;
+  hasSeenTutorial?: boolean;
   phoneNumber?: string;
   email?: string;
   gender?: 'Male' | 'Female' | 'Other';

@@ -4,8 +4,10 @@ import { Ionicons } from '@expo/vector-icons';
 import { useTheme } from '../theme';
 import { useAppStore } from '../store';
 import { AppNotification } from '../types';
+import { useTranslation } from 'react-i18next';
 
 export default function NotificationsView() {
+  const { t } = useTranslation();
   const colors = useTheme();
   const s = React.useMemo(() => useStyles(colors), [colors]);
   const store = useAppStore();
@@ -22,8 +24,8 @@ export default function NotificationsView() {
     
     if (notif.type === 'super_like' && notif.senderProfile) {
       // You could navigate to their profile or highlight them in discover
-      const firstName = (notif.senderProfile.name || 'Someone').split(' ')[0];
-      store.triggerToast(`Review ${firstName}'s profile in Discover!`);
+      const firstName = (notif.senderProfile.name || t('common.someone', 'Someone')).split(' ')[0];
+      store.triggerToast(t('notifications.toast.reviewProfile', { name: firstName, defaultValue: `Review ${firstName}'s profile in Discover!` }));
     } else if (notif.type === 'match' || notif.type === 'super_match') {
       store.setActiveView('chat');
     }
@@ -43,7 +45,7 @@ export default function NotificationsView() {
         <TouchableOpacity onPress={() => store.setActiveView('discover')} style={s.backBtn}>
           <Ionicons name="arrow-back" size={24} color={colors.onSurfaceVariant} />
         </TouchableOpacity>
-        <Text style={s.headerTitle}>Notifications</Text>
+        <Text style={s.headerTitle}>{t('notifications.title', 'Notifications')}</Text>
         <View style={{ width: 40 }} />
       </View>
 
@@ -51,8 +53,8 @@ export default function NotificationsView() {
         {(store.notifications || []).length === 0 ? (
           <View style={s.emptyState}>
             <Ionicons name="notifications-off-outline" size={64} color={colors.border} />
-            <Text style={s.emptyText}>No new notifications</Text>
-            <Text style={s.emptySubText}>When you get matches or Priority Stars, they'll show up here.</Text>
+            <Text style={s.emptyText}>{t('notifications.empty.title', 'No new notifications')}</Text>
+            <Text style={s.emptySubText}>{t('notifications.empty.subtitle', "When you get matches or Priority Stars, they'll show up here.")}</Text>
           </View>
         ) : (
           store.notifications.map(notif => (
@@ -87,7 +89,7 @@ export default function NotificationsView() {
               <View style={s.textContainer}>
                 <Text style={[s.title, !notif.is_read && s.unreadTitle]}>{notif.title}</Text>
                 <Text style={s.message} numberOfLines={2}>{notif.message}</Text>
-                <Text style={s.time}>{new Date(notif.created_at).toLocaleDateString()} at {new Date(notif.created_at).toLocaleTimeString([], {hour: '2-digit', minute:'2-digit'})}</Text>
+                <Text style={s.time}>{new Date(notif.created_at).toLocaleDateString()} {t('common.at', 'at')} {new Date(notif.created_at).toLocaleTimeString([], {hour: '2-digit', minute:'2-digit'})}</Text>
               </View>
               
               {!notif.is_read && <View style={s.unreadDot} />}

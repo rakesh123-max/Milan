@@ -8,6 +8,7 @@ import { UserProfile } from '../types';
 import { useAppStore } from '../store';
 import { LinearGradient } from 'expo-linear-gradient';
 import { useTheme } from '../theme';
+import { useTranslation } from 'react-i18next';
 
 const SCREEN_WIDTH = Dimensions.get('window').width;
 
@@ -20,6 +21,7 @@ interface ProfileDetailViewProps {
 }
 
 export default function ProfileDetailView({ profile, onBack, onLike, onDislike, isViewOnly }: ProfileDetailViewProps) {
+  const { t } = useTranslation();
   const colors = useTheme();
   const s = React.useMemo(() => useStyles(colors), [colors]);
   const store = useAppStore();
@@ -45,7 +47,7 @@ export default function ProfileDetailView({ profile, onBack, onLike, onDislike, 
         {isViewOnly && (
           <TouchableOpacity onPress={() => setShowEditModal(true)} style={s.editBtn}>
             <Ionicons name="pencil" size={16} color={colors.primary} />
-            <Text style={s.editBtnText}>EDIT</Text>
+            <Text style={s.editBtnText}>{t('profile.editBtn', 'EDIT')}</Text>
           </TouchableOpacity>
         )}
       </View>
@@ -103,7 +105,7 @@ export default function ProfileDetailView({ profile, onBack, onLike, onDislike, 
             {!isViewOnly && (
               <View style={s.compatRing}>
                 <Text style={s.compatPct}>{profile.compatibilityPct}%</Text>
-                <Text style={s.compatLabel}>MATCH</Text>
+                <Text style={s.compatLabel}>{t('profile.matchLabel', 'MATCH')}</Text>
               </View>
             )}
           </View>
@@ -116,32 +118,32 @@ export default function ProfileDetailView({ profile, onBack, onLike, onDislike, 
           </View>
 
           {/* About */}
-          <ProfileSection title="About Me" icon="person">
+          <ProfileSection title={t('profile.sections.about', 'About Me')} icon="person">
             <Text style={s.aboutText}>{profile.about}</Text>
           </ProfileSection>
 
           {/* Heritage */}
-          <ProfileSection title="Marwadi Heritage" icon="book">
+          <ProfileSection title={t('profile.sections.heritage', 'Marwadi Heritage')} icon="book">
             <View style={{ flexDirection: 'row', flexWrap: 'wrap' }}>
-              <View style={s.detailHalf}><Text style={s.detailLabel}>SUB-COMMUNITY</Text><Text style={s.detailValue}>{profile.subCommunity}</Text></View>
-              <View style={s.detailHalf}><Text style={s.detailLabel}>GOTHRA</Text><Text style={s.detailValue}>{profile.gothra}</Text></View>
-              <View style={{ width: '100%' }}><Text style={s.detailLabel}>NATIVE PLACE</Text><Text style={s.detailValue}>{profile.nativePlace}</Text></View>
+              <View style={s.detailHalf}><Text style={s.detailLabel}>{t('profile.labels.subCommunity', 'SUB-COMMUNITY')}</Text><Text style={s.detailValue}>{profile.subCommunity}</Text></View>
+              <View style={s.detailHalf}><Text style={s.detailLabel}>{t('profile.labels.gothra', 'GOTHRA')}</Text><Text style={s.detailValue}>{profile.gothra}</Text></View>
+              <View style={{ width: '100%' }}><Text style={s.detailLabel}>{t('profile.labels.nativePlace', 'NATIVE PLACE')}</Text><Text style={s.detailValue}>{profile.nativePlace}</Text></View>
             </View>
           </ProfileSection>
 
           {/* Family */}
-          <ProfileSection title="Family Background" icon="people">
-            <View style={{ marginBottom: 16 }}><Text style={s.detailLabel}>FATHER</Text><Text style={s.detailValue}>{profile.familyFather}</Text></View>
-            {profile.familyMother ? <View style={{ marginBottom: 16 }}><Text style={s.detailLabel}>MOTHER</Text><Text style={s.detailValue}>{profile.familyMother}</Text></View> : null}
-            {profile.familySiblings ? <View style={{ marginBottom: 16 }}><Text style={s.detailLabel}>SIBLINGS</Text><Text style={s.detailValue}>{profile.familySiblings}</Text></View> : null}
-            <View><Text style={s.detailLabel}>FAMILY VALUES</Text><Text style={s.detailValue}>{profile.familyValues}</Text></View>
+          <ProfileSection title={t('profile.sections.family', 'Family Background')} icon="people">
+            <View style={{ marginBottom: 16 }}><Text style={s.detailLabel}>{t('profile.labels.father', 'FATHER')}</Text><Text style={s.detailValue}>{profile.familyFather}</Text></View>
+            {profile.familyMother ? <View style={{ marginBottom: 16 }}><Text style={s.detailLabel}>{t('profile.labels.mother', 'MOTHER')}</Text><Text style={s.detailValue}>{profile.familyMother}</Text></View> : null}
+            {profile.familySiblings ? <View style={{ marginBottom: 16 }}><Text style={s.detailLabel}>{t('profile.labels.siblings', 'SIBLINGS')}</Text><Text style={s.detailValue}>{profile.familySiblings}</Text></View> : null}
+            <View><Text style={s.detailLabel}>{t('profile.labels.familyValues', 'FAMILY VALUES')}</Text><Text style={s.detailValue}>{profile.familyValues}</Text></View>
           </ProfileSection>
 
           {/* Lifestyle */}
-          <ProfileSection title="Lifestyle & Intent" icon="leaf">
-            <View style={{ marginBottom: 16 }}><Text style={s.detailLabel}>DIET</Text><Text style={s.detailValue}>{profile.diet}</Text></View>
-            {profile.fitness ? <View style={{ marginBottom: 16 }}><Text style={s.detailLabel}>FITNESS</Text><Text style={s.detailValue}>{profile.fitness}</Text></View> : null}
-            <View><Text style={s.detailLabel}>INTENT</Text><Text style={s.detailValue}>{profile.marriageIntent}</Text></View>
+          <ProfileSection title={t('profile.sections.lifestyle', 'Lifestyle & Intent')} icon="leaf">
+            <View style={{ marginBottom: 16 }}><Text style={s.detailLabel}>{t('profile.labels.diet', 'DIET')}</Text><Text style={s.detailValue}>{profile.diet}</Text></View>
+            {profile.fitness ? <View style={{ marginBottom: 16 }}><Text style={s.detailLabel}>{t('profile.labels.fitness', 'FITNESS')}</Text><Text style={s.detailValue}>{profile.fitness}</Text></View> : null}
+            <View><Text style={s.detailLabel}>{t('profile.labels.intent', 'INTENT')}</Text><Text style={s.detailValue}>{profile.marriageIntent}</Text></View>
           </ProfileSection>
 
           {/* Interests */}
@@ -149,7 +151,7 @@ export default function ProfileDetailView({ profile, onBack, onLike, onDislike, 
             <View style={{ paddingTop: 24 }}>
               <View style={{ flexDirection: 'row', alignItems: 'center', marginBottom: 16 }}>
                 <Ionicons name="heart" size={16} color={colors.primary} />
-                <Text style={[s.sectionTitle, { marginLeft: 8 }]}>INTERESTS</Text>
+                <Text style={[s.sectionTitle, { marginLeft: 8 }]}>{t('profile.sections.interests', 'INTERESTS')}</Text>
               </View>
               <View style={s.interestRow}>
                 {profile.interests.map(i => (
@@ -180,7 +182,7 @@ export default function ProfileDetailView({ profile, onBack, onLike, onDislike, 
             <View style={{ padding: 24 }}>
               <View style={s.editModalHandle} />
               <View style={s.editModalHeader}>
-                <Text style={s.editModalTitle}>Edit Profile</Text>
+                <Text style={s.editModalTitle}>{t('profile.edit.title', 'Edit Profile')}</Text>
                 <TouchableOpacity onPress={() => setShowEditModal(false)}>
                   <Ionicons name="close" size={24} color={colors.onSurfaceVariant} />
                 </TouchableOpacity>
@@ -211,6 +213,7 @@ function ProfileSection({ title, icon, children }: { title: string; icon: any; c
 }
 
 function EditProfileForm({ profile, onSave }: { profile: UserProfile; onSave: (updates: Record<string, any>) => Promise<void> }) {
+  const { t } = useTranslation();
   const colors = useTheme();
   const s = React.useMemo(() => useStyles(colors), [colors]);
   const [form, setForm] = useState({
@@ -267,8 +270,8 @@ function EditProfileForm({ profile, onSave }: { profile: UserProfile; onSave: (u
   return (
     <View>
       <View style={{ marginBottom: 24 }}>
-        <Text style={s.editLabel}>PROFILE PHOTOS</Text>
-        <Text style={{ fontSize: 12, color: colors.onSurfaceVariant, marginBottom: 12 }}>Tap any slot to change the photo. The first photo is your main profile picture.</Text>
+        <Text style={s.editLabel}>{t('profile.edit.photosLabel', 'PROFILE PHOTOS')}</Text>
+        <Text style={{ fontSize: 12, color: colors.onSurfaceVariant, marginBottom: 12 }}>{t('profile.edit.photosHelp', 'Tap any slot to change the photo. The first photo is your main profile picture.')}</Text>
         <View style={s.photoGrid}>
           {[0, 1, 2, 3, 4, 5].map((idx) => {
             const photo = photos[idx];
@@ -292,7 +295,7 @@ function EditProfileForm({ profile, onSave }: { profile: UserProfile; onSave: (u
         <EditField key={key} label={key.replace(/([A-Z])/g, ' $1').toUpperCase()} value={(form as any)[key]} onChange={(v) => updateField(key, v)} multiline={key === 'about'} />
       ))}
       <TouchableOpacity onPress={handleSave} disabled={isSaving} style={[s.saveBtn, isSaving && { opacity: 0.5 }]}>
-        <Text style={s.saveBtnText}>{isSaving ? 'UPLOADING & SAVING...' : 'SAVE CHANGES'}</Text>
+        <Text style={s.saveBtnText}>{isSaving ? t('profile.edit.saving', 'UPLOADING & SAVING...') : t('profile.edit.saveBtn', 'SAVE CHANGES')}</Text>
       </TouchableOpacity>
     </View>
   );

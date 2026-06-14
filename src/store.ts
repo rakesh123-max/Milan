@@ -97,6 +97,7 @@ interface AppState {
   rejectVerification: (userId: string) => Promise<void>;
   banUser: (userId: string) => Promise<void>;
   updateLastActive: () => Promise<void>;
+  completeTutorial: () => Promise<void>;
 }
 
 const defaultOnboardingState: OnboardingState = {
@@ -172,6 +173,21 @@ try {
             genderPreference: 'All',
           },
           activeMessages: [],
+
+          completeTutorial: async () => {
+            const sUser = get().supabaseUser;
+            if (!sUser) return;
+            try {
+              const { error } = await supabase.from('users').update({ has_seen_tutorial: true }).eq('id', sUser.id);
+              if (error) console.error('Error updating tutorial status', error);
+              const current = get().currentUser;
+              if (current) {
+                set({ currentUser: { ...current, hasSeenTutorial: true } as any });
+              }
+            } catch (err) {
+              console.error('Error completing tutorial:', err);
+            }
+          },
 
           fetchMessages: async (chatId: string) => {
             const sUser = get().supabaseUser;
@@ -424,6 +440,7 @@ try {
                     boostsRemaining: profile.boosts_remaining || 0,
                     boostStartedAt: profile.boost_started_at,
                     boostExpiresAt: profile.boost_expires_at,
+                    hasSeenTutorial: profile.has_seen_tutorial || false,
                   } as any;
 
                   set({ currentUser: formattedProfile });

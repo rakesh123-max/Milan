@@ -7,6 +7,8 @@ import { SafeAreaView } from 'react-native-safe-area-context';
 import { Ionicons } from '@expo/vector-icons';
 import { useTheme } from '../theme';
 import { trackRegistrationStarted } from '../analytics';
+import { useTranslation } from 'react-i18next';
+import AsyncStorage from '@react-native-async-storage/async-storage';
 
 interface SplashViewProps {
   onLoginSuccess: () => void;
@@ -14,11 +16,18 @@ interface SplashViewProps {
 }
 
 export default function SplashView({ onLoginSuccess }: SplashViewProps) {
+  const { t } = useTranslation();
   const colors = useTheme();
   const s = React.useMemo(() => useStyles(colors), [colors]);
   const store = useAppStore();
   const [showAuthModal, setShowAuthModal] = useState(false);
   const [authMode, setAuthMode] = useState<'login' | 'signup'>('signup');
+
+  const toggleLanguage = async () => {
+    const newLang = i18n.language === 'hi' ? 'en' : 'hi';
+    await i18n.changeLanguage(newLang);
+    await AsyncStorage.setItem('@app_language', newLang);
+  };
 
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
@@ -35,18 +44,18 @@ export default function SplashView({ onLoginSuccess }: SplashViewProps) {
 
   const handleAuth = async () => {
     if (!email || !password) {
-      triggerError('Please enter both email and password.');
+      triggerError(t('splash.errors.missingEmailPassword', 'Please enter both email and password.'));
       return;
     }
 
     if (authMode === 'signup') {
       trackRegistrationStarted();
       if (password.length < 8) {
-        triggerError('Password should be at least 8 characters.');
+        triggerError(t('splash.errors.passwordShort', 'Password should be at least 8 characters.'));
         return;
       }
       if (password !== confirmPassword) {
-        triggerError('Passwords do not match.');
+        triggerError(t('splash.errors.passwordsMismatch', 'Passwords do not match.'));
         return;
       }
     }
@@ -63,7 +72,7 @@ export default function SplashView({ onLoginSuccess }: SplashViewProps) {
         if (signupError) throw signupError;
 
         if (!data.session) {
-          store.triggerToast('Verification email sent! Please check your inbox.');
+          store.triggerToast(t('splash.verificationSent', 'Verification email sent! Please check your inbox.'));
           setAuthMode('login');
           setLoading(false);
           return;
@@ -73,15 +82,15 @@ export default function SplashView({ onLoginSuccess }: SplashViewProps) {
     } catch (err: any) {
       console.warn('Auth error:', err);
       if (err.message?.includes('Invalid login credentials')) {
-        triggerError('Invalid email or password.');
+        triggerError(t('splash.errors.invalidCredentials', 'Invalid email or password.'));
       } else if (err.message?.includes('already registered') || err.code === 'user_already_exists') {
-        triggerError('Email is already registered. Please login.');
+        triggerError(t('splash.errors.emailRegistered', 'Email is already registered. Please login.'));
       } else if (err.message?.includes('Error sending confirmation email') || err.message?.includes('rate limit')) {
-        triggerError('Server email quota reached. Please try again later.');
+        triggerError(t('splash.errors.quotaReached', 'Server email quota reached. Please try again later.'));
       } else if (err.message?.includes('Password should be at least')) {
-        triggerError('Password should be at least 8 characters.');
+        triggerError(t('splash.errors.passwordShort', 'Password should be at least 8 characters.'));
       } else {
-        triggerError(err.message || 'Authentication failed.');
+        triggerError(err.message || t('splash.errors.authFailed', 'Authentication failed.'));
       }
       setLoading(false);
     }
@@ -89,16 +98,16 @@ export default function SplashView({ onLoginSuccess }: SplashViewProps) {
 
   const handleResetPassword = async () => {
     if (!email) {
-      triggerError('Please enter your email to reset password.');
+      triggerError(t('splash.errors.missingEmailReset', 'Please enter your email to reset password.'));
       return;
     }
     try {
       const { error } = await supabase.auth.resetPasswordForEmail(email);
       if (error) throw error;
       setError('');
-      alert('Password reset email sent. Please check your inbox.');
+      alert(t('splash.resetSent', 'Password reset email sent. Please check your inbox.'));
     } catch (err: any) {
-      triggerError(err.message || 'Failed to send reset email.');
+      triggerError(err.message || t('splash.errors.resetFailed', 'Failed to send reset email.'));
     }
   };
 
@@ -108,7 +117,17 @@ export default function SplashView({ onLoginSuccess }: SplashViewProps) {
       style={s.bgImage}
       imageStyle={{ opacity: 0.4 }}
     >
-      <SafeAreaView style={{ flex: 1 }}>
+      <SafeAreaView style={{ flex: 1, position: 'relative' }}>
+        <TouchableOpacity
+          onPress={toggleLanguage}
+          style={s.langToggle}
+        >
+          <Ionicons name="language" size={16} color={colors.white} style={{ marginRight: 6 }} />
+          <Text style={s.langToggleText}>
+            {i18n.language === 'hi' ? 'हिन्दी' : 'English'}
+          </Text>
+        </TouchableOpacity>
+
         <KeyboardAvoidingView
           behavior={Platform.OS === 'ios' ? 'padding' : 'height'}
           style={{ flex: 1 }}
@@ -121,15 +140,15 @@ export default function SplashView({ onLoginSuccess }: SplashViewProps) {
             {/* Header */}
             <View style={s.headerSection}>
               <View style={[s.logoBox, { overflow: 'hidden' }]}>
-                <Image source={require('../../app/assets/Milan app logo.png')} style={{ width: '100%', height: '100%' }} resizeMode="cover" />
+                <Image source={require('../../app/assets/icon.png')} style={{ width: '100%', height: '100%' }} resizeMode="cover" />
               </View>
 
               <Text style={s.title}>
-                Milan - <Text style={s.titleAccent}>Marwadi Dating</Text>
+                {t('splash.titleStart', 'Milan - ')}<Text style={s.titleAccent}>{t('splash.titleAccent', 'Marwadi Dating')}</Text>
               </Text>
 
               <Text style={s.subtitle}>
-                Curated matchmaking for the modern Marwadi community. Authentic, Verified, and Private.
+                {t('splash.subtitle', 'Curated matchmaking for the modern Marwadi community. Authentic, Verified, and Private.')}
               </Text>
             </View>
 
@@ -139,13 +158,13 @@ export default function SplashView({ onLoginSuccess }: SplashViewProps) {
                 <View style={s.ctaContainer}>
                   <View style={s.statsRow}>
                     <View style={s.statItem}>
-                      <Text style={s.statValue}>12K+</Text>
-                      <Text style={s.statLabel}>PROFILES</Text>
+                      <Text style={s.statValue}>{t('splash.stats.profilesVal', '12K+')}</Text>
+                      <Text style={s.statLabel}>{t('splash.stats.profilesLbl', 'PROFILES')}</Text>
                     </View>
                     <View style={s.statDivider} />
                     <View style={s.statItem}>
-                      <Text style={s.statValue}>100%</Text>
-                      <Text style={s.statLabel}>VERIFIED</Text>
+                      <Text style={s.statValue}>{t('splash.stats.verifiedVal', '100%')}</Text>
+                      <Text style={s.statLabel}>{t('splash.stats.verifiedLbl', 'VERIFIED')}</Text>
                     </View>
                   </View>
 
@@ -155,7 +174,7 @@ export default function SplashView({ onLoginSuccess }: SplashViewProps) {
                       style={[s.submitButton, { backgroundColor: '#DB4437', marginBottom: 12, flexDirection: 'row', justifyContent: 'center', gap: 12, elevation: 4 }]}
                     >
                       <Ionicons name="logo-google" size={20} color={colors.white} />
-                      <Text style={s.submitButtonText}>Continue with Google</Text>
+                      <Text style={s.submitButtonText}>{t('splash.auth.google', 'Continue with Google')}</Text>
                     </TouchableOpacity>
                   )}
 
@@ -165,7 +184,7 @@ export default function SplashView({ onLoginSuccess }: SplashViewProps) {
                       style={[s.submitButton, { backgroundColor: '#000000', marginBottom: 12, flexDirection: 'row', justifyContent: 'center', gap: 12, elevation: 4 }]}
                     >
                       <Ionicons name="logo-apple" size={20} color={colors.white} />
-                      <Text style={s.submitButtonText}>Continue with Apple</Text>
+                      <Text style={s.submitButtonText}>{t('splash.auth.apple', 'Continue with Apple')}</Text>
                     </TouchableOpacity>
                   )}
 
@@ -173,18 +192,18 @@ export default function SplashView({ onLoginSuccess }: SplashViewProps) {
                     onPress={() => setShowAuthModal(true)}
                     style={[s.ctaButton, { backgroundColor: colors.surface, borderWidth: 1, borderColor: colors.border }]}
                   >
-                    <Text style={[s.ctaButtonText, { color: colors.onSurface }]}>Continue with Email</Text>
+                    <Text style={[s.ctaButtonText, { color: colors.onSurface }]}>{t('splash.auth.email', 'Continue with Email')}</Text>
                   </TouchableOpacity>
 
                   <Text style={s.disclaimer}>
-                    By continuing, you agree to our Terms of Service and Privacy Policy.
+                    {t('splash.disclaimer', 'By continuing, you agree to our Terms of Service and Privacy Policy.')}
                   </Text>
                 </View>
               ) : (
                 <View style={s.authModal}>
                   <View style={s.authHeader}>
                     <Text style={s.authTitle}>
-                      {authMode === 'login' ? 'Welcome Back' : 'Create Account'}
+                      {authMode === 'login' ? t('splash.auth.loginTitle', 'Welcome Back') : t('splash.auth.signupTitle', 'Create Account')}
                     </Text>
                     <TouchableOpacity onPress={() => setShowAuthModal(false)}>
                       <Ionicons name="close" size={24} color={colors.onSurfaceVariant} />
@@ -196,7 +215,7 @@ export default function SplashView({ onLoginSuccess }: SplashViewProps) {
                   <TextInput
                     value={email}
                     onChangeText={setEmail}
-                    placeholder="Email Address"
+                    placeholder={t('splash.auth.emailPlaceholder', 'Email Address')}
                     placeholderTextColor={colors.onSurfaceVariant}
                     autoCapitalize="none"
                     keyboardType="email-address"
@@ -206,7 +225,7 @@ export default function SplashView({ onLoginSuccess }: SplashViewProps) {
                   <TextInput
                     value={password}
                     onChangeText={setPassword}
-                    placeholder="Password"
+                    placeholder={t('splash.auth.passwordPlaceholder', 'Password')}
                     placeholderTextColor={colors.onSurfaceVariant}
                     secureTextEntry
                     style={[s.input, { marginBottom: authMode === 'signup' ? 16 : 8 }]}
@@ -216,7 +235,7 @@ export default function SplashView({ onLoginSuccess }: SplashViewProps) {
                     <TextInput
                       value={confirmPassword}
                       onChangeText={setConfirmPassword}
-                      placeholder="Confirm Password"
+                      placeholder={t('splash.auth.confirmPasswordPlaceholder', 'Confirm Password')}
                       placeholderTextColor={colors.onSurfaceVariant}
                       secureTextEntry
                       style={[s.input, { marginBottom: 8 }]}
@@ -225,7 +244,7 @@ export default function SplashView({ onLoginSuccess }: SplashViewProps) {
 
                   {authMode === 'login' && (
                     <TouchableOpacity onPress={handleResetPassword} style={s.forgotBtn}>
-                      <Text style={s.forgotText}>Forgot Password?</Text>
+                      <Text style={s.forgotText}>{t('splash.auth.forgotPassword', 'Forgot Password?')}</Text>
                     </TouchableOpacity>
                   )}
 
@@ -242,7 +261,7 @@ export default function SplashView({ onLoginSuccess }: SplashViewProps) {
                       <ActivityIndicator color={colors.white} />
                     ) : (
                       <Text style={s.submitButtonText}>
-                        {authMode === 'login' ? 'Login' : 'Sign Up'}
+                        {authMode === 'login' ? t('splash.auth.loginBtn', 'Login') : t('splash.auth.signupBtn', 'Sign Up')}
                       </Text>
                     )}
                   </TouchableOpacity>
@@ -255,9 +274,9 @@ export default function SplashView({ onLoginSuccess }: SplashViewProps) {
                     style={s.switchBtn}
                   >
                     <Text style={s.switchText}>
-                      {authMode === 'login' ? "Don't have an account? " : "Already have an account? "}
+                      {authMode === 'login' ? t('splash.auth.noAccount', "Don't have an account? ") : t('splash.auth.hasAccount', "Already have an account? ")}
                       <Text style={s.switchTextAccent}>
-                        {authMode === 'login' ? 'Sign Up' : 'Sign In'}
+                        {authMode === 'login' ? t('splash.auth.signupBtn', 'Sign Up') : t('splash.auth.loginBtn', 'Login')}
                       </Text>
                     </Text>
                   </TouchableOpacity>
@@ -276,6 +295,8 @@ const useStyles = (colors: any) => StyleSheet.create({
   container: { flexGrow: 1, padding: 24, justifyContent: 'space-between', alignItems: 'center' },
   headerSection: { alignItems: 'center', marginTop: '15%' },
   logoBox: { width: 80, height: 80, borderRadius: 24, backgroundColor: colors.primaryContainer, alignItems: 'center', justifyContent: 'center', borderWidth: 1, borderColor: 'rgba(255,126,95,0.3)', marginBottom: 24 },
+  langToggle: { position: 'absolute', top: 16, right: 16, zIndex: 100, flexDirection: 'row', alignItems: 'center', backgroundColor: 'rgba(0,0,0,0.5)', paddingHorizontal: 12, paddingVertical: 6, borderRadius: 16, borderWidth: 1, borderColor: 'rgba(255,255,255,0.2)' },
+  langToggleText: { color: colors.white, fontSize: 12, fontWeight: '700' },
   title: { fontSize: 36, fontWeight: '900', color: colors.white, textAlign: 'center', marginBottom: 16 },
   titleAccent: { color: colors.primary },
   subtitle: { fontSize: 14, color: colors.onSurfaceVariant, textAlign: 'center', maxWidth: 280 },

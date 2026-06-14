@@ -33,6 +33,7 @@ CREATE TABLE public.users (
   additional_images JSONB DEFAULT '[]'::jsonb,
   verification_status TEXT DEFAULT 'pending', -- pending, approved, rejected
   profile_completed BOOLEAN DEFAULT false,
+  has_seen_tutorial BOOLEAN DEFAULT false,
   is_blocked BOOLEAN DEFAULT false,
   created_at TIMESTAMPTZ DEFAULT NOW(),
   updated_at TIMESTAMPTZ DEFAULT NOW()

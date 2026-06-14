@@ -20,6 +20,7 @@ import { supabase } from '../supabase';
 import { useAppStore } from '../store';
 import { useTheme } from '../theme';
 import { trackFirstMessageSent } from '../analytics';
+import { useTranslation } from 'react-i18next';
 
 interface ChatViewProps {
   onBack: () => void;
@@ -42,6 +43,7 @@ const formatMessageTime = (date: Date | string | null): string => {
 };
 
 export default function ChatView({ onBack, onViewProfile }: ChatViewProps) {
+  const { t } = useTranslation();
   const colors = useTheme();
   const s = React.useMemo(() => useStyles(colors), [colors]);
   const store = useAppStore();
@@ -204,10 +206,10 @@ export default function ChatView({ onBack, onViewProfile }: ChatViewProps) {
         <View style={s.lockedIcon}>
           <Ionicons name="lock-closed" size={32} color={colors.error} />
         </View>
-        <Text style={s.lockedTitle}>Messaging Locked</Text>
+        <Text style={s.lockedTitle}>{t('chat.locked.title', 'Messaging Locked')}</Text>
         <Text style={s.lockedSubtitle}>
-          Your profile is currently <Text style={{ fontWeight: '700', color: colors.white, textTransform: 'uppercase' }}>{store.currentUser?.verificationStatus}</Text>.
-          You must be fully verified by our admin team before you can view matches or send messages.
+          {t('chat.locked.subtitle1', 'Your profile is currently ')}<Text style={{ fontWeight: '700', color: colors.white, textTransform: 'uppercase' }}>{String(t(`discover.kycModal.status.${store.currentUser?.verificationStatus}`, store.currentUser?.verificationStatus || ''))}</Text>.
+          {t('chat.locked.subtitle2', ' You must be fully verified by our admin team before you can view matches or send messages.')}
         </Text>
       </View>
     );
@@ -232,12 +234,12 @@ export default function ChatView({ onBack, onViewProfile }: ChatViewProps) {
             <View>
               <View style={{ flexDirection: 'row', alignItems: 'center' }}>
                 <Text style={s.chatHeaderName}>
-                  {(activeChatProfile.isBlockedByMe || activeChatProfile.hasBlockedMe) ? 'Blocked User' : activeChatProfile.name}
+                  {(activeChatProfile.isBlockedByMe || activeChatProfile.hasBlockedMe) ? t('chat.blockedUser', 'Blocked User') : activeChatProfile.name}
                 </Text>
                 {activeChatProfile.isVerified && !(activeChatProfile.isBlockedByMe || activeChatProfile.hasBlockedMe) && <Ionicons name="checkmark-circle" size={14} color={colors.success} />}
               </View>
-              <Text style={s.chatHeaderSub}>{activeChatProfile.isOnline && !(activeChatProfile.isBlockedByMe || activeChatProfile.hasBlockedMe) ? 'Online' : 'Offline'}</Text>
-              <Text style={s.chatHeaderLocation}>{(activeChatProfile.isBlockedByMe || activeChatProfile.hasBlockedMe) ? 'Unknown' : activeChatProfile.city}</Text>
+              <Text style={s.chatHeaderSub}>{activeChatProfile.isOnline && !(activeChatProfile.isBlockedByMe || activeChatProfile.hasBlockedMe) ? t('chat.online', 'Online') : t('chat.offline', 'Offline')}</Text>
+              <Text style={s.chatHeaderLocation}>{(activeChatProfile.isBlockedByMe || activeChatProfile.hasBlockedMe) ? t('chat.unknownLocation', 'Unknown') : activeChatProfile.city}</Text>
             </View>
           </TouchableOpacity>
           <TouchableOpacity onPress={() => setShowMoreMenu(!showMoreMenu)} style={{ padding: 8 }}>
@@ -261,7 +263,7 @@ export default function ChatView({ onBack, onViewProfile }: ChatViewProps) {
             >
               <Ionicons name={activeChatProfile.isBlockedByMe ? "checkmark-circle" : "ban"} size={16} color={activeChatProfile.isBlockedByMe ? colors.success : colors.error} />
               <Text style={[s.moreMenuText, { color: activeChatProfile.isBlockedByMe ? colors.success : colors.error }]}>
-                {activeChatProfile.isBlockedByMe ? 'Unblock User' : 'Block User'}
+                {activeChatProfile.isBlockedByMe ? t('chat.menu.unblock', 'Unblock User') : t('chat.menu.block', 'Block User')}
               </Text>
             </TouchableOpacity>
             <View style={s.moreMenuDivider} />
@@ -273,7 +275,7 @@ export default function ChatView({ onBack, onViewProfile }: ChatViewProps) {
               }}
             >
               <Ionicons name="trash" size={16} color={colors.error} />
-              <Text style={[s.moreMenuText, { color: colors.error }]}>Delete Chat</Text>
+              <Text style={[s.moreMenuText, { color: colors.error }]}>{t('chat.menu.deleteChat', 'Delete Chat')}</Text>
             </TouchableOpacity>
           </View>
         )}
@@ -290,8 +292,8 @@ export default function ChatView({ onBack, onViewProfile }: ChatViewProps) {
               <View style={s.emptyChatIcon}>
                 <Ionicons name="hand-right" size={24} color={colors.primary} />
               </View>
-              <Text style={s.emptyChatTitle}>Say Namaste to {(activeChatProfile.name || '').split(' ')[0]}</Text>
-              <Text style={s.emptyChatSub}>Send a message or an icebreaker to start the conversation.</Text>
+              <Text style={s.emptyChatTitle}>{t('chat.empty.title', 'Say Namaste to')} {(activeChatProfile.name || '').split(' ')[0]}</Text>
+              <Text style={s.emptyChatSub}>{t('chat.empty.subtitle', 'Send a message or an icebreaker to start the conversation.')}</Text>
             </View>
           }
           renderItem={({ item: msg, index: idx }) => {
@@ -341,7 +343,7 @@ export default function ChatView({ onBack, onViewProfile }: ChatViewProps) {
         {aiSuggestions && (
           <View style={s.aiSuggestionsDrawer}>
             <View style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', marginBottom: 8 }}>
-              <Text style={{ fontSize: 12, fontWeight: '700', color: colors.tertiary, textTransform: 'uppercase' }}>✨ AI Suggestions</Text>
+              <Text style={{ fontSize: 12, fontWeight: '700', color: colors.tertiary, textTransform: 'uppercase' }}>✨ {t('chat.ai.title', 'AI Suggestions')}</Text>
               <TouchableOpacity onPress={() => setAiSuggestions(null)}>
                 <Ionicons name="close" size={20} color={colors.onSurfaceVariant} />
               </TouchableOpacity>
@@ -368,14 +370,14 @@ export default function ChatView({ onBack, onViewProfile }: ChatViewProps) {
           <View style={[s.inputBar, { alignItems: 'center', paddingVertical: 24 }]}>
              <Ionicons name="ban" size={24} color={colors.error} style={{ marginBottom: 8 }} />
              <Text style={{ color: colors.error, fontWeight: '700', marginBottom: activeChatProfile.isBlockedByMe ? 16 : 0 }}>
-               {activeChatProfile.isBlockedByMe ? 'You have blocked this user.' : 'You are blocked.'}
+               {activeChatProfile.isBlockedByMe ? t('chat.blocked.byMe', 'You have blocked this user.') : t('chat.blocked.byThem', 'You are blocked.')}
              </Text>
              {activeChatProfile.isBlockedByMe && (
                <TouchableOpacity 
                  style={{ backgroundColor: colors.surfaceContainerHigh, paddingHorizontal: 24, paddingVertical: 10, borderRadius: 9999, borderWidth: 1, borderColor: colors.borderLight }}
                  onPress={() => store.unblockUser(activeChatProfile.id)}
                >
-                 <Text style={{ color: colors.white, fontWeight: '900', fontSize: 12, textTransform: 'uppercase', letterSpacing: 1 }}>Unblock User</Text>
+                 <Text style={{ color: colors.white, fontWeight: '900', fontSize: 12, textTransform: 'uppercase', letterSpacing: 1 }}>{t('chat.menu.unblock', 'Unblock User')}</Text>
                </TouchableOpacity>
              )}
           </View>
@@ -385,12 +387,12 @@ export default function ChatView({ onBack, onViewProfile }: ChatViewProps) {
               {activeMessages.length === 0 ? (
                 <TouchableOpacity onPress={() => handleAIAssist('starter')} disabled={isGeneratingAI} style={s.aiBtn}>
                   <Ionicons name="sparkles" size={14} color={colors.tertiary} />
-                  <Text style={s.aiBtnText}>{isGeneratingAI ? 'Thinking...' : 'AI Starter'}</Text>
+                  <Text style={s.aiBtnText}>{isGeneratingAI ? t('chat.ai.thinking', 'Thinking...') : t('chat.ai.starter', 'AI Starter')}</Text>
                 </TouchableOpacity>
               ) : (
                 <TouchableOpacity onPress={() => handleAIAssist('reply_suggestion')} disabled={isGeneratingAI} style={s.aiBtn}>
                   <Ionicons name="sparkles" size={14} color={colors.tertiary} />
-                  <Text style={s.aiBtnText}>{isGeneratingAI ? 'Thinking...' : 'AI Reply Suggestion'}</Text>
+                  <Text style={s.aiBtnText}>{isGeneratingAI ? t('chat.ai.thinking', 'Thinking...') : t('chat.ai.reply', 'AI Reply Suggestion')}</Text>
                 </TouchableOpacity>
               )}
             </View>
@@ -405,7 +407,7 @@ export default function ChatView({ onBack, onViewProfile }: ChatViewProps) {
               <TextInput
                 value={inputText}
                 onChangeText={setInputText}
-                placeholder="Message..."
+                placeholder={t('chat.inputPlaceholder', 'Message...')}
                 placeholderTextColor={colors.onSurfaceVariant}
                 multiline
                 style={s.textInput}
@@ -440,7 +442,7 @@ export default function ChatView({ onBack, onViewProfile }: ChatViewProps) {
         </View>
         <View style={{ flex: 1 }}>
           <View style={s.chatRowTopLine}>
-            <Text style={s.chatRowName} numberOfLines={1}>{isBlocked ? 'Blocked User' : profile.name}</Text>
+            <Text style={s.chatRowName} numberOfLines={1}>{isBlocked ? t('chat.blockedUser', 'Blocked User') : profile.name}</Text>
             <Text style={s.chatRowTime}>{lastTime}</Text>
           </View>
           <View style={s.chatRowBottomLine}>
@@ -461,7 +463,7 @@ export default function ChatView({ onBack, onViewProfile }: ChatViewProps) {
       <View style={s.listHeaderTop}>
         <View style={{ flexDirection: 'row', alignItems: 'center' }}>
           <Ionicons name="chatbubbles" size={20} color={colors.success} />
-          <Text style={s.listTitle}>Conversations</Text>
+          <Text style={s.listTitle}>{t('chat.list.title', 'Conversations')}</Text>
         </View>
         <View style={s.countBadge}>
           <Text style={s.countBadgeText}>{conversations.length}</Text>
@@ -470,13 +472,13 @@ export default function ChatView({ onBack, onViewProfile }: ChatViewProps) {
 
       {/* New Matches */}
       <View>
-        <Text style={s.sectionLabel}>NEW MATCHES</Text>
+        <Text style={s.sectionLabel}>{t('chat.list.newMatches', 'NEW MATCHES')}</Text>
         {isLoadingChats ? (
           <View style={{ flexDirection: 'row', gap: 12 }}>
             {[1, 2, 3].map(i => <View key={i} style={s.skelCircle} />)}
           </View>
         ) : newMatches.length === 0 ? (
-          <Text style={s.emptyMatchText}>No new matches. Keep swiping!</Text>
+          <Text style={s.emptyMatchText}>{t('chat.list.noNewMatches', 'No new matches. Keep swiping!')}</Text>
         ) : (
           <ScrollView horizontal showsHorizontalScrollIndicator={false}>
             {newMatches.map((profile) => (
@@ -490,7 +492,7 @@ export default function ChatView({ onBack, onViewProfile }: ChatViewProps) {
           </ScrollView>
         )}
       </View>
-      <Text style={[s.recentLabel, { marginTop: 16, marginBottom: 8 }]}>RECENT CHATS</Text>
+      <Text style={[s.recentLabel, { marginTop: 16, marginBottom: 8 }]}>{t('chat.list.recentChats', 'RECENT CHATS')}</Text>
     </View>
   );
 
@@ -513,8 +515,8 @@ export default function ChatView({ onBack, onViewProfile }: ChatViewProps) {
     return (
       <View style={s.emptyRecent}>
         <Ionicons name="chatbubble-outline" size={48} color={colors.onSurfaceVariant} />
-        <Text style={s.emptyRecentTitle}>No active chats</Text>
-        <Text style={s.emptyRecentSub}>Tap a new match above to start your companion journey.</Text>
+        <Text style={s.emptyRecentTitle}>{t('chat.list.emptyRecentTitle', 'No active chats')}</Text>
+        <Text style={s.emptyRecentSub}>{t('chat.list.emptyRecentSub', 'Tap a new match above to start your companion journey.')}</Text>
       </View>
     );
   };

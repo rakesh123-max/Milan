@@ -18,6 +18,7 @@ import { UserProfile } from '../types';
 import { useAppStore } from '../store';
 import { LinearGradient } from 'expo-linear-gradient';
 import { useTheme } from '../theme';
+import { useTranslation } from 'react-i18next';
 
 const SCREEN_WIDTH = Dimensions.get('window').width;
 const SWIPE_THRESHOLD = 120;
@@ -28,6 +29,8 @@ interface DiscoverViewProps {
   onLike: (profile: UserProfile, isSuperLike?: boolean) => Promise<boolean> | void;
   onDislike: (profile: UserProfile) => void;
   onSuperLike: (profile: UserProfile, message?: string) => Promise<boolean> | void;
+  showTutorial?: boolean;
+  onCompleteTutorial?: () => void;
 }
 
 export default function DiscoverView({
@@ -36,7 +39,10 @@ export default function DiscoverView({
   onLike,
   onDislike,
   onSuperLike,
+  showTutorial,
+  onCompleteTutorial,
 }: DiscoverViewProps) {
+  const { t } = useTranslation();
   const colors = useTheme();
   const s = React.useMemo(() => useStyles(colors), [colors]);
   const isLoadingProfiles = useAppStore((s: any) => s.isLoadingProfiles);
@@ -49,6 +55,7 @@ export default function DiscoverView({
   const clearSwipes = useAppStore((s: any) => s.clearSwipes);
   const rewindSwipe = useAppStore((s: any) => s.rewindSwipe);
   const activateBoost = useAppStore((s: any) => s.activateBoost);
+  const completeTutorial = useAppStore((s: any) => s.completeTutorial);
 
   useEffect(() => {
     fetchDiscoverProfiles();
@@ -58,6 +65,7 @@ export default function DiscoverView({
   const [showFilterModal, setShowFilterModal] = useState(false);
   const [currentPhotoIndex, setCurrentPhotoIndex] = useState(0);
   const [showKycLock, setShowKycLock] = useState(false);
+  const [tutorialStep, setTutorialStep] = useState(0);
   const [isSuperStarAnimating, setIsSuperStarAnimating] = useState(false);
   const [showSuperLikeMessageModal, setShowSuperLikeMessageModal] = useState(false);
   const [superLikeMessageText, setSuperLikeMessageText] = useState('');
@@ -88,18 +96,8 @@ export default function DiscoverView({
     likesRemaining = Math.max(0, 15 - likesToday).toString();
   }
 
-  const currentMonthDateStr = `${istDate.getUTCFullYear()}-${String(istDate.getUTCMonth() + 1).padStart(2, '0')}-01`;
-  const premiumPlan = currentUser?.premiumPlanType || 'free';
-  let maxMonthlyStars = 10;
-  if (premiumPlan.includes('plus')) maxMonthlyStars = 20;
-  if (premiumPlan.includes('premium') || premiumPlan.includes('annual')) maxMonthlyStars = 30;
-
   const starBalance = currentUser?.starBalance || 0;
-  const starsUsedMonth = (currentUser?.lastStarDate && currentUser.lastStarDate >= currentMonthDateStr) 
-    ? (currentUser?.starsUsedMonth || 0) : 0;
-  
-  const monthlyStarsRemaining = Math.max(0, maxMonthlyStars - starsUsedMonth);
-  const totalStarsAvailable = monthlyStarsRemaining + starBalance;
+  const totalStarsAvailable = starBalance;
   
   const starsRemaining = totalStarsAvailable > 99 ? '99+' : totalStarsAvailable.toString();
 
@@ -236,15 +234,9 @@ export default function DiscoverView({
     
     setShowSuperLikeMessageModal(false);
 
-    if (monthlyStarsRemaining > 0) {
-      useAppStore.setState((s: any) => ({
-        currentUser: { ...s.currentUser!, starsUsedMonth: starsUsedMonth + 1 }
-      }));
-    } else if (starBalance > 0) {
-      useAppStore.setState((s: any) => ({
-        currentUser: { ...s.currentUser!, starBalance: starBalance - 1 }
-      }));
-    }
+    useAppStore.setState((s: any) => ({
+      currentUser: { ...s.currentUser!, starBalance: Math.max(0, starBalance - 1) }
+    }));
 
     const profileToSuperLike = activeProfile;
     const message = superLikeMessageText.trim();
@@ -399,9 +391,9 @@ export default function DiscoverView({
           <View style={s.noProfileIcon}>
             <Ionicons name="search-outline" size={40} color={colors.primary} />
           </View>
-          <Text style={s.noProfileTitle}>No Profiles Found</Text>
+          <Text style={s.noProfileTitle}>{t('discover.noProfiles.title', 'No Profiles Found')}</Text>
           <Text style={s.noProfileSubtitle}>
-            We couldn't find any approved profiles matching your current filters.
+            {t('discover.noProfiles.subtitle', "We couldn't find any approved profiles matching your current filters.")}
           </Text>
           <TouchableOpacity
             onPress={async () => {
@@ -410,7 +402,7 @@ export default function DiscoverView({
             }}
             style={s.resetBtn}
           >
-            <Text style={s.resetBtnText}>Reset / Cycle Back</Text>
+            <Text style={s.resetBtnText}>{t('discover.noProfiles.resetBtn', 'Reset / Cycle Back')}</Text>
           </TouchableOpacity>
         </View>
       );
@@ -458,7 +450,7 @@ export default function DiscoverView({
           {profile.isBoosted && (
             <View style={s.boostBadge}>
               <Ionicons name="flash" size={14} color="#FFF" style={{ marginRight: 4 }} />
-              <Text style={s.boostBadgeText}>BOOSTED</Text>
+              <Text style={s.boostBadgeText}>{t('discover.badges.boosted', 'BOOSTED')}</Text>
             </View>
           )}
           {/* Stamp Overlays */}
@@ -505,7 +497,7 @@ export default function DiscoverView({
                 style={s.crushBanner}
               >
                 <Ionicons name="sparkles" size={16} color="#000" style={{ marginRight: 6 }} />
-                <Text style={s.crushBannerText}>Sent you a Priority Star!</Text>
+                <Text style={s.crushBannerText}>{t('discover.badges.crush', 'Sent you a Priority Star!')}</Text>
               </LinearGradient>
               
               {profile.superLikeMessage && (
@@ -592,17 +584,17 @@ export default function DiscoverView({
         <ScrollView horizontal showsHorizontalScrollIndicator={false}>
           <TouchableOpacity onPress={() => setShowFilterModal(true)} style={s.filterChip}>
             <Ionicons name="options" size={16} color={colors.white} />
-            <Text style={s.filterChipText}>Filters</Text>
+            <Text style={s.filterChipText}>{t('discover.filters.title', 'Filters')}</Text>
           </TouchableOpacity>
           <TouchableOpacity onPress={() => setShowFilterModal(true)} style={[s.filterChip, { borderWidth: 1, borderColor: 'rgba(255,126,95,0.2)' }]}>
-            <Text style={s.filterChipText}>Age: {discoverFilters.ageMin}-{discoverFilters.ageMax}</Text>
+            <Text style={s.filterChipText}>{t('discover.filters.age', 'Age')}: {discoverFilters.ageMin}-{discoverFilters.ageMax}</Text>
           </TouchableOpacity>
           <TouchableOpacity onPress={() => {
             setDiscoverFilters({ diet: discoverFilters.diet === 'Pure Vegetarian' ? 'All' : 'Pure Vegetarian' });
             setCurrentIndex(0);
           }} style={[s.filterChip, discoverFilters.diet === 'Pure Vegetarian' && s.filterChipActive]}>
             <Text style={[s.filterChipText, discoverFilters.diet === 'Pure Vegetarian' && { color: colors.primary }]}>
-              {discoverFilters.diet === 'Pure Vegetarian' ? 'Veg Only' : 'Any Diet'}
+              {discoverFilters.diet === 'Pure Vegetarian' ? t('discover.filters.vegOnly', 'Veg Only') : t('discover.filters.anyDiet', 'Any Diet')}
             </Text>
           </TouchableOpacity>
         </ScrollView>
@@ -706,13 +698,13 @@ export default function DiscoverView({
             <View style={s.modalIconCircle}>
               <Ionicons name="lock-closed" size={32} color={colors.error} />
             </View>
-            <Text style={s.modalTitle}>Verification Required</Text>
+            <Text style={s.modalTitle}>{t('discover.kycModal.title', 'Verification Required')}</Text>
             <Text style={s.modalSubtitle}>
-              Your profile is <Text style={{ fontWeight: '700', color: colors.white }}>{currentUser?.verificationStatus?.toUpperCase()}</Text>.
-              You cannot match until approved.
+              {t('discover.kycModal.subtitle1', 'Your profile is ')}<Text style={{ fontWeight: '700', color: colors.white }}>{String(t(`discover.kycModal.status.${currentUser?.verificationStatus}`, currentUser?.verificationStatus?.toUpperCase() || ''))}</Text>.
+              {t('discover.kycModal.subtitle2', ' You cannot match until approved.')}
             </Text>
             <TouchableOpacity onPress={() => setShowKycLock(false)} style={s.modalBtn}>
-              <Text style={s.modalBtnText}>Understood</Text>
+              <Text style={s.modalBtnText}>{t('common.understood', 'Understood')}</Text>
             </TouchableOpacity>
           </View>
         </View>
@@ -730,19 +722,19 @@ export default function DiscoverView({
             </View>
             
             <View style={{ marginBottom: 24 }}>
-              <Text style={s.filterLabel}>LOCATION (CITY)</Text>
+              <Text style={s.filterLabel}>{t('discover.filtersModal.location', 'LOCATION (CITY)')}</Text>
               {currentUser?.premiumPlanType && currentUser.premiumPlanType !== 'free' ? (
                 <TextInput
                   value={discoverFilters.city !== 'All' ? discoverFilters.city : ''}
                   onChangeText={(t) => setDiscoverFilters({ city: t || 'All' })}
-                  placeholder="e.g. Mumbai (leave empty for All)"
+                  placeholder={t('discover.filtersModal.locationPlaceholder', 'e.g. Mumbai (leave empty for All)')}
                   placeholderTextColor={colors.onSurfaceVariant}
                   style={s.input}
                 />
               ) : (
                 <TouchableOpacity style={s.lockedFilterBtn} onPress={() => { setShowFilterModal(false); setActiveView('premium'); }}>
                   <Ionicons name="lock-closed" size={18} color={colors.warning} style={{ marginRight: 8 }} />
-                  <Text style={s.lockedFilterText}>Unlock Location Filter (Premium)</Text>
+                  <Text style={s.lockedFilterText}>{t('discover.filtersModal.unlockLocation', 'Unlock Location Filter (Premium)')}</Text>
                 </TouchableOpacity>
               )}
             </View>
@@ -782,7 +774,7 @@ export default function DiscoverView({
                 onPress={() => setDiscoverFilters({ ageMin: 18, ageMax: 80, city: 'All', diet: 'All', subCommunity: 'All' })}
                 style={s.filterResetBtn}
               >
-                <Text style={s.filterResetBtnText}>Reset</Text>
+                <Text style={s.filterResetBtnText}>{t('common.reset', 'Reset')}</Text>
               </TouchableOpacity>
               <TouchableOpacity 
                 onPress={() => {
@@ -791,7 +783,7 @@ export default function DiscoverView({
                 }}
                 style={s.filterApplyBtn}
               >
-                <Text style={s.filterApplyBtnText}>Apply Filters</Text>
+                <Text style={s.filterApplyBtnText}>{t('discover.filtersModal.applyBtn', 'Apply Filters')}</Text>
               </TouchableOpacity>
             </View>
           </View>
@@ -804,10 +796,10 @@ export default function DiscoverView({
           <BlurView intensity={30} tint="dark" style={StyleSheet.absoluteFillObject} />
           <View style={s.modalContentMessage}>
             <View style={s.modalHeaderMessage}>
-              <Text style={s.modalTitleMessage}>Send Priority Interest?</Text>
+              <Text style={s.modalTitleMessage}>{t('discover.superLikeModal.title', 'Send Priority Interest?')}</Text>
             </View>
             <Text style={{ color: colors.onSurfaceVariant, marginBottom: 16 }}>
-              This will use 1 Star. You can optionally attach a message to stand out:
+              {t('discover.superLikeModal.subtitle', 'This will use 1 Star. You can optionally attach a message to stand out:')}
             </Text>
             
             <TextInput
@@ -822,7 +814,7 @@ export default function DiscoverView({
                 minHeight: 100,
                 textAlignVertical: 'top'
               }}
-              placeholder="E.g., I saw you also love mountain biking, we should go sometime!"
+              placeholder={t('discover.superLikeModal.placeholder', 'E.g., I saw you also love mountain biking, we should go sometime!')}
               placeholderTextColor={colors.onSurfaceVariant}
               multiline
               maxLength={140}
@@ -847,7 +839,7 @@ export default function DiscoverView({
                 }}
               >
                 <Text style={{ color: colors.white, fontWeight: 'bold', fontSize: 16 }}>
-                  Cancel
+                  {t('common.cancel', 'Cancel')}
                 </Text>
               </TouchableOpacity>
               
@@ -866,7 +858,7 @@ export default function DiscoverView({
                 }}
               >
                 <Text style={{ color: '#000', fontWeight: 'bold', fontSize: 16 }}>
-                  Send Star
+                  {t('discover.superLikeModal.sendBtn', 'Send Star')}
                 </Text>
               </TouchableOpacity>
             </View>
@@ -890,6 +882,62 @@ export default function DiscoverView({
           </Animated.View>
         </Animated.View>
       )}
+
+      {/* Coach Marks Overlay Tutorial */}
+      {(!currentUser?.hasSeenTutorial) && (
+        <View style={{ position: 'absolute', top: 0, left: 0, right: 0, bottom: 0, zIndex: 9999, elevation: 9999, backgroundColor: 'rgba(0,0,0,0.65)' }}>
+          <View style={{ flex: 1, justifyContent: 'center', alignItems: 'center', padding: 24 }}>
+            {/* Text container positioned above the bottom bar */}
+            <View style={{ position: 'absolute', bottom: 120, alignItems: 'center', width: '100%' }}>
+              <View style={s.coachBubble}>
+                {tutorialStep === 0 && <Text style={s.coachText}>{t('tutorial.coach.rewind', 'Accidentally passed on someone? Use Rewind to bring their profile back. (Premium feature)')}</Text>}
+                {tutorialStep === 1 && <Text style={s.coachText}>{t('tutorial.coach.reject', 'Swipe Left or tap this button to politely pass on a profile.')}</Text>}
+                {tutorialStep === 2 && <Text style={s.coachText}>{t('tutorial.coach.star', 'Tap the Star to send a Priority Interest. You get 5 free stars when you first join!')}</Text>}
+                {tutorialStep === 3 && <Text style={s.coachText}>{t('tutorial.coach.like', 'Swipe Right or tap the Heart to Like. Free users get 15 likes per day!')}</Text>}
+                {tutorialStep === 4 && <Text style={s.coachText}>{t('tutorial.coach.boost', 'Activate a Boost to become the top profile in your area for 30 minutes. (Premium feature)')}</Text>}
+                {tutorialStep === 5 && <Text style={s.coachText}>{t('tutorial.coach.match', "When you both Like each other, it is a Match! Chat will unlock automatically.")}</Text>}
+                
+                <TouchableOpacity 
+                  onPress={() => {
+                    if (tutorialStep < 5) setTutorialStep(prev => prev + 1);
+                    else completeTutorial();
+                  }}
+                  style={s.coachNextBtn}
+                >
+                  <Text style={s.coachNextText}>{tutorialStep < 5 ? t('common.next', 'NEXT') : t('common.finish', 'FINISH')}</Text>
+                </TouchableOpacity>
+
+                {/* Triangle pointing down */}
+                {tutorialStep < 5 && (
+                  <View style={s.coachArrow} />
+                )}
+              </View>
+            </View>
+          </View>
+
+          {/* Duplicate the action bar but only show the highlighted button */}
+          {tutorialStep < 5 && (
+            <View style={[s.actionBar, { zIndex: 10001 }]} pointerEvents="box-none">
+              <View style={[s.actionBtnSmall, tutorialStep === 0 ? s.coachHighlight : { opacity: 0 }]} pointerEvents="none">
+                <Ionicons name="refresh" size={28} color={colors.tertiary} />
+              </View>
+              <View style={[s.actionBtnLarge, tutorialStep === 1 ? s.coachHighlight : { opacity: 0 }]} pointerEvents="none">
+                <Ionicons name="close" size={32} color={colors.error} />
+              </View>
+              <View style={[s.actionBtnSmall, tutorialStep === 2 ? s.coachHighlight : { opacity: 0 }]} pointerEvents="none">
+                <Ionicons name="star" size={28} color={colors.warning} />
+              </View>
+              <View style={[s.actionBtnLarge, tutorialStep === 3 ? s.coachHighlight : { opacity: 0 }]} pointerEvents="none">
+                <Ionicons name="heart" size={32} color={colors.primary} />
+              </View>
+              <View style={[s.actionBtnSmall, tutorialStep === 4 ? s.coachHighlight : { opacity: 0 }]} pointerEvents="none">
+                <Ionicons name="flash" size={28} color="#A855F7" />
+              </View>
+            </View>
+          )}
+        </View>
+      )}
+
     </View>
   );
 }
@@ -972,5 +1020,11 @@ const useStyles = (colors: any) => StyleSheet.create({
   modalOverlayMessage: { ...StyleSheet.absoluteFillObject, justifyContent: 'center', alignItems: 'center', padding: 20 },
   modalContentMessage: { backgroundColor: '#1E1E1E', borderRadius: 24, padding: 24, width: '100%', maxWidth: 400, borderWidth: 1, borderColor: 'rgba(255, 215, 0, 0.2)', shadowColor: '#000', shadowOffset: { width: 0, height: 10 }, shadowOpacity: 0.5, shadowRadius: 20, elevation: 10 },
   modalHeaderMessage: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', marginBottom: 16 },
-  modalTitleMessage: { fontSize: 20, fontWeight: 'bold', color: '#FFD700' }
+  modalTitleMessage: { fontSize: 20, fontWeight: 'bold', color: '#FFD700' },
+  coachBubble: { backgroundColor: colors.surfaceContainerHigh, padding: 24, borderRadius: 24, borderWidth: 2, borderColor: colors.primary, alignItems: 'center', width: '90%', maxWidth: 340, shadowColor: colors.primary, shadowOffset: { width: 0, height: 8 }, shadowOpacity: 0.4, shadowRadius: 16, elevation: 10, position: 'relative' },
+  coachText: { color: colors.onSurface, fontSize: 16, fontWeight: '800', textAlign: 'center', marginBottom: 24, lineHeight: 24 },
+  coachNextBtn: { backgroundColor: colors.primary, paddingHorizontal: 40, paddingVertical: 14, borderRadius: 9999, shadowColor: '#000', shadowOffset: { width: 0, height: 4 }, shadowOpacity: 0.2, shadowRadius: 8, elevation: 4 },
+  coachNextText: { color: colors.white, fontWeight: '900', fontSize: 14, letterSpacing: 1 },
+  coachHighlight: { borderColor: colors.white, borderWidth: 4, backgroundColor: colors.surface, shadowColor: '#FFF', shadowOpacity: 1, shadowRadius: 20, shadowOffset: { width: 0, height: 0 }, elevation: 20 },
+  coachArrow: { position: 'absolute', bottom: -12, borderLeftWidth: 12, borderRightWidth: 12, borderTopWidth: 12, borderLeftColor: 'transparent', borderRightColor: 'transparent', borderTopColor: colors.primary, alignSelf: 'center' }
 });

@@ -9,6 +9,7 @@ import { supabase } from '../supabase';
 import { useTheme } from '../theme';
 import { useAppStore } from '../store';
 import { trackRegistrationStarted, trackRegistrationCompleted, trackVerificationSubmitted } from '../analytics';
+import { useTranslation } from 'react-i18next';
 
 interface OnboardingFlowProps {
   state: OnboardingState;
@@ -19,13 +20,7 @@ interface OnboardingFlowProps {
 
 const TOTAL_STEPS = 5;
 
-const STEP_META = [
-  { icon: 'person', title: 'Basic Information', subtitle: 'Consent, Identity & Interests' },
-  { icon: 'briefcase', title: 'Personal Details', subtitle: 'Career, Location & Lifestyle' },
-  { icon: 'people', title: 'Community', subtitle: 'Heritage & Roots' },
-  { icon: 'images', title: 'Photos', subtitle: 'Show your best self' },
-  { icon: 'shield-checkmark', title: 'Verification', subtitle: 'Identity check & Submit' },
-];
+// Will translate STEP_META inside the component
 
 const INTEREST_OPTIONS = [
   'Yoga', 'Meditation', 'Cricket', 'Cooking', 'Travel', 'Reading',
@@ -44,6 +39,7 @@ const MARRIAGE_OPTIONS = [
 ];
 
 export default function OnboardingFlow({ state, onChange, onBack, onComplete }: OnboardingFlowProps) {
+  const { t } = useTranslation();
   const colors = useTheme();
   const s = React.useMemo(() => useStyles(colors), [colors]);
   const [step, setStep] = useState(state.currentStep || 1);
@@ -51,6 +47,14 @@ export default function OnboardingFlow({ state, onChange, onBack, onComplete }: 
   
   const [uploading, setUploading] = useState(false);
   const [uploadStatus, setUploadStatus] = useState('');
+
+  const STEP_META = [
+    { icon: 'person', title: t('onboarding.steps.step1.title', 'Basic Information'), subtitle: t('onboarding.steps.step1.subtitle', 'Consent, Identity & Interests') },
+    { icon: 'briefcase', title: t('onboarding.steps.step2.title', 'Personal Details'), subtitle: t('onboarding.steps.step2.subtitle', 'Career, Location & Lifestyle') },
+    { icon: 'people', title: t('onboarding.steps.step3.title', 'Community'), subtitle: t('onboarding.steps.step3.subtitle', 'Heritage & Roots') },
+    { icon: 'images', title: t('onboarding.steps.step4.title', 'Photos'), subtitle: t('onboarding.steps.step4.subtitle', 'Show your best self') },
+    { icon: 'shield-checkmark', title: t('onboarding.steps.step5.title', 'Verification'), subtitle: t('onboarding.steps.step5.subtitle', 'Identity check & Submit') },
+  ];
 
   React.useEffect(() => {
     trackRegistrationStarted();
@@ -61,30 +65,30 @@ export default function OnboardingFlow({ state, onChange, onBack, onComplete }: 
   const validateStep = (): boolean => {
     switch (step) {
       case 1:
-        if (!state.privacyAccepted || !state.termsAccepted || !state.verificationAcknowledged) { triggerError('Please accept all legal agreements.'); return false; }
-        if (!state.fullName?.trim()) { triggerError('Please enter your full name.'); return false; }
-        if (!state.age || state.age < 18 || state.age > 80) { triggerError('Please enter a valid age (18-80).'); return false; }
-        if (!state.gender) { triggerError('Please select a gender.'); return false; }
-        if (!state.about?.trim()) { triggerError('Please write something about yourself.'); return false; }
-        if (!state.interests || state.interests.length < 3) { triggerError('Please select at least 3 interests.'); return false; }
+        if (!state.privacyAccepted || !state.termsAccepted || !state.verificationAcknowledged) { triggerError(t('onboarding.errors.agreements', 'Please accept all legal agreements.')); return false; }
+        if (!state.fullName?.trim()) { triggerError(t('onboarding.errors.fullName', 'Please enter your full name.')); return false; }
+        if (!state.age || state.age < 18 || state.age > 80) { triggerError(t('onboarding.errors.age', 'Please enter a valid age (18-80).')); return false; }
+        if (!state.gender) { triggerError(t('onboarding.errors.gender', 'Please select a gender.')); return false; }
+        if (!state.about?.trim()) { triggerError(t('onboarding.errors.about', 'Please write something about yourself.')); return false; }
+        if (!state.interests || state.interests.length < 3) { triggerError(t('onboarding.errors.interests', 'Please select at least 3 interests.')); return false; }
         break;
       case 2:
-        if (!state.city?.trim()) { triggerError('Please enter your city.'); return false; }
-        if (!state.education?.trim()) { triggerError('Please enter your education.'); return false; }
-        if (!state.occupation?.trim()) { triggerError('Please enter your occupation.'); return false; }
+        if (!state.city?.trim()) { triggerError(t('onboarding.errors.city', 'Please enter your city.')); return false; }
+        if (!state.education?.trim()) { triggerError(t('onboarding.errors.education', 'Please enter your education.')); return false; }
+        if (!state.occupation?.trim()) { triggerError(t('onboarding.errors.occupation', 'Please enter your occupation.')); return false; }
         break;
       case 3:
-        if (!state.fathersName?.trim()) { triggerError("Please enter your father's name."); return false; }
-        if (!state.gothra?.trim()) { triggerError('Please enter your Gothra.'); return false; }
-        if (!state.subCommunity) { triggerError('Please select a sub-community.'); return false; }
-        if (!state.nativePlace?.trim()) { triggerError('Please enter your native place.'); return false; }
+        if (!state.fathersName?.trim()) { triggerError(t('onboarding.errors.fatherName', "Please enter your father's name.")); return false; }
+        if (!state.gothra?.trim()) { triggerError(t('onboarding.errors.gothra', 'Please enter your Gothra.')); return false; }
+        if (!state.subCommunity) { triggerError(t('onboarding.errors.subCommunity', 'Please select a sub-community.')); return false; }
+        if (!state.nativePlace?.trim()) { triggerError(t('onboarding.errors.nativePlace', 'Please enter your native place.')); return false; }
         break;
       case 4:
-        if (!state.photos || state.photos.length === 0) { triggerError('Please upload at least one photo.'); return false; }
+        if (!state.photos || state.photos.length === 0) { triggerError(t('onboarding.errors.photos', 'Please upload at least one photo.')); return false; }
         break;
       case 5:
-        if (!state.idFrontSelected || !state.idBackSelected) { triggerError('Please upload both sides of your ID.'); return false; }
-        if (!state.selfieTaken) { triggerError('Please take a selfie for verification.'); return false; }
+        if (!state.idFrontSelected || !state.idBackSelected) { triggerError(t('onboarding.errors.idProof', 'Please upload both sides of your ID.')); return false; }
+        if (!state.selfieTaken) { triggerError(t('onboarding.errors.selfie', 'Please take a selfie for verification.')); return false; }
         break;
     }
     setError('');
@@ -211,7 +215,7 @@ export default function OnboardingFlow({ state, onChange, onBack, onComplete }: 
     return (
       <View style={s.uploadingContainer}>
         <ActivityIndicator size="large" color={colors.primary} />
-        <Text style={s.uploadingTitle}>Setting Up Your Profile</Text>
+        <Text style={s.uploadingTitle}>{t('onboarding.uploadingTitle', 'Setting Up Your Profile')}</Text>
         <Text style={s.uploadingStatus}>{uploadStatus}</Text>
       </View>
     );
@@ -224,7 +228,7 @@ export default function OnboardingFlow({ state, onChange, onBack, onComplete }: 
           <View style={s.headerTop}>
             <TouchableOpacity onPress={goBackStep} style={s.backBtn}>
               <Ionicons name="arrow-back" size={20} color={colors.onSurfaceVariant} />
-              <Text style={s.backText}>{step === 1 ? 'Exit' : 'Back'}</Text>
+              <Text style={s.backText}>{step === 1 ? t('common.exit', 'Exit') : t('common.back', 'Back')}</Text>
             </TouchableOpacity>
             <Text style={s.progressText}>{step} / {TOTAL_STEPS}</Text>
           </View>
@@ -251,9 +255,9 @@ export default function OnboardingFlow({ state, onChange, onBack, onComplete }: 
         <View style={s.footer}>
           <TouchableOpacity onPress={goNext} style={s.primaryBtn}>
             {step === TOTAL_STEPS ? (
-              <><Ionicons name="shield-checkmark" size={20} color={colors.white} style={{ marginRight: 8 }} /><Text style={s.primaryBtnText}>Submit for Verification</Text></>
+              <><Ionicons name="shield-checkmark" size={20} color={colors.white} style={{ marginRight: 8 }} /><Text style={s.primaryBtnText}>{t('onboarding.submitBtn', 'Submit for Verification')}</Text></>
             ) : (
-              <><Text style={s.primaryBtnText}>Continue</Text><Ionicons name="arrow-forward" size={20} color={colors.white} /></>
+              <><Text style={s.primaryBtnText}>{t('common.continue', 'Continue')}</Text><Ionicons name="arrow-forward" size={20} color={colors.white} /></>
             )}
           </TouchableOpacity>
         </View>

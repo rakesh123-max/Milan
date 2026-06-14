@@ -1,0 +1,345 @@
+{
+  "schemaVersion": 2,
+  "appName": "Milan",
+  "themeId": "warm-editorial",
+  "connectedCanvas": true,
+  "locales": [
+    "en"
+  ],
+  "locale": "en",
+  "device": "android",
+  "orientation": "portrait",
+  "appIcon": "",
+  "slidesByDevice": {
+    "iphone": [
+      {
+        "id": "s_mqaevo26_0",
+        "layout": "hero",
+        "label": {
+          "en": "MEET YOUR APP"
+        },
+        "headline": {
+          "en": "Sell one\nidea per slide."
+        },
+        "screenshot": ""
+      },
+      {
+        "id": "s_mqaevo26_1",
+        "layout": "device-bottom",
+        "label": {
+          "en": "FEATURE 01"
+        },
+        "headline": {
+          "en": "Your headline\nlives here."
+        },
+        "screenshot": ""
+      },
+      {
+        "id": "s_mqaevo26_2",
+        "layout": "two-devices",
+        "label": {
+          "en": "FEATURE 02"
+        },
+        "headline": {
+          "en": "Show two\nscreens at once."
+        },
+        "screenshot": "",
+        "screenshotSecondary": ""
+      },
+      {
+        "id": "s_mqaevo26_3",
+        "layout": "device-top",
+        "label": {
+          "en": "FEATURE 03"
+        },
+        "headline": {
+          "en": "Flip the contrast\nfor visual rhythm."
+        },
+        "screenshot": "",
+        "inverted": true
+      },
+      {
+        "id": "s_mqaevo26_4",
+        "layout": "no-device",
+        "label": {
+          "en": "MORE"
+        },
+        "headline": {
+          "en": "And so\nmuch more."
+        },
+        "screenshot": ""
+      }
+    ],
+    "android": [
+      {
+        "id": "slide-1",
+        "layout": "device-top",
+        "label": {
+          "en": "Milan - MARWADI DATING"
+        },
+        "headline": {
+          "en": "Find your perfect match in your community."
+        },
+        "screenshot": "/screenshots/android/phone/en/WhatsApp Image 2026-06-12 at 8.14.30 AM.jpeg",
+        "transforms": {
+          "caption": {
+            "x": 107.76872450800849,
+            "y": 1509.469275501593,
+            "width": 832,
+            "height": 441,
+            "rotation": 0,
+            "zIndex": 4
+          },
+          "device": {
+            "x": 193.5569429910003,
+            "y": 18.949720670391095,
+            "width": 678.5844380403457,
+            "height": 1470.266282420749,
+            "rotation": 0,
+            "zIndex": 3
+          }
+        }
+      },
+      {
+        "id": "slide-2",
+        "layout": "device-bottom",
+        "label": {
+          "en": "KYC VERIFIED PROFILES"
+        },
+        "headline": {
+          "en": "Connect with genuine, verified profiles."
+        },
+        "screenshot": "/screenshots/android/phone/en/WhatsApp Image 2026-06-12 at 9.02.45 AM.jpeg",
+        "transforms": {
+          "caption": {
+            "x": 86.40000000000009,
+            "y": 17.73407821229042,
+            "width": 907.1999999999999,
+            "height": 537.6,
+            "rotation": 0,
+            "zIndex": 4
+          },
+          "device": {
+            "x": 3429.311132935136,
+            "y": 425.63539355690455,
+            "width": 678.5844380403457,
+            "height": 1470.266282420749,
+            "rotation": 0,
+            "zIndex": 3
+          }
+        }
+      },
+      {
+        "id": "slide-3",
+        "layout": "device-top",
+        "label": {
+          "en": "Connect With More"
+        },
+        "headline": {
+          "en": "Find meaningful connections across different cities."
+        },
+        "screenshot": "/screenshots/android/phone/en/Gemini_Generated_Image_a0lv6qa0lv6qa0lv.png",
+        "transforms": {
+          "caption": {
+            "x": 75.67374301676,
+            "y": 1451.7988826815658,
+            "width": 907.2,
+            "height": 537.6,
+            "rotation": 0,
+            "zIndex": 4
+          },
+          "device": {
+            "x": -861.1916603609554,
+            "y": 412.2458100558661,
+            "width": 678.584,
+            "height": 1470.27,
+            "rotation": 0,
+            "zIndex": 3
+          }
+        }
+      },
+      {
+        "id": "slide-4",
+        "layout": "two-devices",
+        "label": {
+          "en": "SECURE CHAT"
+        },
+        "headline": {
+          "en": "Chat safely with people who share your values."
+        },
+        "screenshot": "/screenshots/android/phone/en/Gemini_Generated_Image_k3z26pk3z26pk3z2.png",
+        "transforms": {
+          "deviceSecondary": {
+            "x": 235.53519553072238,
+            "y": 421.6666784731056,
+            "width": 678.5844380403457,
+            "height": 1470.266282420749,
+            "rotation": 5,
+            "zIndex": 2
+          },
+          "device": {
+            "x": 480.772248084234,
+            "y": 1912,
+            "width": 10,
+            "height": 22,
+            "rotation": 0,
+            "zIndex": 1
+          },
+          "caption": {
+            "x": 122.1541899441304,
+            "y": 35.611173184357554,
+            "width": 907.1999999999999,
+            "height": 537.6,
+            "rotation": 0,
+            "zIndex": 3
+          }
+        },
+        "textElements": []
+      },
+      {
+        "id": "slide-5",
+        "layout": "device-bottom",
+        "label": {
+          "en": "PREFERENCES"
+        },
+        "headline": {
+          "en": "Find Quality\nMatches\n"
+        },
+        "screenshot": "/screenshots/android/phone/en/Gemini_Generated_Image_xl1pklxl1pklxl1p.png",
+        "transforms": {
+          "caption": {
+            "x": 64.94748603352127,
+            "y": 39.18659217877085,
+            "width": 907.1999999999999,
+            "height": 537.6,
+            "rotation": 0,
+            "zIndex": 4
+          },
+          "device": {
+            "x": -1944.543635102625,
+            "y": 35.91472400864209,
+            "width": 632,
+            "height": 1370,
+            "rotation": 0,
+            "zIndex": 3
+          }
+        },
+        "textElements": [
+          {
+            "id": "s_mqaf5871_i",
+            "text": {
+              "en": "Curate profiles, better fit"
+            },
+            "transform": {
+              "x": 176.5229050279322,
+              "y": 237.90837988826794,
+              "width": 691.2,
+              "height": 230.4,
+              "rotation": 0,
+              "zIndex": 6
+            },
+            "fontSize": 50,
+            "fontWeight": 800,
+            "align": "center",
+            "color": "#d4357a"
+          }
+        ]
+      }
+    ],
+    "ipad": [
+      {
+        "id": "s_mqaevo26_a",
+        "layout": "hero",
+        "label": {
+          "en": "MEET YOUR APP"
+        },
+        "headline": {
+          "en": "Made for\nthe big screen."
+        },
+        "screenshot": ""
+      },
+      {
+        "id": "s_mqaevo26_b",
+        "layout": "device-bottom",
+        "label": {
+          "en": "FEATURE 01"
+        },
+        "headline": {
+          "en": "Built for\nfocus."
+        },
+        "screenshot": ""
+      },
+      {
+        "id": "s_mqaevo26_c",
+        "layout": "device-top",
+        "label": {
+          "en": "FEATURE 02"
+        },
+        "headline": {
+          "en": "Always within reach."
+        },
+        "screenshot": "",
+        "inverted": true
+      }
+    ],
+    "android-7": [
+      {
+        "id": "s_mqaevo26_d",
+        "layout": "hero",
+        "label": {
+          "en": "MEET YOUR APP"
+        },
+        "headline": {
+          "en": "Pocket-sized\npower."
+        },
+        "screenshot": ""
+      },
+      {
+        "id": "s_mqaevo26_e",
+        "layout": "split-landscape",
+        "label": {
+          "en": "FEATURE 01"
+        },
+        "headline": {
+          "en": "Wide canvas,\nbigger ideas."
+        },
+        "screenshot": ""
+      }
+    ],
+    "android-10": [
+      {
+        "id": "s_mqaevo26_f",
+        "layout": "hero",
+        "label": {
+          "en": "MEET YOUR APP"
+        },
+        "headline": {
+          "en": "Made for\nthe big screen."
+        },
+        "screenshot": ""
+      },
+      {
+        "id": "s_mqaevo26_g",
+        "layout": "split-landscape",
+        "label": {
+          "en": "FEATURE 01"
+        },
+        "headline": {
+          "en": "Wide canvas,\nbigger ideas."
+        },
+        "screenshot": ""
+      }
+    ],
+    "feature-graphic": [
+      {
+        "id": "s_mqaevo26_h",
+        "layout": "feature-graphic",
+        "label": {},
+        "headline": {
+          "en": "Your tagline goes here."
+        },
+        "screenshot": ""
+      }
+    ]
+  }
+}

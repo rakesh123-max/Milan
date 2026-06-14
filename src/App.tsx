@@ -1,3 +1,4 @@
+import './i18n';
 import { useState, useEffect, useRef } from 'react';
 import { motion, AnimatePresence } from 'motion/react';
 import { useAppStore } from './store';
@@ -18,6 +19,7 @@ import SettingsView from './components/SettingsView';
 import MatchFoundModal from './components/MatchFoundModal';
 import CheckoutView from './components/CheckoutView';
 import { StarStoreView } from './components/StarStoreView';
+import TutorialView from './components/TutorialView';
 
 export default function App() {
   const activeView = useAppStore((s: any) => s.activeView);
@@ -43,6 +45,7 @@ export default function App() {
   const setMatchModalUser = useAppStore((s: any) => s.setMatchModalUser);
   const activeChatProfile = useAppStore((s: any) => s.activeChatProfile);
   const setActiveChatProfile = useAppStore((s: any) => s.setActiveChatProfile);
+  const completeTutorial = useAppStore((s: any) => s.completeTutorial);
 
   const [selectedProfile, setSelectedProfile] = useState<UserProfile | null>(null);
   const [profileSourceView, setProfileSourceView] = useState<'discover' | 'chat'>('discover');
@@ -122,6 +125,8 @@ export default function App() {
               onLike={(p, isSuper) => { likeProfile(p, isSuper); }}
               onDislike={(p) => { dislikeProfile(p); }}
               onSuperLike={(p, msg) => { superLikeProfile(p); }}
+              showTutorial={!currentUser?.hasSeenTutorial}
+              onCompleteTutorial={() => completeTutorial()}
             />
           </div>
         );
@@ -217,7 +222,7 @@ export default function App() {
       {showTabBar && activeView !== 'profileDetail' && activeView !== 'myProfile' && (
         <header style={safeAreaStyle} className={`shrink-0 w-full z-40 bg-surface/80 backdrop-blur-xl border-b border-white/5 flex items-center justify-between px-4 py-3 ${ptSafeClass}`}>
           <div className="flex items-center gap-2">
-            <img src="/assets/Milan app logo.png" alt="Milan Logo" className="w-8 h-8 object-contain drop-shadow-sm" />
+            <img src="/assets/icon.png" alt="Milan Logo" className="w-8 h-8 object-contain drop-shadow-sm" />
             <span className="text-2xl font-black bg-gradient-to-r from-primary to-[#feb47b] text-transparent bg-clip-text tracking-tighter" style={{ fontFamily: '"Playfair Display", "Georgia", serif', fontStyle: 'italic', paddingRight: '2px' }}>Milan</span>
           </div>
           <div className="flex gap-3 items-center">

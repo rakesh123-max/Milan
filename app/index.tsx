@@ -220,7 +220,7 @@ export default function App() {
       {showTabBar && activeView !== 'profileDetail' && activeView !== 'myProfile' && (
         <View style={s.header}>
           <View style={s.headerLeft}>
-            <Image source={require('./assets/Milan app logo.png')} style={{ width: 34, height: 34 }} resizeMode="contain" />
+            <Image source={require('./assets/icon.png')} style={{ width: 34, height: 34 }} resizeMode="contain" />
             <View style={{ flexDirection: 'row', alignItems: 'flex-end', marginLeft: 8 }}>
               <Text style={{ fontSize: 28, fontWeight: '900', color: colors.primary, fontFamily: Platform.OS === 'ios' ? 'Didot' : 'serif', letterSpacing: 1, textShadowColor: 'rgba(255, 126, 95, 0.4)', textShadowOffset: { width: 0, height: 2 }, textShadowRadius: 4 }}>M</Text>
               <Text style={{ fontSize: 20, fontWeight: '700', color: colors.white, fontFamily: Platform.OS === 'ios' ? 'Didot' : 'serif', letterSpacing: 2, marginBottom: 2 }}>ILAN</Text>
