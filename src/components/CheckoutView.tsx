@@ -25,27 +25,15 @@ export default function CheckoutView() {
 
   const { checkoutItem, setCheckoutItem, setActiveView, triggerToast } = store;
 
-  const [couponCode, setCouponCode] = useState('');
-  const [appliedCoupon, setAppliedCoupon] = useState<string | null>(null);
-  const [discountAmount, setDiscountAmount] = useState(0);
   const [errorMessage, setErrorMessage] = useState<string | null>(null);
   const [isLoading, setIsLoading] = useState(false);
   const [isAborted, setIsAborted] = useState(false);
 
-  // Parse base price
-  const basePrice = useMemo(() => {
-    if (!checkoutItem) return 0;
-    // Extract numbers from price text like "₹249", "₹1,999"
-    const cleaned = checkoutItem.priceText.replace(/[^0-9]/g, '');
-    return parseInt(cleaned, 10) || 0;
-  }, [checkoutItem]);
-
-  // Available discount options
-  const coupons = [
-    { code: 'WELCOME20', description: '20% off first purchase' },
-    { code: 'Milan50', description: '50% off subscriptions' },
-    { code: 'ROYAL100', description: 'Flat ₹100 off' },
-  ];
+  // Parse prices from checkoutItem passed from PremiumView
+  const basePrice = checkoutItem?.basePrice || 0;
+  const discountPercent = checkoutItem?.discountPercent || 0;
+  const discountAmount = Math.round(basePrice * (discountPercent / 100));
+  const finalPrice = basePrice - discountAmount;
 
   useEffect(() => {
     if (Platform.OS === 'web') {
@@ -162,7 +150,6 @@ export default function CheckoutView() {
       const { data, error } = await supabase.functions.invoke('create-payment-link', {
         body: {
           plan_type: checkoutItem.planType,
-          coupon_code: appliedCoupon || undefined,
           redirect_url: redirectUrl
         },
         headers: {
@@ -230,29 +217,6 @@ export default function CheckoutView() {
     }
   };
 
-  const handleApplyCoupon = (code: string) => {
-    if (code === 'WELCOME20') {
-      setDiscountAmount(Math.round(basePrice * 0.2));
-      setAppliedCoupon(code);
-    } else if (code === 'Milan50') {
-      setDiscountAmount(Math.round(basePrice * 0.5));
-      setAppliedCoupon(code);
-    } else if (code === 'ROYAL100') {
-      setDiscountAmount(100);
-      setAppliedCoupon(code);
-    } else {
-      triggerToast('Invalid coupon code');
-    }
-  };
-
-  const handleRemoveCoupon = () => {
-    setAppliedCoupon(null);
-    setDiscountAmount(0);
-    setCouponCode('');
-  };
-
-  const finalPrice = basePrice - discountAmount;
-
   if (!checkoutItem) {
     return (
       <View style={s.centerContainer}>
@@ -300,54 +264,6 @@ export default function CheckoutView() {
         <Text style={s.itemPrice}>{checkoutItem.priceText}</Text>
       </View>
 
-      {/* Coupon Field */}
-      <View style={s.section}>
-        <Text style={s.sectionTitle}>Apply Promocode</Text>
-        <View style={s.couponRow}>
-          <TextInput
-            style={s.input}
-            placeholder="Enter coupon code"
-            placeholderTextColor={colors.onSurfaceVariant}
-            value={couponCode}
-            onChangeText={(txt) => setCouponCode(txt.toUpperCase())}
-            autoCapitalize="characters"
-            editable={!appliedCoupon}
-          />
-          {appliedCoupon ? (
-            <TouchableOpacity style={s.removeBtn} onPress={handleRemoveCoupon}>
-              <Text style={s.removeText}>Remove</Text>
-            </TouchableOpacity>
-          ) : (
-            <TouchableOpacity
-              style={[s.applyBtn, !couponCode && { opacity: 0.5 }]}
-              onPress={() => handleApplyCoupon(couponCode)}
-              disabled={!couponCode}
-            >
-              <Text style={s.applyText}>Apply</Text>
-            </TouchableOpacity>
-          )}
-        </View>
-
-        {/* Suggested coupons list */}
-        {!appliedCoupon && (
-          <View style={s.couponSuggestions}>
-            {coupons.map((c) => (
-              <TouchableOpacity
-                key={c.code}
-                style={s.couponTag}
-                onPress={() => {
-                  setCouponCode(c.code);
-                  handleApplyCoupon(c.code);
-                }}
-              >
-                <Text style={s.couponTagText}>{c.code}</Text>
-                <Text style={s.couponTagDesc}>{c.description}</Text>
-              </TouchableOpacity>
-            ))}
-          </View>
-        )}
-      </View>
-
       {/* Order Summary & Pricing Math */}
       <View style={s.summaryCard}>
         <Text style={s.sectionTitle}>Order Summary</Text>
@@ -359,7 +275,7 @@ export default function CheckoutView() {
 
         {discountAmount > 0 && (
           <View style={s.summaryRow}>
-            <Text style={[s.summaryLabel, { color: colors.primary }]}>Discount ({appliedCoupon})</Text>
+            <Text style={[s.summaryLabel, { color: colors.primary }]}>Discount ({discountPercent}%)</Text>
             <Text style={[s.summaryValue, { color: colors.primary }]}>-₹{discountAmount}</Text>
           </View>
         )}
@@ -421,16 +337,6 @@ const useStyles = (colors: any) => StyleSheet.create({
   itemPrice: { fontSize: 28, fontWeight: '900', color: colors.white },
   section: { marginBottom: 24 },
   sectionTitle: { fontSize: 14, fontWeight: '800', color: colors.white, letterSpacing: 1, marginBottom: 12, textTransform: 'uppercase' },
-  couponRow: { flexDirection: 'row', gap: 12, marginBottom: 16 },
-  input: { flex: 1, height: 52, backgroundColor: colors.surfaceContainer, borderWidth: 1, borderColor: colors.border, borderRadius: 12, paddingHorizontal: 16, color: colors.white, fontSize: 15, fontWeight: '600' },
-  applyBtn: { paddingHorizontal: 24, height: 52, backgroundColor: colors.primary, borderRadius: 12, alignItems: 'center', justifyContent: 'center' },
-  applyText: { color: colors.white, fontWeight: '700', fontSize: 14 },
-  removeBtn: { paddingHorizontal: 24, height: 52, backgroundColor: 'rgba(255,255,255,0.05)', borderWidth: 1, borderColor: colors.border, borderRadius: 12, alignItems: 'center', justifyContent: 'center' },
-  removeText: { color: colors.onSurfaceVariant, fontWeight: '700', fontSize: 14 },
-  couponSuggestions: { gap: 10 },
-  couponTag: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', backgroundColor: colors.surface, padding: 14, borderRadius: 12, borderWidth: 1, borderColor: colors.border },
-  couponTagText: { fontSize: 14, fontWeight: '800', color: colors.primary },
-  couponTagDesc: { fontSize: 12, color: colors.onSurfaceVariant, fontWeight: '600' },
   summaryCard: { backgroundColor: colors.surface, padding: 20, borderRadius: 20, borderWidth: 1, borderColor: colors.border, marginBottom: 24 },
   summaryRow: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', marginVertical: 6 },
   summaryLabel: { fontSize: 14, color: colors.onSurfaceVariant, fontWeight: '600' },

@@ -36,6 +36,13 @@ export default function PremiumView({ onUpgradeSuccess, onBack }: PremiumViewPro
   const [isYearly, setIsYearly] = useState(false);
   const [selectedPlan, setSelectedPlan] = useState('');
 
+  const currentUser = useAppStore((s: any) => s.currentUser);
+  const appConfig = useAppStore((s: any) => s.appConfig);
+  
+  const discountPercent = (currentUser?.gender?.toLowerCase() === 'female' && appConfig?.dynamic_discounts?.women_discount_percent) 
+    ? appConfig.dynamic_discounts.women_discount_percent 
+    : 0;
+
   React.useEffect(() => {
     if (IAP && (Platform.OS === 'android' || Platform.OS === 'ios')) {
       const initIAP = async () => {
@@ -55,11 +62,13 @@ export default function PremiumView({ onUpgradeSuccess, onBack }: PremiumViewPro
     }
   }, []);
 
-  const handleCheckout = (plan: any) => {
+  const handleCheckout = (plan: any, finalPrice: number) => {
     store.setCheckoutItem({
       planType: plan.plan_key,
-      priceText: `₹${plan.price}`,
-      planName: plan.name
+      priceText: `₹${finalPrice}`,
+      planName: plan.name,
+      basePrice: plan.price,
+      discountPercent: discountPercent
     });
     store.setActiveView('checkout');
   };
@@ -97,6 +106,7 @@ export default function PremiumView({ onUpgradeSuccess, onBack }: PremiumViewPro
         {store.subscriptionPlans.filter(p => p.is_active).map((plan) => {
           const loadingThisPlan = selectedPlan === plan.plan_key;
           const features = Array.isArray(plan.features) ? plan.features : [];
+          const finalPrice = Math.round(plan.price * (1 - discountPercent / 100));
 
           return (
             <View key={plan.plan_key} style={[s.planCard, plan.is_popular ? s.planCardFeatured : s.planCardStandard]}>
@@ -110,10 +120,10 @@ export default function PremiumView({ onUpgradeSuccess, onBack }: PremiumViewPro
               <Text style={s.planTagline}>{plan.description}</Text>
 
               <View style={s.priceWrap}>
-                <Text style={s.priceAmount}>₹{plan.price} / {plan.billing_cycle}</Text>
-                {plan.original_price ? (
+                <Text style={s.priceAmount}>₹{finalPrice} / {plan.billing_cycle}</Text>
+                {(plan.original_price || discountPercent > 0) ? (
                   <Text style={{ fontSize: 14, color: colors.onSurfaceVariant, textDecorationLine: 'line-through', marginLeft: 8 }}>
-                    ₹{plan.original_price}
+                    ₹{plan.original_price || plan.price}
                   </Text>
                 ) : null}
               </View>
@@ -138,7 +148,7 @@ export default function PremiumView({ onUpgradeSuccess, onBack }: PremiumViewPro
                 disabled={!!selectedPlan}
                 onPress={() => {
                   setSelectedPlan(plan.plan_key);
-                  handleCheckout(plan);
+                  handleCheckout(plan, finalPrice);
                   setTimeout(() => setSelectedPlan(''), 500);
                 }}
                 style={[s.btn, plan.is_popular ? s.btnPrimary : s.btnStandard, !!selectedPlan && { opacity: 0.5 }]}

@@ -22,6 +22,7 @@ export default function SplashView({ onLoginSuccess }: SplashViewProps) {
   const store = useAppStore();
   const [showAuthModal, setShowAuthModal] = useState(false);
   const [authMode, setAuthMode] = useState<'login' | 'signup'>('signup');
+  const [termsAccepted, setTermsAccepted] = useState(false);
 
   const toggleLanguage = async () => {
     const newLang = i18n.language === 'hi' ? 'en' : 'hi';
@@ -122,8 +123,8 @@ export default function SplashView({ onLoginSuccess }: SplashViewProps) {
           onPress={toggleLanguage}
           style={s.langToggle}
         >
-          <Ionicons name="language" size={16} color={colors.white} style={{ marginRight: 6 }} />
-          <Text style={s.langToggleText}>
+          <Ionicons name="language" size={20} color={colors.black} style={{ marginRight: 6 }} />
+          <Text style={[s.langToggleText, { color: colors.black }]}>
             {i18n.language === 'hi' ? 'हिन्दी' : 'English'}
           </Text>
         </TouchableOpacity>
@@ -156,18 +157,7 @@ export default function SplashView({ onLoginSuccess }: SplashViewProps) {
             <View style={s.bottomSection}>
               {!showAuthModal ? (
                 <View style={s.ctaContainer}>
-                  <View style={s.statsRow}>
-                    <View style={s.statItem}>
-                      <Text style={s.statValue}>{t('splash.stats.profilesVal', '12K+')}</Text>
-                      <Text style={s.statLabel}>{t('splash.stats.profilesLbl', 'PROFILES')}</Text>
-                    </View>
-                    <View style={s.statDivider} />
-                    <View style={s.statItem}>
-                      <Text style={s.statValue}>{t('splash.stats.verifiedVal', '100%')}</Text>
-                      <Text style={s.statLabel}>{t('splash.stats.verifiedLbl', 'VERIFIED')}</Text>
-                    </View>
-                  </View>
-
+                  {/*
                   {Platform.OS === 'android' && (
                     <TouchableOpacity
                       onPress={() => supabase.auth.signInWithOAuth({ provider: 'google' })}
@@ -187,17 +177,42 @@ export default function SplashView({ onLoginSuccess }: SplashViewProps) {
                       <Text style={s.submitButtonText}>{t('splash.auth.apple', 'Continue with Apple')}</Text>
                     </TouchableOpacity>
                   )}
+                  */}
+
+                  <View style={{ flexDirection: 'row', alignItems: 'flex-start', marginBottom: 24, paddingHorizontal: 8 }}>
+                    <TouchableOpacity 
+                      onPress={() => setTermsAccepted(!termsAccepted)} 
+                      style={{ width: 22, height: 22, borderRadius: 6, borderWidth: 2, borderColor: termsAccepted ? colors.primary : colors.onSurfaceVariant, alignItems: 'center', justifyContent: 'center', marginRight: 12, backgroundColor: termsAccepted ? colors.primary : 'transparent', marginTop: 2 }}
+                    >
+                      {termsAccepted && <Ionicons name="checkmark" size={16} color={colors.white} />}
+                    </TouchableOpacity>
+                    <View style={{ flex: 1, flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center' }}>
+                      <Text style={{ color: colors.onSurfaceVariant, fontSize: 13, lineHeight: 20 }}>
+                        {t('splash.auth.agreePrefix', 'I agree to the ')}
+                      </Text>
+                      <TouchableOpacity onPress={() => store.setActiveView('termsOfService')}>
+                        <Text style={{ color: colors.primary, fontWeight: 'bold', fontSize: 13, lineHeight: 20 }}>
+                          {t('splash.auth.terms', 'Terms of Service')}
+                        </Text>
+                      </TouchableOpacity>
+                      <Text style={{ color: colors.onSurfaceVariant, fontSize: 13, lineHeight: 20 }}>
+                        {t('splash.auth.agreeMiddle', ' and ')}
+                      </Text>
+                      <TouchableOpacity onPress={() => store.setActiveView('privacyPolicy')}>
+                        <Text style={{ color: colors.primary, fontWeight: 'bold', fontSize: 13, lineHeight: 20 }}>
+                          {t('splash.auth.privacy', 'Privacy Policy')}
+                        </Text>
+                      </TouchableOpacity>
+                    </View>
+                  </View>
 
                   <TouchableOpacity
                     onPress={() => setShowAuthModal(true)}
-                    style={[s.ctaButton, { backgroundColor: colors.surface, borderWidth: 1, borderColor: colors.border }]}
+                    disabled={!termsAccepted}
+                    style={[s.ctaButton, { backgroundColor: colors.surface, borderWidth: 1, borderColor: colors.border, opacity: termsAccepted ? 1 : 0.5 }]}
                   >
                     <Text style={[s.ctaButtonText, { color: colors.onSurface }]}>{t('splash.auth.email', 'Continue with Email')}</Text>
                   </TouchableOpacity>
-
-                  <Text style={s.disclaimer}>
-                    {t('splash.disclaimer', 'By continuing, you agree to our Terms of Service and Privacy Policy.')}
-                  </Text>
                 </View>
               ) : (
                 <View style={s.authModal}>
@@ -297,7 +312,7 @@ const useStyles = (colors: any) => StyleSheet.create({
   logoBox: { width: 80, height: 80, borderRadius: 24, backgroundColor: colors.primaryContainer, alignItems: 'center', justifyContent: 'center', borderWidth: 1, borderColor: 'rgba(255,126,95,0.3)', marginBottom: 24 },
   langToggle: { position: 'absolute', top: 16, right: 16, zIndex: 100, flexDirection: 'row', alignItems: 'center', backgroundColor: 'rgba(0,0,0,0.5)', paddingHorizontal: 12, paddingVertical: 6, borderRadius: 16, borderWidth: 1, borderColor: 'rgba(255,255,255,0.2)' },
   langToggleText: { color: colors.white, fontSize: 12, fontWeight: '700' },
-  title: { fontSize: 36, fontWeight: '900', color: colors.white, textAlign: 'center', marginBottom: 16 },
+  title: { fontSize: 30, fontWeight: '900', color: colors.white, textAlign: 'center', marginBottom: 16 },
   titleAccent: { color: colors.primary },
   subtitle: { fontSize: 14, color: colors.onSurfaceVariant, textAlign: 'center', maxWidth: 280 },
   bottomSection: { width: '100%' },

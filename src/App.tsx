@@ -20,6 +20,8 @@ import MatchFoundModal from './components/MatchFoundModal';
 import CheckoutView from './components/CheckoutView';
 import { StarStoreView } from './components/StarStoreView';
 import TutorialView from './components/TutorialView';
+import iconUrl from '../app/assets/icon.png';
+import appJson from '../app.json';
 
 export default function App() {
   const activeView = useAppStore((s: any) => s.activeView);
@@ -46,6 +48,7 @@ export default function App() {
   const activeChatProfile = useAppStore((s: any) => s.activeChatProfile);
   const setActiveChatProfile = useAppStore((s: any) => s.setActiveChatProfile);
   const completeTutorial = useAppStore((s: any) => s.completeTutorial);
+  const appConfig = useAppStore((s: any) => s.appConfig);
 
   const [selectedProfile, setSelectedProfile] = useState<UserProfile | null>(null);
   const [profileSourceView, setProfileSourceView] = useState<'discover' | 'chat'>('discover');
@@ -82,6 +85,33 @@ export default function App() {
             <div className="h-full bg-primary w-1/2 rounded-full animate-shimmer" />
           </div>
         </div>
+      </div>
+    );
+  }
+
+  // --- OTA Force Update Logic ---
+  const currentVersion = appJson.expo.version;
+  const requiredVersion = appConfig?.force_update?.required_version;
+  
+  const isUpdateRequired = () => {
+    if (!requiredVersion) return false;
+    // Simple semantic version check (e.g. 1.2.0 < 2.0.0)
+    const curParts = currentVersion.split('.').map(Number);
+    const reqParts = requiredVersion.split('.').map(Number);
+    for (let i = 0; i < 3; i++) {
+      if ((curParts[i] || 0) < (reqParts[i] || 0)) return true;
+      if ((curParts[i] || 0) > (reqParts[i] || 0)) return false;
+    }
+    return false;
+  };
+
+  if (isUpdateRequired()) {
+    return (
+      <div className="w-full h-[100dvh] bg-background flex flex-col items-center justify-center p-8 text-center z-50">
+        <span className="material-symbols-outlined text-primary text-6xl mb-4">system_update</span>
+        <h1 className="text-2xl font-black text-on-surface mb-2">Update Required</h1>
+        <p className="text-on-surface-variant mb-8">{appConfig.force_update.message || 'A new version of the app is available and required to continue.'}</p>
+        <button onClick={() => window.location.reload()} className="px-8 py-3 bg-primary text-white font-bold rounded-xl shadow-lg">Refresh App</button>
       </div>
     );
   }
@@ -217,12 +247,22 @@ export default function App() {
 
   return (
     <div className="fixed inset-0 bg-background flex flex-col overflow-hidden font-sans">
+      {/* System Alert Banner */}
+      {appConfig?.system_alert?.show && (
+        <div className={`w-full py-2 px-4 z-50 flex items-center justify-center gap-2 text-sm font-bold text-white shadow-md ${
+          appConfig.system_alert.type === 'error' ? 'bg-red-500' :
+          appConfig.system_alert.type === 'warning' ? 'bg-yellow-500 text-yellow-950' : 'bg-blue-500'
+        }`}>
+          <span className="material-symbols-outlined text-[16px]">info</span>
+          {appConfig.system_alert.message}
+        </div>
+      )}
 
       {/* Top Navigation Bar - Contextual based on activeView */}
       {showTabBar && activeView !== 'profileDetail' && activeView !== 'myProfile' && (
         <header style={safeAreaStyle} className={`shrink-0 w-full z-40 bg-surface/80 backdrop-blur-xl border-b border-white/5 flex items-center justify-between px-4 py-3 ${ptSafeClass}`}>
           <div className="flex items-center gap-2">
-            <img src="/assets/icon.png" alt="Milan Logo" className="w-8 h-8 object-contain drop-shadow-sm" />
+            <img src={iconUrl as unknown as string} alt="Milan Logo" className="w-8 h-8 object-contain drop-shadow-sm" />
             <span className="text-2xl font-black bg-gradient-to-r from-primary to-[#feb47b] text-transparent bg-clip-text tracking-tighter" style={{ fontFamily: '"Playfair Display", "Georgia", serif', fontStyle: 'italic', paddingRight: '2px' }}>Milan</span>
           </div>
           <div className="flex gap-3 items-center">

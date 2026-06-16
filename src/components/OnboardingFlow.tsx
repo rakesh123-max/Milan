@@ -29,8 +29,6 @@ const INTEREST_OPTIONS = [
   'Tech', 'Fashion', 'Gaming', 'Hiking', 'Swimming', 'Poetry',
 ];
 
-const SUB_COMMUNITIES = ['Maheshwari', 'Agarwal', 'Oswal', 'Khandelwal', 'Porwal', 'Navnat', 'Other'];
-const GOTHRA_OPTIONS = ['Garg', 'Bansal', 'Kansal', 'Singhal', 'Jindal', 'Mittal', 'Goyal', 'Mangal', 'Bindal', 'Tingal', 'Airan', 'Dharan', 'Madhukul', 'Tayal', 'Bhandari', 'Lodha', 'Daga', 'Baheti', 'Rathi', 'Soni', 'Modi'];
 const DIET_OPTIONS = ['Pure Vegetarian', 'Vegetarian (Eggitarian)', 'Non-Vegetarian'];
 const MARRIAGE_OPTIONS = [
   'Seeking a companion within 6-12 months',
@@ -98,20 +96,31 @@ export default function OnboardingFlow({ state, onChange, onBack, onComplete }: 
   const goNext = async () => {
     if (!validateStep()) return;
 
-    if (step === 1) {
-      setUploading(true);
-      setUploadStatus('Recording secure consent...');
-      try {
-        const { data: { session } } = await supabase.auth.getSession();
-        const fUser = session?.user;
-        if (fUser) {
+    setUploading(true);
+    setUploadStatus(step === 1 ? 'Recording secure consent...' : 'Saving progress...');
+    try {
+      const { data: { session } } = await supabase.auth.getSession();
+      const fUser = session?.user;
+      if (fUser) {
+        if (step === 1) {
           await supabase.from('user_consents').upsert({
             user_id: fUser.id, privacy_policy_version: 'v1.0.0', terms_version: 'v1.0.0', accepted_at: new Date().toISOString()
           }, { onConflict: 'user_id,privacy_policy_version,terms_version' });
+          await supabase.from('users').update({
+            full_name: state.fullName, age: state.age, gender: state.gender, bio: state.about, interests: state.interests
+          }).eq('id', fUser.id);
+        } else if (step === 2) {
+          await supabase.from('users').update({
+            city: state.city, education: state.education, occupation: state.occupation
+          }).eq('id', fUser.id);
+        } else if (step === 3) {
+          await supabase.from('users').update({
+            father_name: state.fathersName, gothra: state.gothra, community: state.subCommunity, native_place: state.nativePlace
+          }).eq('id', fUser.id);
         }
-      } catch (err: any) { console.error(err); }
-      setUploading(false);
-    }
+      }
+    } catch (err: any) { console.error(err); }
+    setUploading(false);
 
     if (step < TOTAL_STEPS) {
       const nextStep = step + 1;
@@ -169,7 +178,10 @@ export default function OnboardingFlow({ state, onChange, onBack, onComplete }: 
           for (let i = 0; i < state.photos.length; i++) {
             const photoUri = state.photos[i] as any;
             if (photoUri) {
-              const url = await uploadProfilePhoto(photoUri, `${fUser.id}/photo_${Date.now()}_${i}.jpg`);
+              let url = photoUri;
+              if (!photoUri.startsWith('http')) {
+                url = await uploadProfilePhoto(photoUri, `${fUser.id}/photo_${Date.now()}_${i}.jpg`);
+              }
               if (profileImageUrl === '' || i === 0) profileImageUrl = url;
               additionalImages.push(url);
             }
@@ -272,40 +284,7 @@ function FieldLabel({ children }: { children: React.ReactNode }) {
   return <Text style={s.fieldLabel}>{children}</Text>;
 }
 
-function SearchableDropdown({ label, value, options, onChange, placeholder }: { label: string, value: string, options: string[], onChange: (v: string) => void, placeholder: string }) {
-  const colors = useTheme();
-  const s = React.useMemo(() => useStyles(colors), [colors]);
-  const [query, setQuery] = useState(value || '');
-  const [open, setOpen] = useState(false);
-  
-  const filtered = options.filter(o => o.toLowerCase().includes(query.toLowerCase()));
-  
-  return (
-    <View style={s.fieldGroup}>
-      <FieldLabel>{label}</FieldLabel>
-      <TextInput 
-        value={query}
-        onChangeText={(t) => { setQuery(t); setOpen(true); onChange(t); }}
-        onFocus={() => setOpen(true)}
-        onBlur={() => setTimeout(() => setOpen(false), 200)}
-        placeholder={placeholder}
-        placeholderTextColor={colors.onSurfaceVariant}
-        style={s.input}
-      />
-      {open && filtered.length > 0 && (
-        <View style={s.dropdownList}>
-          <ScrollView nestedScrollEnabled keyboardShouldPersistTaps="handled" style={{ maxHeight: 150 }}>
-            {filtered.slice(0, 20).map(opt => (
-              <TouchableOpacity key={opt} style={s.dropdownItem} onPress={() => { setQuery(opt); onChange(opt); setOpen(false); }}>
-                <Text style={{ color: colors.white }}>{opt}</Text>
-              </TouchableOpacity>
-            ))}
-          </ScrollView>
-        </View>
-      )}
-    </View>
-  );
-}
+
 
 function Step1({ state, onChange, toggleInterest }: { state: OnboardingState; onChange: (u: Partial<OnboardingState>) => void; toggleInterest: (i: string) => void }) {
   const colors = useTheme();
@@ -414,9 +393,8 @@ function Step3({ state, onChange }: { state: OnboardingState; onChange: (u: Part
   return (
     <View>
       <View style={s.fieldGroup}><FieldLabel>Father's Name *</FieldLabel><TextInput value={state.fathersName || ''} onChangeText={(t) => onChange({ fathersName: t })} placeholderTextColor={colors.onSurfaceVariant} style={s.input} /></View>
-      
-      <SearchableDropdown label="Community *" value={state.subCommunity || ''} options={SUB_COMMUNITIES} onChange={(v) => onChange({ subCommunity: v })} placeholder="Search your community..." />
-      <SearchableDropdown label="Gothra *" value={state.gothra || ''} options={GOTHRA_OPTIONS} onChange={(v) => onChange({ gothra: v })} placeholder="Search your Gothra..." />
+      <View style={s.fieldGroup}><FieldLabel>Community *</FieldLabel><TextInput value={state.subCommunity || ''} onChangeText={(t) => onChange({ subCommunity: t })} placeholder="e.g., Maheshwari" placeholderTextColor={colors.onSurfaceVariant} style={s.input} /></View>
+      <View style={s.fieldGroup}><FieldLabel>Gothra *</FieldLabel><TextInput value={state.gothra || ''} onChangeText={(t) => onChange({ gothra: t })} placeholder="e.g., Garg" placeholderTextColor={colors.onSurfaceVariant} style={s.input} /></View>
       
       <View style={s.fieldGroup}><FieldLabel>Native Place / Village *</FieldLabel><TextInput value={state.nativePlace || ''} onChangeText={(t) => onChange({ nativePlace: t })} placeholderTextColor={colors.onSurfaceVariant} style={s.input} /></View>
     </View>

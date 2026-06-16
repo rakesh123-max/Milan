@@ -31,6 +31,11 @@ interface AppState {
   checkoutItem: { planType: string; priceText: string; planName: string } | null;
   setCheckoutItem: (item: { planType: string; priceText: string; planName: string } | null) => void;
   notifications?: any[];
+  appConfig: {
+    system_alert?: { show: boolean; type: string; message: string };
+    force_update?: { required_version: string; message: string };
+    dynamic_discounts?: { women_discount_percent: number };
+  };
 
   // Loading states
   isLoadingProfiles: boolean;
@@ -38,6 +43,7 @@ interface AppState {
 
   // Actions
   initializeAuthListener: () => void;
+  fetchAppConfig: () => Promise<void>;
   setAuthLoading: (loading: boolean) => void;
   setActiveView: (view: string) => void;
   setOnboardingState: (updates: Partial<OnboardingState>) => void;
@@ -72,7 +78,6 @@ interface AppState {
   // Dynamic Store Configuration
   subscriptionPlans: any[];
   starPackages: any[];
-  appConfig: Record<string, any>;
   fetchDynamicStoreConfig: () => Promise<void>;
 
   // AI Store
@@ -141,6 +146,7 @@ try {
         let conversationsSubscription: any = null;
         let presenceChannel: any = null;
         let authChangePromise: Promise<void> | null = null;
+        let appConfigSubscription: any = null;
 
         return {
           currentUser: null,
@@ -163,6 +169,7 @@ try {
           setCheckoutItem: (item) => set({ checkoutItem: item }),
           isLoadingProfiles: false,
           isLoadingChats: false,
+          appConfig: {},
           onboardingState: { ...defaultOnboardingState },
           discoverFilters: {
             ageMin: 18,
@@ -173,6 +180,24 @@ try {
             genderPreference: 'All',
           },
           activeMessages: [],
+
+          fetchAppConfig: async () => {
+            try {
+              const { data, error } = await supabase.from('app_config').select('*').in('config_key', ['system_alert', 'force_update', 'dynamic_discounts']);
+              if (error) throw error;
+              if (data) {
+                const config: any = {};
+                data.forEach(row => {
+                  if (row.config_key === 'system_alert') config.system_alert = row.config_value;
+                  if (row.config_key === 'force_update') config.force_update = row.config_value;
+                  if (row.config_key === 'dynamic_discounts') config.dynamic_discounts = row.config_value;
+                });
+                set({ appConfig: config });
+              }
+            } catch (err) {
+              console.error('Error fetching app config:', err);
+            }
+          },
 
           completeTutorial: async () => {
             const sUser = get().supabaseUser;
@@ -249,7 +274,6 @@ try {
           },
           subscriptionPlans: [],
           starPackages: [],
-          appConfig: {},
           fetchDynamicStoreConfig: async () => {
             try {
               const { data: plans } = await supabase.from('subscription_plans').select('*').order('sort_order', { ascending: true });
@@ -361,6 +385,7 @@ try {
           },
 
           initializeAuthListener: () => {
+            get().fetchAppConfig();
             supabase.auth.getSession().then(({ data: { session }, error }) => {
               if (error) {
                 console.warn('Supabase getSession warning:', error.message);
@@ -375,6 +400,17 @@ try {
               const user = session?.user ?? null;
               get().handleAuthChange(user).catch(console.warn);
             });
+
+            // Listen for live system setting changes (Banners, Force Updates, etc.)
+            if (appConfigSubscription) {
+              supabase.removeChannel(appConfigSubscription);
+              appConfigSubscription = null;
+            }
+            appConfigSubscription = supabase.channel(`public:app_config_${Date.now()}`)
+              .on('postgres_changes', { event: '*', schema: 'public', table: 'app_config' }, () => {
+                get().fetchAppConfig();
+              })
+              .subscribe();
           },
 
           handleAuthChange: async (sUser: SupabaseUser | null) => {
@@ -468,27 +504,43 @@ try {
                     .eq('terms_version', 'v1.0.0')
                     .maybeSingle();
 
-                  if (consent) {
-                    set((state) => ({
-                      onboardingState: {
-                        ...state.onboardingState,
-                        privacyAccepted: true,
-                        termsAccepted: true,
-                        verificationAcknowledged: true,
-                        currentStep: 2
-                      }
-                    }));
-                  } else {
-                    set((state) => ({
-                      onboardingState: {
-                        ...state.onboardingState,
-                        privacyAccepted: false,
-                        termsAccepted: false,
-                        verificationAcknowledged: false,
-                        currentStep: 1
-                      }
-                    }));
+                  // Prepopulate onboarding state with DB profile data if available
+                  const onboardingState = {
+                    ...get().onboardingState,
+                    privacyAccepted: !!consent,
+                    termsAccepted: !!consent,
+                    verificationAcknowledged: !!consent,
+                    fullName: formattedProfile.name !== 'User' ? formattedProfile.name : '',
+                    age: formattedProfile.age || 25,
+                    gender: formattedProfile.gender || 'Male',
+                    about: formattedProfile.about || '',
+                    interests: formattedProfile.interests || [],
+                    city: formattedProfile.city || '',
+                    education: formattedProfile.education || '',
+                    occupation: formattedProfile.occupation || '',
+                    fathersName: formattedProfile.familyFather || '',
+                    gothra: formattedProfile.gothra || '',
+                    subCommunity: formattedProfile.subCommunity || '',
+                    nativePlace: formattedProfile.nativePlace || '',
+                    diet: formattedProfile.diet || 'Pure Vegetarian',
+                    marriageIntent: formattedProfile.marriageIntent || 'Seeking a companion for life within 6-12 months.',
+                    height: formattedProfile.height || '',
+                    income: formattedProfile.income || '',
+                    imageUrl: formattedProfile.imageUrl || '',
+                    photos: formattedProfile.photos || [],
+                    currentStep: 1,
+                  };
+
+                  if (formattedProfile.verificationStatus === 'rejected') {
+                    onboardingState.currentStep = 5;
+                  } else if (consent) {
+                    if (!onboardingState.city) onboardingState.currentStep = 2;
+                    else if (!onboardingState.fathersName) onboardingState.currentStep = 3;
+                    else if (onboardingState.photos.length === 0) onboardingState.currentStep = 4;
+                    else onboardingState.currentStep = 5;
                   }
+
+                  set({ onboardingState });
 
                   if (formattedProfile.verificationStatus === 'approved' || formattedProfile.verificationStatus === 'pending') {
                     if (['splash', 'onboarding', 'verificationPending'].includes(get().activeView)) {
@@ -636,7 +688,7 @@ try {
             const current = get().currentUser;
             const sUser = get().supabaseUser;
 
-            if (!sUser && !['splash', 'onboarding'].includes(view)) {
+            if (!sUser && !['splash', 'onboarding', 'termsOfService', 'privacyPolicy'].includes(view)) {
               set({ activeView: 'splash' });
               return;
             }

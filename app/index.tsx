@@ -20,6 +20,7 @@ import PrivacyPolicyView from '../src/components/PrivacyPolicyView';
 import TermsOfServiceView from '../src/components/TermsOfServiceView';
 import { UserProfile } from '../src/types';
 import { useTheme } from '../src/theme';
+import appJson from '../app.json';
 
 LogBox.ignoreLogs([
   'VirtualizedList: You have a large list that is slow to update',
@@ -55,6 +56,7 @@ export default function App() {
   const setActiveChatProfile = useAppStore((s: any) => s.setActiveChatProfile);
   const notifications = useAppStore((s: any) => s.notifications);
   const globalAlert = useAppStore((s: any) => s.globalAlert);
+  const appConfig = useAppStore((s: any) => s.appConfig);
 
   const [selectedProfile, setSelectedProfile] = useState<UserProfile | null>(null);
   const [profileSourceView, setProfileSourceView] = useState<'discover' | 'chat'>('discover');
@@ -97,11 +99,34 @@ export default function App() {
     }
   }, [theme]);
 
+  const isForceUpdate = React.useMemo(() => {
+    if (!appConfig?.force_update?.required_version) return false;
+    const required = appConfig.force_update.required_version.split('.').map(Number);
+    const current = appJson.expo.version.split('.').map(Number);
+    for (let i = 0; i < 3; i++) {
+      if ((current[i] || 0) < (required[i] || 0)) return true;
+      if ((current[i] || 0) > (required[i] || 0)) return false;
+    }
+    return false;
+  }, [appConfig]);
+
   if (authLoading) {
     return (
       <View style={s.loadingContainer}>
         <ActivityIndicator size="large" color={colors.primary} />
         <Text style={s.loadingText}>Milan - Marwadi Dating</Text>
+      </View>
+    );
+  }
+
+  if (isForceUpdate) {
+    return (
+      <View style={[s.loadingContainer, { padding: 24 }]}>
+        <Ionicons name="warning" size={64} color={colors.error} />
+        <Text style={[s.loadingText, { textAlign: 'center', marginTop: 24, fontSize: 24 }]}>Update Required</Text>
+        <Text style={{ color: colors.onSurfaceVariant, textAlign: 'center', marginTop: 12, fontSize: 16 }}>
+          A new version of Milan is available. Please update to continue using the app.
+        </Text>
       </View>
     );
   }
@@ -215,6 +240,23 @@ export default function App() {
   return (
     <SafeAreaView style={s.safeArea}>
       <StatusBar barStyle={theme === 'dark' ? 'light-content' : 'dark-content'} />
+
+      {appConfig?.system_alert?.show && (
+        <View style={[
+          { paddingVertical: 10, paddingHorizontal: 16, flexDirection: 'row', alignItems: 'center', justifyContent: 'center', zIndex: 100 },
+          appConfig.system_alert.type === 'error' ? { backgroundColor: colors.error } :
+          appConfig.system_alert.type === 'warning' ? { backgroundColor: '#F59E0B' } :
+          { backgroundColor: colors.primary }
+        ]}>
+          <Ionicons name="information-circle" size={18} color={appConfig.system_alert.type === 'warning' ? '#451A03' : colors.white} style={{ marginRight: 8 }} />
+          <Text style={{ 
+            color: appConfig.system_alert.type === 'warning' ? '#451A03' : colors.white,
+            fontWeight: '700', fontSize: 14 
+          }}>
+            {appConfig.system_alert.message}
+          </Text>
+        </View>
+      )}
 
       {/* Top Header */}
       {showTabBar && activeView !== 'profileDetail' && activeView !== 'myProfile' && (

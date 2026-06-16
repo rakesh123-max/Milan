@@ -436,7 +436,7 @@ export default function SettingsView() {
 
           <View style={{ flexDirection: 'row', gap: 12 }}>
             <TouchableOpacity onPress={() => {
-              Linking.openURL('mailto:support@Milan.koncs.com?subject=Milan%20Support%20Request');
+              Linking.openURL('mailto:support@milan.koncs.com?subject=milan%20Support%20Request');
             }} style={s.actionBox}>
               <Ionicons name="mail" size={24} color={colors.primary} style={{ marginBottom: 8 }} />
               <Text style={s.actionBoxText}>{t('settings.help.contact', 'Contact Support')}</Text>

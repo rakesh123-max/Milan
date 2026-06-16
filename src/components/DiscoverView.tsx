@@ -395,15 +395,6 @@ export default function DiscoverView({
           <Text style={s.noProfileSubtitle}>
             {t('discover.noProfiles.subtitle', "We couldn't find any approved profiles matching your current filters.")}
           </Text>
-          <TouchableOpacity
-            onPress={async () => {
-              setCurrentIndex(0);
-              await clearSwipes();
-            }}
-            style={s.resetBtn}
-          >
-            <Text style={s.resetBtnText}>{t('discover.noProfiles.resetBtn', 'Reset / Cycle Back')}</Text>
-          </TouchableOpacity>
         </View>
       );
     }
