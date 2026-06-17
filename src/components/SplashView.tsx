@@ -33,6 +33,8 @@ export default function SplashView({ onLoginSuccess }: SplashViewProps) {
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
   const [confirmPassword, setConfirmPassword] = useState('');
+  const [showPassword, setShowPassword] = useState(false);
+  const [showConfirmPassword, setShowConfirmPassword] = useState(false);
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState('');
   const [shakeError, setShakeError] = useState(false);
@@ -237,24 +239,40 @@ export default function SplashView({ onLoginSuccess }: SplashViewProps) {
                     style={s.input}
                   />
 
-                  <TextInput
-                    value={password}
-                    onChangeText={setPassword}
-                    placeholder={t('splash.auth.passwordPlaceholder', 'Password')}
-                    placeholderTextColor={colors.onSurfaceVariant}
-                    secureTextEntry
-                    style={[s.input, { marginBottom: authMode === 'signup' ? 16 : 8 }]}
-                  />
+                  <View style={{ position: 'relative', width: '100%', marginBottom: authMode === 'signup' ? 16 : 8 }}>
+                    <TextInput
+                      value={password}
+                      onChangeText={setPassword}
+                      placeholder={t('splash.auth.passwordPlaceholder', 'Password')}
+                      placeholderTextColor={colors.onSurfaceVariant}
+                      secureTextEntry={!showPassword}
+                      style={[s.input, { marginBottom: 0, paddingRight: 50 }]}
+                    />
+                    <TouchableOpacity 
+                      onPress={() => setShowPassword(!showPassword)} 
+                      style={{ position: 'absolute', right: 16, top: 0, bottom: 0, justifyContent: 'center' }}
+                    >
+                      <Ionicons name={showPassword ? 'eye-off' : 'eye'} size={20} color={colors.onSurfaceVariant} />
+                    </TouchableOpacity>
+                  </View>
 
                   {authMode === 'signup' && (
-                    <TextInput
-                      value={confirmPassword}
-                      onChangeText={setConfirmPassword}
-                      placeholder={t('splash.auth.confirmPasswordPlaceholder', 'Confirm Password')}
-                      placeholderTextColor={colors.onSurfaceVariant}
-                      secureTextEntry
-                      style={[s.input, { marginBottom: 8 }]}
-                    />
+                    <View style={{ position: 'relative', width: '100%', marginBottom: 8 }}>
+                      <TextInput
+                        value={confirmPassword}
+                        onChangeText={setConfirmPassword}
+                        placeholder={t('splash.auth.confirmPasswordPlaceholder', 'Confirm Password')}
+                        placeholderTextColor={colors.onSurfaceVariant}
+                        secureTextEntry={!showConfirmPassword}
+                        style={[s.input, { marginBottom: 0, paddingRight: 50 }]}
+                      />
+                      <TouchableOpacity 
+                        onPress={() => setShowConfirmPassword(!showConfirmPassword)} 
+                        style={{ position: 'absolute', right: 16, top: 0, bottom: 0, justifyContent: 'center' }}
+                      >
+                        <Ionicons name={showConfirmPassword ? 'eye-off' : 'eye'} size={20} color={colors.onSurfaceVariant} />
+                      </TouchableOpacity>
+                    </View>
                   )}
 
                   {authMode === 'login' && (

@@ -49,6 +49,8 @@ export default function DiscoverView({
   const discoverFilters = useAppStore((s: any) => s.discoverFilters);
   const setDiscoverFilters = useAppStore((s: any) => s.setDiscoverFilters);
   const currentUser = useAppStore((s: any) => s.currentUser);
+  const likedProfiles = useAppStore((s: any) => s.likedProfiles);
+  const dislikedProfiles = useAppStore((s: any) => s.dislikedProfiles);
   const fetchDiscoverProfiles = useAppStore((s: any) => s.fetchDiscoverProfiles);
   const triggerToast = useAppStore((s: any) => s.triggerToast);
   const setActiveView = useAppStore((s: any) => s.setActiveView);
@@ -61,7 +63,8 @@ export default function DiscoverView({
     fetchDiscoverProfiles();
   }, [discoverFilters.ageMin, discoverFilters.ageMax, discoverFilters.city, discoverFilters.diet, discoverFilters.subCommunity]);
 
-  const [currentIndex, setCurrentIndex] = useState(0);
+  const currentIndex = useAppStore((s: any) => s.discoverCurrentIndex);
+  const setCurrentIndex = useAppStore((s: any) => s.setDiscoverCurrentIndex);
   const [showFilterModal, setShowFilterModal] = useState(false);
   const [currentPhotoIndex, setCurrentPhotoIndex] = useState(0);
   const [showKycLock, setShowKycLock] = useState(false);
@@ -156,12 +159,22 @@ export default function DiscoverView({
     extrapolate: 'clamp'
   });
 
+  const [isPanReady, setIsPanReady] = useState(true);
+
   const advanceProfile = () => {
+    setIsPanReady(false); // Disconnect pan from the next card temporarily
     setCurrentIndex((prev) => prev + 1);
     setCurrentPhotoIndex(0);
-    pan.setValue({ x: 0, y: 0 });
     isSwipingRef.current = false;
   };
+
+  // Safely reset pan ONLY AFTER the old card has unmounted to prevent snap-back flickering
+  useEffect(() => {
+    if (!isPanReady) {
+      pan.setValue({ x: 0, y: 0 });
+      setIsPanReady(true);
+    }
+  }, [isPanReady, pan]);
 
   const forceSwipe = (direction: 'left' | 'right' | 'up', callback?: () => void) => {
     let toValue = { x: 0, y: 0 };
@@ -276,19 +289,23 @@ export default function DiscoverView({
       // Pre-position the card off-screen left before it becomes the active profile
       pan.setValue({ x: -SCREEN_WIDTH - 100, y: 0 });
 
-      if (currentIndex > 0 && profiles[currentIndex - 1]?.id === restoredProfile.id) {
-        // The profile is already in the array right behind our current index
-        setCurrentIndex(currentIndex - 1);
-        setCurrentPhotoIndex(0);
-      } else {
-        // The profile is NOT in the array (or we are at index 0 and it was cleared)
-        // Inject it to the front and stay at index 0
-        useAppStore.setState(s => ({
-          profiles: [restoredProfile, ...s.profiles]
-        }));
-        setCurrentIndex(0);
-        setCurrentPhotoIndex(0);
-      }
+      setCurrentIndex((prevIndex: number) => {
+        const currentProfiles = useAppStore.getState().profiles;
+        
+        if (prevIndex > 0 && currentProfiles[prevIndex - 1]?.id === restoredProfile.id) {
+          // The profile is already in the array right behind our current index, step back
+          return prevIndex - 1;
+        } else {
+          // The profile is NOT in the array (e.g., from a previous session or filtered out)
+          // Inject it at the exact current position so we see it without replaying the deck
+          const newProfiles = [...currentProfiles];
+          newProfiles.splice(prevIndex, 0, restoredProfile);
+          useAppStore.setState({ profiles: newProfiles });
+          return prevIndex;
+        }
+      });
+      
+      setCurrentPhotoIndex(0);
 
       // Animate them sliding back to center from the left
       Animated.spring(pan, {
@@ -391,49 +408,47 @@ export default function DiscoverView({
           <View style={s.noProfileIcon}>
             <Ionicons name="search-outline" size={40} color={colors.primary} />
           </View>
-          <Text style={s.noProfileTitle}>{t('discover.noProfiles.title', 'No Profiles Found')}</Text>
+          <Text style={s.noProfileTitle}>{t('discover.noProfiles.title', 'No more profiles available right now.')}</Text>
           <Text style={s.noProfileSubtitle}>
-            {t('discover.noProfiles.subtitle', "We couldn't find any approved profiles matching your current filters.")}
+            {t('discover.noProfiles.subtitle', 'Check back later for new members.')}
           </Text>
         </View>
       );
     }
 
-    const slots = [0, 1, 2];
-    return slots.map((slotIndex) => {
-      const offset = (slotIndex - (currentIndex % 3) + 3) % 3;
-      const isTop = offset === 0;
-      const profileIndex = currentIndex + offset;
-      const profile = profiles[profileIndex];
+    // Map the visible profiles forwards (NO reverse).
+    // This guarantees that when a profile is swiped, it is removed from the FRONT of the DOM array,
+    // and the next profile seamlessly inherits the top spot without React unmounting and remounting it.
+    const visibleProfiles = profiles.slice(currentIndex, currentIndex + 3);
 
-      if (!profile) {
-        return <View key={`deck-slot-${slotIndex}`} style={[s.card, { backgroundColor: 'transparent', zIndex: 100 - offset }]} pointerEvents="none" />;
-      }
+    return visibleProfiles.map((profile, index) => {
+      const isTop = index === 0;
       
       const photos = getPhotos(profile);
       const photoSrc = isTop ? photos[currentPhotoIndex] : photos[0];
 
       return (
         <Animated.View
-          key={`deck-slot-${slotIndex}`}
-          {...panResponder.panHandlers}
+          key={profile.id}
+          {...(isTop ? panResponder.panHandlers : {})}
           pointerEvents={isTop ? 'auto' : 'none'}
           style={[
             s.card,
             profile.isBoosted && s.boostedCard,
             {
-              zIndex: 100 - offset,
-              elevation: 5 - offset,
+              // We use zIndex to stack them, but KEEP elevation at 0 to prevent Android shadow tearing!
+              zIndex: 100 - index,
+              elevation: 0,
               transform: isTop ? [
-                { translateX: pan.x },
-                { translateY: pan.y },
-                { rotate: rotate },
+                { translateX: isPanReady ? pan.x : 0 },
+                { translateY: isPanReady ? pan.y : 0 },
+                { rotate: isPanReady ? rotate : '0deg' },
                 { scale: 1 }
               ] : [
                 { translateX: 0 },
-                { translateY: offset * 20 },
+                { translateY: index * 20 },
                 { rotate: '0deg' },
-                { scale: 1 - (offset * 0.05) }
+                { scale: 1 - (index * 0.05) }
               ]
             },
           ]}
@@ -447,13 +462,13 @@ export default function DiscoverView({
           {/* Stamp Overlays */}
           {isTop && (
             <>
-              <Animated.View style={[s.stampLike, { opacity: likeOpacity }]}>
+              <Animated.View style={[s.stampLike, { opacity: isPanReady ? likeOpacity : 0 }]}>
                 <Text style={s.stampLikeText}>LIKE</Text>
               </Animated.View>
-              <Animated.View style={[s.stampNope, { opacity: nopeOpacity }]}>
+              <Animated.View style={[s.stampNope, { opacity: isPanReady ? nopeOpacity : 0 }]}>
                 <Text style={s.stampNopeText}>NOPE</Text>
               </Animated.View>
-              <Animated.View style={[s.stampSuper, { opacity: superOpacity }]}>
+              <Animated.View style={[s.stampSuper, { opacity: isPanReady ? superOpacity : 0 }]}>
                 <Text style={s.stampSuperText}>SUPER</Text>
               </Animated.View>
             </>
@@ -476,7 +491,7 @@ export default function DiscoverView({
             </View>
           )}
 
-          <Image source={{ uri: photoSrc }} style={s.cardImage} contentFit="cover" transition={200} cachePolicy="memory-disk" />
+          <Image source={{ uri: photoSrc }} style={s.cardImage} contentFit="cover" cachePolicy="memory-disk" />
 
           {/* Crush Banner & Message */}
           {profile.hasSuperLikedMe && (
@@ -610,7 +625,6 @@ export default function DiscoverView({
         <TouchableOpacity 
           onPress={() => {
             if(activeProfile) {
-              pan.setValue({ x: -SCREEN_WIDTH - 100, y: 0 });
               triggerDislike();
             }
           }}
@@ -622,7 +636,6 @@ export default function DiscoverView({
         <TouchableOpacity 
           onPress={() => {
             if(activeProfile) {
-              pan.setValue({ x: 0, y: -SCREEN_WIDTH - 100 });
               triggerSuperLike();
             }
           }}
@@ -637,7 +650,6 @@ export default function DiscoverView({
         <TouchableOpacity 
           onPress={() => {
             if(activeProfile) {
-              pan.setValue({ x: SCREEN_WIDTH + 100, y: 0 });
               triggerLike();
             }
           }}

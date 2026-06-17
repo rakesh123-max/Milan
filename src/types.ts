@@ -15,6 +15,7 @@ export interface UserProfile {
   diet: string;
   fitness: string;
   familyFather: string;
+  hideFamilyBackground?: boolean;
   familyMother: string;
   familySiblings: string;
   familyValues: string;

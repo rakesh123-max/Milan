@@ -40,12 +40,14 @@ interface AppState {
   // Loading states
   isLoadingProfiles: boolean;
   isLoadingChats: boolean;
+  discoverCurrentIndex: number;
 
   // Actions
   initializeAuthListener: () => void;
   fetchAppConfig: () => Promise<void>;
   setAuthLoading: (loading: boolean) => void;
   setActiveView: (view: string) => void;
+  setDiscoverCurrentIndex: (updater: number | ((prev: number) => number)) => void;
   setOnboardingState: (updates: Partial<OnboardingState>) => void;
   setDiscoverFilters: (updates: Partial<DiscoverFilters>) => void;
   triggerToast: (msg: string) => void;
@@ -165,6 +167,10 @@ try {
           notifications: [],
           isUpgraded: false,
           theme: 'light',
+          discoverCurrentIndex: 0,
+          setDiscoverCurrentIndex: (updater: number | ((prev: number) => number)) => set((state) => ({ 
+            discoverCurrentIndex: typeof updater === 'function' ? updater(state.discoverCurrentIndex) : updater 
+          })),
           checkoutItem: null,
           setCheckoutItem: (item) => set({ checkoutItem: item }),
           isLoadingProfiles: false,
@@ -463,9 +469,10 @@ try {
                     about: profile.bio,
                     marriageIntent: profile.relationship_intention,
                     diet: profile.lifestyle_preferences,
-                    fitness: profile.fitness,
-                    profileCompleted: profile.profile_completed,
+                    fitness: profile.fitness_routine,
                     familyFather: profile.father_name,
+                    hideFamilyBackground: profile.hide_family_background,
+                    profileCompleted: profile.profile_completed,
                     interests: profile.interests || [],
                     starBalance: profile.star_balance || 0,
                     premiumPlanType: profile.premium_plan_type || 'free',
@@ -829,13 +836,32 @@ try {
                 diet: u.lifestyle_preferences,
                 profileCompleted: u.profile_completed,
                 compatibilityPct: u.compatibility_score || 0,
+                fitness: u.fitness_routine,
                 familyFather: u.father_name,
+                hideFamilyBackground: u.hide_family_background,
                 interests: u.interests || [],
                 hasSuperLikedMe: u.has_super_liked_me || false,
                 isBoosted: u.is_boosted || false
               } as unknown as UserProfile));
 
-              set({ profiles: fetched, isLoadingProfiles: false });
+              // Local safety filter to ensure no swiped profiles appear
+              const { likedProfiles, dislikedProfiles } = get();
+              const filtered = fetched.filter((p: UserProfile) => !likedProfiles.includes(p.id) && !dislikedProfiles.includes(p.id));
+
+              // Jumble the stack like Tinder/Hinge (batch randomization)
+              // Keep priority/super likes at the front, shuffle the rest to prevent predictable sequential feeds
+              const superLikes = filtered.filter(p => p.hasSuperLikedMe);
+              const standardProfiles = filtered.filter(p => !p.hasSuperLikedMe);
+
+              // Fisher-Yates shuffle for standard profiles
+              for (let i = standardProfiles.length - 1; i > 0; i--) {
+                const j = Math.floor(Math.random() * (i + 1));
+                [standardProfiles[i], standardProfiles[j]] = [standardProfiles[j], standardProfiles[i]];
+              }
+
+              const jumbledProfiles = [...superLikes, ...standardProfiles];
+
+              set({ profiles: jumbledProfiles, isLoadingProfiles: false, discoverCurrentIndex: 0 });
             } catch (err) {
               console.error('Error fetching discover profiles via RPC:', err);
               set({ isLoadingProfiles: false });
@@ -852,30 +878,31 @@ try {
             const profileId = profile.id;
 
             try {
+              if (isSuperLike) trackProfileStarred(profileId);
+              else trackProfileLiked(profileId);
+
+              // TRUE OPTIMISTIC UPDATE: Update local state immediately before DB call
+              set((state) => ({
+                likedProfiles: [...state.likedProfiles, profileId],
+                lastSwipeAction: null // Clear rewind state on like
+              }));
+
               const { data, error } = await supabase.rpc('process_swipe', {
                 target_user_id: profileId,
                 swipe_action: isSuperLike ? 'super_like' : 'like'
               });
 
               if (error) {
+                // Rollback on limit
                 if (error.message?.toLowerCase().includes('limit')) {
                   get().triggerToast('Daily like limit reached! Upgrade to Premium.');
                   useAppStore.setState({ activeView: 'premium' });
-                  // Rewind the swipe so they don't lose the profile they tried to like
                   get().rewindSwipe();
                 } else {
                   get().triggerToast(error.message || 'Failed to swipe.');
                 }
                 return;
               }
-
-              if (isSuperLike) trackProfileStarred(profileId);
-              else trackProfileLiked(profileId);
-
-              set((state) => ({
-                likedProfiles: [...state.likedProfiles, profileId],
-                lastSwipeAction: null // Clear rewind state on like
-              }));
 
               // Check for mutual match returned from RPC
               if (data && data.mutual_match) {
@@ -893,6 +920,13 @@ try {
             if (!sUser) return;
             try {
               console.log('Attempting dislike on profile.id:', profile.id, 'sUser.id:', sUser.id);
+              
+              // TRUE OPTIMISTIC UPDATE: Update local state immediately before DB call
+              set((state) => ({
+                dislikedProfiles: [...state.dislikedProfiles, profile.id],
+                lastSwipeAction: { profile, action: 'dislike', timestamp: Date.now() }
+              }));
+
               const { error } = await supabase.rpc('process_swipe', {
                 target_user_id: profile.id,
                 swipe_action: 'dislike'
@@ -903,11 +937,6 @@ try {
                 // If the backend rejects it (e.g. "Cannot swipe on yourself"), we still advance the UI
                 // so the user doesn't get stuck.
               }
-
-              set((state) => ({
-                dislikedProfiles: [...state.dislikedProfiles, profile.id],
-                lastSwipeAction: { profile, action: 'dislike', timestamp: Date.now() }
-              }));
             } catch (err) {
               console.error('Error swiping dislike:', err);
             }
@@ -998,7 +1027,9 @@ try {
                     diet: otherUser.lifestyle_preferences,
                     profileCompleted: otherUser.profile_completed,
                     compatibilityPct: simScore, // Synthetic score for chat view
+                    fitness: otherUser.fitness_routine,
                     familyFather: otherUser.father_name,
+                    hideFamilyBackground: otherUser.hide_family_background,
                     interests: otherUser.interests || [],
                     // Chat specific fields
                     chatId: chatId,
@@ -1230,6 +1261,8 @@ try {
             const sUser = get().supabaseUser;
             if (!sUser) return;
             try {
+              console.log('[updateProfile] Starting profile update with:', JSON.stringify(updates, null, 2));
+
               // Map client field names to database column names
               const dbUpdates: Record<string, any> = {};
               if (updates.name !== undefined) dbUpdates.full_name = updates.name;
@@ -1238,17 +1271,34 @@ try {
               if (updates.occupation !== undefined) dbUpdates.occupation = updates.occupation;
               if (updates.height !== undefined) dbUpdates.height = updates.height;
               if (updates.city !== undefined) dbUpdates.city = updates.city;
+              if (updates.familyFather !== undefined) dbUpdates.father_name = updates.familyFather;
+              if (updates.hideFamilyBackground !== undefined) dbUpdates.hide_family_background = updates.hideFamilyBackground;
               if (updates.nativePlace !== undefined) dbUpdates.native_place = updates.nativePlace;
               if (updates.gothra !== undefined) dbUpdates.gothra = updates.gothra;
               if (updates.subCommunity !== undefined) dbUpdates.community = updates.subCommunity;
               if (updates.interests !== undefined) dbUpdates.interests = updates.interests;
               if (updates.diet !== undefined) dbUpdates.lifestyle_preferences = updates.diet;
               if (updates.marriageIntent !== undefined) dbUpdates.relationship_intention = updates.marriageIntent;
+              if (updates.imageUrl !== undefined || updates.profile_image !== undefined) {
+                dbUpdates.profile_image = updates.imageUrl || updates.profile_image;
+              }
+              if (updates.photos !== undefined) {
+                dbUpdates.additional_images = updates.photos;
+              }
               dbUpdates.updated_at = new Date().toISOString();
 
-              const { error } = await supabase.from('users').update(dbUpdates).eq('id', sUser.id);
-              if (error) throw error;
-              get().handleAuthChange(sUser); // Refresh profile
+              console.log('[updateProfile] Mapped database updates:', JSON.stringify(dbUpdates, null, 2));
+
+              const { data, error } = await supabase.from('users').update(dbUpdates).eq('id', sUser.id).select();
+              if (error) {
+                console.error('[updateProfile] Database update error:', error);
+                throw error;
+              }
+              console.log('[updateProfile] Database update successful:', data);
+
+              console.log('[updateProfile] Refreshing local Zustand state...');
+              await get().handleAuthChange(sUser); // Refresh profile
+              console.log('[updateProfile] Local Zustand state refreshed.');
               get().triggerToast('Profile updated successfully.');
             } catch (err: any) {
               console.error('Error updating profile:', err);
@@ -1272,6 +1322,7 @@ try {
         storage: createJSONStorage(() => AsyncStorage),
         partialize: (state) => ({
           theme: state.theme,
+          discoverCurrentIndex: state.discoverCurrentIndex,
         }),
       }
     )

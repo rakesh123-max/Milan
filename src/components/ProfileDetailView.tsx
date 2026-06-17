@@ -1,5 +1,5 @@
 import React, { useState } from 'react';
-import { View, Text, TouchableOpacity, ScrollView, Modal, TextInput, KeyboardAvoidingView, Platform, Dimensions, StyleSheet } from 'react-native';
+import { View, Text, TouchableOpacity, ScrollView, Modal, TextInput, KeyboardAvoidingView, Platform, Dimensions, StyleSheet, Switch } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
 import { Image } from 'expo-image';
 import * as ImagePicker from 'expo-image-picker';
@@ -132,12 +132,15 @@ export default function ProfileDetailView({ profile, onBack, onLike, onDislike, 
           </ProfileSection>
 
           {/* Family */}
-          <ProfileSection title={t('profile.sections.family', 'Family Background')} icon="people">
-            <View style={{ marginBottom: 16 }}><Text style={s.detailLabel}>{t('profile.labels.father', 'FATHER')}</Text><Text style={s.detailValue}>{profile.familyFather}</Text></View>
-            {profile.familyMother ? <View style={{ marginBottom: 16 }}><Text style={s.detailLabel}>{t('profile.labels.mother', 'MOTHER')}</Text><Text style={s.detailValue}>{profile.familyMother}</Text></View> : null}
-            {profile.familySiblings ? <View style={{ marginBottom: 16 }}><Text style={s.detailLabel}>{t('profile.labels.siblings', 'SIBLINGS')}</Text><Text style={s.detailValue}>{profile.familySiblings}</Text></View> : null}
-            <View><Text style={s.detailLabel}>{t('profile.labels.familyValues', 'FAMILY VALUES')}</Text><Text style={s.detailValue}>{profile.familyValues}</Text></View>
-          </ProfileSection>
+          {(!profile.hideFamilyBackground || isViewOnly) && (
+            <ProfileSection 
+              title={t('profile.sections.family', 'Family Background')} 
+              icon="people"
+              rightElement={isViewOnly && profile.hideFamilyBackground ? <Ionicons name="eye-off" size={18} color={colors.onSurfaceVariant} /> : null}
+            >
+              <View><Text style={s.detailLabel}>{t('profile.labels.father', 'FATHER')}</Text><Text style={s.detailValue}>{profile.familyFather || 'Not provided'}</Text></View>
+            </ProfileSection>
+          )}
 
           {/* Lifestyle */}
           <ProfileSection title={t('profile.sections.lifestyle', 'Lifestyle & Intent')} icon="leaf">
@@ -198,14 +201,17 @@ export default function ProfileDetailView({ profile, onBack, onLike, onDislike, 
   );
 }
 
-function ProfileSection({ title, icon, children }: { title: string; icon: any; children: React.ReactNode }) {
+function ProfileSection({ title, icon, children, rightElement }: { title: string; icon: any; children: React.ReactNode; rightElement?: React.ReactNode }) {
   const colors = useTheme();
   const s = React.useMemo(() => useStyles(colors), [colors]);
   return (
     <View style={s.section}>
-      <View style={{ flexDirection: 'row', alignItems: 'center', marginBottom: 24 }}>
-        <Ionicons name={icon} size={20} color={colors.primary} />
-        <Text style={[s.sectionTitle, { marginLeft: 8 }]}>{title}</Text>
+      <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', marginBottom: 24 }}>
+        <View style={{ flexDirection: 'row', alignItems: 'center' }}>
+          <Ionicons name={icon} size={20} color={colors.primary} />
+          <Text style={[s.sectionTitle, { marginLeft: 8 }]}>{title}</Text>
+        </View>
+        {rightElement}
       </View>
       <View>{children}</View>
     </View>
@@ -220,7 +226,8 @@ function EditProfileForm({ profile, onSave }: { profile: UserProfile; onSave: (u
     name: profile.name || '', about: profile.about || '', education: profile.education || '',
     occupation: profile.occupation || '', height: profile.height || '', city: profile.city || '',
     nativePlace: profile.nativePlace || '', gothra: profile.gothra || '', subCommunity: profile.subCommunity || '',
-    diet: profile.diet || '', marriageIntent: profile.marriageIntent || ''
+    diet: profile.diet || '', marriageIntent: profile.marriageIntent || '',
+    familyFather: profile.familyFather || '', hideFamilyBackground: !!profile.hideFamilyBackground
   });
   const [photos, setPhotos] = useState<string[]>(profile.photos || [profile.imageUrl]);
   const [isSaving, setIsSaving] = useState(false);
@@ -239,11 +246,26 @@ function EditProfileForm({ profile, onSave }: { profile: UserProfile; onSave: (u
     }
   };
 
+  const deleteImage = (index: number) => {
+    const newPhotos = [...photos];
+    newPhotos.splice(index, 1);
+    newPhotos.push(''); // Push an empty slot at the end to keep array size consistent
+    setPhotos(newPhotos);
+  };
+
   const uploadProfilePhoto = async (uri: string, path: string) => {
     if (uri.startsWith('http')) return uri;
-    const res = await fetch(uri);
-    const blob = await res.blob();
-    const { error } = await supabase.storage.from('profile-images').upload(path, blob, { contentType: blob.type || 'image/jpeg' });
+    
+    // Use FileSystem and base64 to avoid React Native blob network errors
+    const FileSystem = require('expo-file-system/legacy');
+    const { decode } = require('base64-arraybuffer');
+    
+    const fileData = await FileSystem.readAsStringAsync(uri, { encoding: 'base64' });
+    
+    const { error } = await supabase.storage.from('profile-images').upload(path, decode(fileData), { 
+      contentType: 'image/jpeg' 
+    });
+    
     if (error) throw error;
     return supabase.storage.from('profile-images').getPublicUrl(path).data.publicUrl;
   };
@@ -255,13 +277,16 @@ function EditProfileForm({ profile, onSave }: { profile: UserProfile; onSave: (u
       const userId = (await supabase.auth.getUser()).data.user?.id;
       for (let i = 0; i < photos.length; i++) {
         if (photos[i] && !photos[i].startsWith('http')) {
+          console.log(`[ProfileDetailView] Uploading new photo at index ${i}...`);
           finalPhotos[i] = await uploadProfilePhoto(photos[i], `${userId}/photo_update_${Date.now()}_${i}.jpg`);
+          console.log(`[ProfileDetailView] Upload successful. New URL: ${finalPhotos[i]}`);
         }
       }
     } catch (err) {
-      console.warn("Upload err", err);
+      console.error("[ProfileDetailView] Upload err", err);
     }
 
+    console.log('[ProfileDetailView] Final photo URLs to be saved:', finalPhotos);
     await onSave({ ...form, photos: finalPhotos.filter(Boolean), profile_image: finalPhotos[0] || profile.imageUrl, imageUrl: finalPhotos[0] || profile.imageUrl });
     setIsSaving(false);
   };
@@ -279,21 +304,44 @@ function EditProfileForm({ profile, onSave }: { profile: UserProfile; onSave: (u
             const ITEM_WIDTH = (SCREEN_WIDTH - 64) / 3;
             const ITEM_HEIGHT = ITEM_WIDTH * (4 / 3);
             return (
-              <TouchableOpacity key={idx} onPress={() => pickImage(idx)} style={[s.photoBox, hasPhoto ? s.photoBoxHasData : s.photoBoxEmpty, { width: ITEM_WIDTH, height: ITEM_HEIGHT }]}>
-                {hasPhoto ? (
-                  <Image source={{ uri: photo }} style={StyleSheet.absoluteFillObject} contentFit="cover" cachePolicy="memory-disk" />
-                ) : (
-                  <Ionicons name="add" size={24} color={colors.onSurfaceVariant} />
+              <View key={idx} style={{ position: 'relative', width: ITEM_WIDTH, height: ITEM_HEIGHT }}>
+                <TouchableOpacity onPress={() => pickImage(idx)} style={[s.photoBox, hasPhoto ? s.photoBoxHasData : s.photoBoxEmpty, { width: ITEM_WIDTH, height: ITEM_HEIGHT }]}>
+                  {hasPhoto ? (
+                    <Image source={{ uri: photo }} style={StyleSheet.absoluteFillObject} contentFit="cover" cachePolicy="memory-disk" />
+                  ) : (
+                    <Ionicons name="add" size={24} color={colors.onSurfaceVariant} />
+                  )}
+                </TouchableOpacity>
+                {hasPhoto && idx >= 2 && (
+                  <TouchableOpacity onPress={() => deleteImage(idx)} style={s.deletePhotoBtn}>
+                    <Ionicons name="close" size={14} color="#FFF" />
+                  </TouchableOpacity>
                 )}
-              </TouchableOpacity>
+              </View>
             );
           })}
         </View>
       </View>
 
-      {['name', 'about', 'education', 'occupation', 'height', 'city', 'nativePlace', 'gothra', 'subCommunity', 'diet', 'marriageIntent'].map(key => (
+      {['name', 'about', 'education', 'occupation', 'height', 'city', 'nativePlace', 'gothra', 'subCommunity', 'diet', 'marriageIntent', 'familyFather'].map(key => (
         <EditField key={key} label={key.replace(/([A-Z])/g, ' $1').toUpperCase()} value={(form as any)[key]} onChange={(v) => updateField(key, v)} multiline={key === 'about'} />
       ))}
+
+      <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', marginBottom: 16, backgroundColor: colors.surfaceContainer, padding: 16, borderRadius: 12 }}>
+        <View style={{ flexDirection: 'row', alignItems: 'center' }}>
+          <Ionicons name={form.hideFamilyBackground ? "eye-off" : "eye"} size={24} color={colors.primary} />
+          <View style={{ marginLeft: 12 }}>
+            <Text style={{ color: colors.white, fontWeight: '700', fontSize: 14 }}>Hide Family Background</Text>
+            <Text style={{ color: colors.onSurfaceVariant, fontSize: 11, marginTop: 2 }}>Keep father's name private</Text>
+          </View>
+        </View>
+        <Switch 
+          value={form.hideFamilyBackground} 
+          onValueChange={(v) => updateField('hideFamilyBackground', v as any)} 
+          trackColor={{ true: colors.primary, false: colors.surfaceContainerHigh }}
+          thumbColor={colors.white}
+        />
+      </View>
       <TouchableOpacity onPress={handleSave} disabled={isSaving} style={[s.saveBtn, isSaving && { opacity: 0.5 }]}>
         <Text style={s.saveBtnText}>{isSaving ? t('profile.edit.saving', 'UPLOADING & SAVING...') : t('profile.edit.saveBtn', 'SAVE CHANGES')}</Text>
       </TouchableOpacity>
@@ -357,6 +405,7 @@ const useStyles = (colors: any) => StyleSheet.create({
   saveBtnText: { color: colors.white, fontWeight: '700', letterSpacing: 2 },
   photoGrid: { flexDirection: 'row', flexWrap: 'wrap', gap: 8 },
   photoBox: { borderRadius: 12, overflow: 'hidden', borderWidth: 2, borderStyle: 'dashed' },
-  photoBoxEmpty: { borderColor: colors.borderLight, alignItems: 'center', justifyContent: 'center' },
-  photoBoxHasData: { borderColor: 'transparent', borderStyle: 'solid' },
+  photoBoxHasData: { borderColor: 'rgba(255,126,95,0.4)', borderStyle: 'solid' },
+  photoBoxEmpty: { borderColor: 'rgba(0,0,0,0.2)', backgroundColor: colors.background, alignItems: 'center', justifyContent: 'center' },
+  deletePhotoBtn: { position: 'absolute', top: -6, right: -6, backgroundColor: colors.error, width: 24, height: 24, borderRadius: 12, alignItems: 'center', justifyContent: 'center', borderWidth: 2, borderColor: colors.surfaceContainer, zIndex: 10 },
 });
