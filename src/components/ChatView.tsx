@@ -11,7 +11,8 @@ import {
   Platform,
   Keyboard,
   StyleSheet,
-  ActivityIndicator
+  ActivityIndicator,
+  Alert
 } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
 import * as ImagePicker from 'expo-image-picker';
@@ -55,6 +56,7 @@ export default function ChatView({ onBack, onViewProfile }: ChatViewProps) {
   const [aiSuggestions, setAiSuggestions] = useState<string[] | null>(null);
   const [isUploading, setIsUploading] = useState(false);
   const [showMoreMenu, setShowMoreMenu] = useState(false);
+  const [editingMessageId, setEditingMessageId] = useState<string | null>(null);
   const flatListRef = useRef<FlatList>(null);
 
   const scrollToBottom = () => {
@@ -91,6 +93,12 @@ export default function ChatView({ onBack, onViewProfile }: ChatViewProps) {
     const msg = inputText.trim();
     setInputText('');
     
+    if (editingMessageId) {
+      await store.editMessage(editingMessageId, msg);
+      setEditingMessageId(null);
+      return;
+    }
+
     // Find chatId
     const conv = conversations.find(c => c.id === activeChatProfile.id);
     if (conv?.chatId) {
@@ -319,21 +327,40 @@ export default function ChatView({ onBack, onViewProfile }: ChatViewProps) {
                     <Text style={s.timeChipText}>{formatMessageTime(msg.timestamp)}</Text>
                   </View>
                 )}
-                <View style={[s.msgBubble, isUser ? s.msgBubbleUser : s.msgBubbleMatch]}>
-                  {msg.imageUrl ? (
+                <TouchableOpacity 
+                  activeOpacity={0.8}
+                  delayLongPress={250}
+                  onLongPress={() => {
+                    console.log('Long press triggered on message:', msg.id, 'isUser:', isUser, 'isDeleted:', msg.isDeleted);
+                    if (!isUser || msg.isDeleted) return;
+                    Alert.alert(
+                      'Message Options',
+                      'What would you like to do?',
+                      [
+                        { text: 'Cancel', style: 'cancel' },
+                        { text: 'Edit', onPress: () => { setEditingMessageId(msg.id); setInputText(msg.text); } },
+                        { text: 'Delete', onPress: () => store.deleteMessage(msg.id), style: 'destructive' }
+                      ]
+                    );
+                  }}
+                  style={[s.msgBubble, isUser ? s.msgBubbleUser : s.msgBubbleMatch, msg.isDeleted && { opacity: 0.7, backgroundColor: colors.surfaceContainerHigh, borderColor: colors.border }]}
+                >
+                  {msg.isDeleted ? (
+                    <Text style={[isUser ? s.msgTextUser : s.msgTextMatch, { fontStyle: 'italic', color: colors.onSurfaceVariant }]}>{msg.text}</Text>
+                  ) : msg.imageUrl ? (
                     <Image source={{ uri: msg.imageUrl }} style={{ width: 200, height: 200, borderRadius: 8, marginBottom: 4 }} />
                   ) : (
                     <Text style={isUser ? s.msgTextUser : s.msgTextMatch}>{msg.text}</Text>
                   )}
                   <View style={s.msgMeta}>
                     <Text style={isUser ? s.msgTimeUser : s.msgTimeMatch}>
-                      {msg.timestamp.toLocaleTimeString([], { hour: '2-digit', minute: '2-digit', hour12: false })}
+                      {msg.isEdited && !msg.isDeleted ? '(edited) ' : ''}{msg.timestamp.toLocaleTimeString([], { hour: '2-digit', minute: '2-digit', hour12: false })}
                     </Text>
-                    {isUser && (
+                    {isUser && !msg.isDeleted && (
                       <Ionicons name={msg.isRead ? "checkmark-done" : "checkmark"} size={12} color={msg.isRead ? colors.white : colors.onSurfaceVariant} />
                     )}
                   </View>
-                </View>
+                </TouchableOpacity>
               </View>
             );
           }}
@@ -383,6 +410,17 @@ export default function ChatView({ onBack, onViewProfile }: ChatViewProps) {
           </View>
         ) : (
           <View style={s.inputBar}>
+            {editingMessageId && (
+              <View style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', backgroundColor: colors.surfaceContainerHigh, padding: 12, borderRadius: 12, marginBottom: 12, borderWidth: 1, borderColor: colors.borderLight }}>
+                <View style={{ flexDirection: 'row', alignItems: 'center' }}>
+                  <Ionicons name="pencil" size={16} color={colors.primary} />
+                  <Text style={{ color: colors.white, fontSize: 13, marginLeft: 8, fontWeight: '700' }}>Editing Message</Text>
+                </View>
+                <TouchableOpacity onPress={() => { setEditingMessageId(null); setInputText(''); }} style={{ padding: 4 }}>
+                  <Ionicons name="close" size={20} color={colors.onSurfaceVariant} />
+                </TouchableOpacity>
+              </View>
+            )}
             <View style={{ flexDirection: 'row', marginBottom: 8, gap: 8 }}>
               {activeMessages.length === 0 ? (
                 <TouchableOpacity onPress={() => handleAIAssist('starter')} disabled={isGeneratingAI} style={s.aiBtn}>

@@ -159,6 +159,8 @@ export interface ChatMessage {
   timestamp: Date;
   imageUrl?: string;
   isRead?: boolean;
+  isEdited?: boolean;
+  isDeleted?: boolean;
   reactions?: string[];
 }
 

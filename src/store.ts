@@ -74,6 +74,8 @@ interface AppState {
   lastSwipeAction: import('./types').SwipeAction | null;
   fetchMessages: (chatId: string) => Promise<void>;
   sendMessage: (chatId: string, text: string, type?: string) => Promise<void>;
+  editMessage: (messageId: string, newText: string) => Promise<void>;
+  deleteMessage: (messageId: string) => Promise<void>;
   blockUser: (userId: string) => Promise<void>;
   unblockUser: (userId: string) => Promise<void>;
   deleteConversation: (userId: string) => Promise<void>;
@@ -240,6 +242,8 @@ try {
                   text: m.message_content,
                   timestamp: new Date(m.created_at),
                   isRead: m.is_read || false,
+                  isEdited: m.is_edited || false,
+                  isDeleted: m.is_deleted || false,
                   imageUrl: m.message_type === 'image' ? m.message_content : undefined
                 }));
                 set({ activeMessages: mapped });
@@ -276,6 +280,46 @@ try {
             } catch (err: any) {
               console.error('Error sending message:', err);
               get().triggerToast(err.message || 'Failed to send message.');
+            }
+          },
+          editMessage: async (messageId: string, newText: string) => {
+            try {
+              // Optimistic update
+              set((state) => ({
+                activeMessages: state.activeMessages?.map(m => 
+                  m.id === messageId ? { ...m, text: newText, isEdited: true } : m
+                )
+              }));
+              
+              const { error } = await supabase
+                .from('messages')
+                .update({ message_content: newText, is_edited: true })
+                .eq('id', messageId);
+                
+              if (error) throw error;
+            } catch (err: any) {
+              console.error('Error editing message:', err);
+              get().triggerToast('Failed to edit message.');
+            }
+          },
+          deleteMessage: async (messageId: string) => {
+            try {
+              // Optimistic update
+              set((state) => ({
+                activeMessages: state.activeMessages?.map(m => 
+                  m.id === messageId ? { ...m, text: '🚫 This message was deleted', isDeleted: true, imageUrl: undefined } : m
+                )
+              }));
+              
+              const { error } = await supabase
+                .from('messages')
+                .update({ message_content: '🚫 This message was deleted', is_deleted: true, message_type: 'deleted' })
+                .eq('id', messageId);
+                
+              if (error) throw error;
+            } catch (err: any) {
+              console.error('Error deleting message:', err);
+              get().triggerToast('Failed to delete message.');
             }
           },
           subscriptionPlans: [],
