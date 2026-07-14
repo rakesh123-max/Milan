@@ -1,11 +1,8 @@
-import { Outlet, NavLink, useLocation } from 'react-router-dom';
+import { Outlet, NavLink } from 'react-router-dom';
 import { LayoutDashboard, Mail, LayoutTemplate, Users, BarChart3, Settings } from 'lucide-react';
 import { motion } from 'motion/react';
 
 export default function CommunicationsLayout() {
-  const location = useLocation();
-  const isIndex = location.pathname === '/communications';
-
   return (
     <div className="flex flex-col h-full overflow-hidden">
       {/* Top Header */}

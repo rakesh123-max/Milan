@@ -1,4 +1,4 @@
-import { Mail, CheckCircle2, XCircle, MousePointerClick, Eye, Clock } from 'lucide-react';
+import { Mail, CheckCircle2, XCircle, Clock } from 'lucide-react';
 import { motion } from 'motion/react';
 import { useState, useEffect } from 'react';
 import { supabase } from '../../supabase';

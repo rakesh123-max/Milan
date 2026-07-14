@@ -1,6 +1,6 @@
 import { useState, useEffect } from 'react';
 import { supabase } from '../../../supabase';
-import { Plus, LayoutTemplate, Edit2, Copy, Trash2 } from 'lucide-react';
+import { Plus, LayoutTemplate, Edit2, Trash2 } from 'lucide-react';
 import { motion } from 'motion/react';
 import TemplateEditor from './TemplateEditor';
 

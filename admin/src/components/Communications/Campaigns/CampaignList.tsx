@@ -1,7 +1,6 @@
 import { useState, useEffect } from 'react';
 import { supabase } from '../../../supabase';
-import { Plus, Mail, Calendar, Play, Trash2, StopCircle } from 'lucide-react';
-import { motion } from 'motion/react';
+import { Plus, Mail, Play, Trash2 } from 'lucide-react';
 import CampaignEditor from './CampaignEditor';
 
 export default function CampaignList() {

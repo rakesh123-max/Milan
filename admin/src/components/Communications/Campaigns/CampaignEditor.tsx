@@ -1,7 +1,6 @@
 import { useState, useEffect } from 'react';
 import { supabase } from '../../../supabase';
-import { ArrowLeft, Send, Save, Eye, TestTube } from 'lucide-react';
-import { motion } from 'motion/react';
+import { ArrowLeft, Send, Save, TestTube } from 'lucide-react';
 
 export default function CampaignEditor({ campaign, onBack }: { campaign?: any, onBack: () => void }) {
   const [formData, setFormData] = useState({
@@ -75,7 +74,7 @@ export default function CampaignEditor({ campaign, onBack }: { campaign?: any, o
     const { data: tpl } = await supabase.from('comm_templates').select('html_content').eq('id', formData.template_id).single();
     
     if (tpl) {
-       const { data, error } = await supabase.functions.invoke('comm-send-test', {
+       const { error } = await supabase.functions.invoke('comm-send-test', {
          body: {
            to: testEmail,
            subject: "[TEST] " + formData.subject,

@@ -1,6 +1,5 @@
 import { useState } from 'react';
-import { Store, Tag, Check, X, ShieldAlert, BarChart3, CreditCard, Gift, Ticket, ReceiptText } from 'lucide-react';
-import { supabase } from '../supabase';
+import { Store, BarChart3, CreditCard, Gift, Ticket, ReceiptText } from 'lucide-react';
 
 // Placeholders for each tab component to keep it modular
 function PricingTab() {

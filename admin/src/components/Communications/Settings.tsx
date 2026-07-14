@@ -1,5 +1,3 @@
-import { Settings } from 'lucide-react';
-
 export default function CommunicationsSettings() {
   return (
     <div className="space-y-6">
