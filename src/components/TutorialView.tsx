@@ -1,114 +1,190 @@
-import React, { useState } from 'react';
-import { motion, AnimatePresence } from 'motion/react';
+import React, { useState, useRef } from 'react';
+import { View, Text, TouchableOpacity, StyleSheet, Dimensions, Animated } from 'react-native';
+import { Ionicons } from '@expo/vector-icons';
 import { useTranslation } from 'react-i18next';
+import { useTheme } from '../theme';
 
 interface TutorialViewProps {
   onComplete: () => void;
 }
 
+const { width } = Dimensions.get('window');
+
 export default function TutorialView({ onComplete }: TutorialViewProps) {
   const { t } = useTranslation();
+  const colors = useTheme();
+  const s = React.useMemo(() => useStyles(colors), [colors]);
   const [currentStep, setCurrentStep] = useState(0);
+
+  const fadeAnim = useRef(new Animated.Value(1)).current;
 
   const steps = [
     {
       title: t('tutorial.step1.title', 'Welcome to Milan'),
       description: t('tutorial.step1.desc', 'Find meaningful connections in the Marwadi community.'),
-      icon: 'diversity_3'
+      icon: 'people'
     },
     {
       title: t('tutorial.step2.title', 'Like & Reject'),
       description: t('tutorial.step2.desc', 'Swipe right to connect.\nSwipe left to pass.'),
-      icon: 'swipe'
+      icon: 'swap-horizontal'
     },
     {
       title: t('tutorial.step3.title', 'Priority Interest'),
       description: t('tutorial.step3.desc', 'Use Stars to stand out and appear first.'),
-      icon: 'kid_star'
+      icon: 'star'
     },
     {
       title: t('tutorial.step4.title', 'It\'s a Match'),
       description: t('tutorial.step4.desc', 'When both users connect, chat unlocks automatically.'),
-      icon: 'favorite'
+      icon: 'heart'
     },
     {
       title: t('tutorial.step5.title', 'Premium Features'),
       description: t('tutorial.step5.desc', 'Boost Profile\nLocation Change\nAI Suggestions\nRewind'),
-      icon: 'workspace_premium'
+      icon: 'diamond'
     }
   ];
 
   const handleNext = () => {
     if (currentStep < steps.length - 1) {
-      setCurrentStep(prev => prev + 1);
+      Animated.sequence([
+        Animated.timing(fadeAnim, { toValue: 0, duration: 150, useNativeDriver: true }),
+      ]).start(() => {
+        setCurrentStep(prev => prev + 1);
+        Animated.timing(fadeAnim, { toValue: 1, duration: 150, useNativeDriver: true }).start();
+      });
     } else {
       onComplete();
     }
   };
 
   return (
-    <div className="fixed inset-0 z-50 bg-background flex flex-col items-center justify-center p-6 font-sans">
-      <div className="w-full max-w-md flex-1 flex flex-col justify-between py-10 relative">
-        
-        {/* Skip Button */}
-        <button 
-          onClick={onComplete}
-          className="absolute top-4 right-4 text-sm font-semibold text-on-surface-variant hover:text-on-surface transition-colors uppercase tracking-wider"
-        >
-          {t('common.skip', 'Skip')}
-        </button>
+    <View style={s.container}>
+      <TouchableOpacity onPress={onComplete} style={s.skipButton}>
+        <Text style={s.skipText}>{t('common.skip', 'SKIP')}</Text>
+      </TouchableOpacity>
 
-        {/* Carousel Content */}
-        <div className="flex-1 flex flex-col items-center justify-center text-center">
-          <AnimatePresence mode="wait">
-            <motion.div
-              key={currentStep}
-              initial={{ opacity: 0, x: 50 }}
-              animate={{ opacity: 1, x: 0 }}
-              exit={{ opacity: 0, x: -50 }}
-              transition={{ duration: 0.3, ease: 'easeOut' }}
-              className="flex flex-col items-center"
-            >
-              <div className="w-32 h-32 rounded-full bg-primary/10 flex items-center justify-center mb-8 border-2 border-primary/20">
-                <span className="material-symbols-outlined text-[64px] text-primary">
-                  {steps[currentStep].icon}
-                </span>
-              </div>
-              
-              <h2 className="text-2xl font-black text-on-surface tracking-tight mb-4 whitespace-pre-line">
-                {steps[currentStep].title}
-              </h2>
-              
-              <p className="text-base text-on-surface-variant font-medium whitespace-pre-line">
-                {steps[currentStep].description}
-              </p>
-            </motion.div>
-          </AnimatePresence>
-        </div>
+      <Animated.View style={[s.content, { opacity: fadeAnim }]}>
+        <View style={s.iconCircle}>
+          <Ionicons name={steps[currentStep].icon as any} size={64} color={colors.primary} />
+        </View>
+        <Text style={s.title}>{steps[currentStep].title}</Text>
+        <Text style={s.description}>{steps[currentStep].description}</Text>
+      </Animated.View>
 
-        {/* Bottom Controls */}
-        <div className="flex flex-col gap-8 w-full mt-8">
-          
-          {/* Progress Indicators */}
-          <div className="flex justify-center gap-2">
-            {steps.map((_, idx) => (
-              <div 
-                key={idx} 
-                className={`h-1.5 rounded-full transition-all duration-300 ${idx === currentStep ? 'w-8 bg-primary' : 'w-2 bg-on-surface-variant/30'}`}
-              />
-            ))}
-          </div>
+      <View style={s.bottomControls}>
+        <View style={s.progressContainer}>
+          {steps.map((_, idx) => (
+            <View 
+              key={idx} 
+              style={[s.dot, idx === currentStep ? s.activeDot : s.inactiveDot]} 
+            />
+          ))}
+        </View>
 
-          {/* Next Button */}
-          <button 
-            onClick={handleNext}
-            className="w-full py-4 rounded-xl bg-primary text-white font-bold text-lg shadow-lg shadow-primary/25 active:scale-[0.98] transition-transform"
-          >
-            {currentStep === steps.length - 1 ? t('common.finish', 'Finish') : t('common.next', 'Next')}
-          </button>
-        </div>
-        
-      </div>
-    </div>
+        <TouchableOpacity onPress={handleNext} style={s.nextButton}>
+          <Text style={s.nextButtonText}>
+            {currentStep === steps.length - 1 ? t('common.finish', 'FINISH') : t('common.next', 'NEXT')}
+          </Text>
+        </TouchableOpacity>
+      </View>
+    </View>
   );
 }
+
+const useStyles = (colors: any) => StyleSheet.create({
+  container: {
+    ...StyleSheet.absoluteFillObject,
+    backgroundColor: colors.background,
+    justifyContent: 'space-between',
+    padding: 24,
+    zIndex: 99999,
+    elevation: 99999,
+  },
+  skipButton: {
+    position: 'absolute',
+    top: 48,
+    right: 24,
+    padding: 8,
+    zIndex: 10,
+  },
+  skipText: {
+    color: colors.onSurfaceVariant,
+    fontSize: 14,
+    fontWeight: '700',
+    letterSpacing: 1,
+  },
+  content: {
+    flex: 1,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  iconCircle: {
+    width: 140,
+    height: 140,
+    borderRadius: 70,
+    backgroundColor: colors.primaryContainer,
+    borderWidth: 2,
+    borderColor: 'rgba(255, 126, 95, 0.2)',
+    alignItems: 'center',
+    justifyContent: 'center',
+    marginBottom: 32,
+  },
+  title: {
+    fontSize: 28,
+    fontWeight: '900',
+    color: colors.onSurface,
+    textAlign: 'center',
+    marginBottom: 16,
+    letterSpacing: -0.5,
+  },
+  description: {
+    fontSize: 16,
+    color: colors.onSurfaceVariant,
+    textAlign: 'center',
+    lineHeight: 24,
+    fontWeight: '500',
+    paddingHorizontal: 20,
+  },
+  bottomControls: {
+    width: '100%',
+    paddingBottom: 32,
+  },
+  progressContainer: {
+    flexDirection: 'row',
+    justifyContent: 'center',
+    alignItems: 'center',
+    marginBottom: 32,
+    gap: 8,
+  },
+  dot: {
+    height: 6,
+    borderRadius: 3,
+  },
+  activeDot: {
+    width: 32,
+    backgroundColor: colors.primary,
+  },
+  inactiveDot: {
+    width: 8,
+    backgroundColor: colors.surfaceContainerHigh,
+  },
+  nextButton: {
+    backgroundColor: colors.primary,
+    paddingVertical: 18,
+    borderRadius: 16,
+    alignItems: 'center',
+    shadowColor: colors.primary,
+    shadowOffset: { width: 0, height: 4 },
+    shadowOpacity: 0.3,
+    shadowRadius: 8,
+    elevation: 4,
+  },
+  nextButtonText: {
+    color: colors.white,
+    fontSize: 16,
+    fontWeight: '800',
+    letterSpacing: 1,
+  },
+});

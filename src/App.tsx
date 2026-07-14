@@ -12,6 +12,7 @@ import DiscoverView from './components/DiscoverView';
 import ChatView from './components/ChatView';
 import ProfileDetailView from './components/ProfileDetailView';
 import PremiumView from './components/PremiumView';
+import LikesView from './components/LikesView';
 
 import PrivacyPolicyView from './components/PrivacyPolicyView';
 import TermsOfServiceView from './components/TermsOfServiceView';
@@ -160,6 +161,18 @@ export default function App() {
             />
           </div>
         );
+      case 'likes':
+        return (
+          <div className="md:py-6 md:px-6 w-full h-full overflow-hidden">
+            <LikesView
+              onViewProfile={(p) => {
+                setSelectedProfile(p);
+                setProfileSourceView('likes');
+                setActiveView('profileDetail');
+              }}
+            />
+          </div>
+        );
       case 'chat':
         return (
           <div className="md:py-6 md:px-6 w-full h-full overflow-hidden">
@@ -243,7 +256,7 @@ export default function App() {
   // Fallback to CSS env() if not running in the custom Expo wrapper (e.g. mobile browser)
   const ptSafeClass = nativeTopInset ? '' : 'pt-[env(safe-area-inset-top,0px)]';
 
-  const showTabBar = ['discover', 'chat', 'premium', 'myProfile', 'settings'].includes(activeView) && !(activeView === 'chat' && activeChatProfile);
+  const showTabBar = ['discover', 'likes', 'chat', 'premium', 'myProfile', 'settings'].includes(activeView) && !(activeView === 'chat' && activeChatProfile);
 
   return (
     <div className="fixed inset-0 bg-background flex flex-col overflow-hidden font-sans">
@@ -304,7 +317,8 @@ export default function App() {
       {/* iOS-style Bottom Tab Bar */}
       {showTabBar && (
         <nav className="tab-bar shrink-0 flex justify-around items-center px-6 py-3">
-          <TabButton icon="travel_explore" label="Discover" isActive={activeView === 'discover' || activeView === 'profileDetail'} onClick={() => setActiveView('discover')} />
+          <TabButton icon="travel_explore" label="Discover" isActive={activeView === 'discover' || (activeView === 'profileDetail' && profileSourceView === 'discover')} onClick={() => setActiveView('discover')} />
+          <TabButton icon="favorite" label="Likes" isActive={activeView === 'likes' || (activeView === 'profileDetail' && profileSourceView === 'likes')} onClick={() => setActiveView('likes')} />
           <TabButton icon="forum" label="Chats" isActive={activeView === 'chat'} onClick={() => setActiveView('chat')} badge={conversations.reduce((sum: any, c: any) => sum + (c.unreadCount || 0), 0)} />
           <TabButton icon="person" label="Profile" isActive={activeView === 'myProfile'} onClick={() => setActiveView('myProfile')} />
           <TabButton icon="settings" label="Settings" isActive={activeView === 'settings'} onClick={() => setActiveView('settings')} />

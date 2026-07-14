@@ -18,6 +18,7 @@ import CheckoutView from '../src/components/CheckoutView';
 import FeedbackView from '../src/components/FeedbackView';
 import PrivacyPolicyView from '../src/components/PrivacyPolicyView';
 import TermsOfServiceView from '../src/components/TermsOfServiceView';
+import TutorialView from '../src/components/TutorialView';
 import { UserProfile } from '../src/types';
 import { useTheme } from '../src/theme';
 import appJson from '../app.json';
@@ -60,6 +61,16 @@ export default function App() {
 
   const [selectedProfile, setSelectedProfile] = useState<UserProfile | null>(null);
   const [profileSourceView, setProfileSourceView] = useState<'discover' | 'chat'>('discover');
+  
+  // Carousel Tutorial State
+  const [showCarousel, setShowCarousel] = useState(false);
+
+  useEffect(() => {
+    // If user is loaded and hasn't seen the tutorial, show it
+    if (currentUser && currentUser.hasSeenTutorial === false) {
+      setShowCarousel(true);
+    }
+  }, [currentUser?.hasSeenTutorial]);
 
   useEffect(() => {
     initializeAuthListener();
@@ -362,6 +373,18 @@ export default function App() {
               setActiveView('chat');
             }
           }}
+        />
+      )}
+
+      {/* Carousel Tutorial Overlay */}
+      {showCarousel && (
+        <TutorialView 
+          onComplete={() => {
+            setShowCarousel(false);
+            // We intentionally don't call store.completeTutorial() here yet!
+            // We let them close the carousel, reveal the Discover screen, 
+            // and complete the Coach Marks there, which will trigger the final DB save.
+          }} 
         />
       )}
 

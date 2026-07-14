@@ -1,6 +1,6 @@
 import { Outlet, NavLink } from 'react-router-dom';
 import { useAdminStore } from '../store';
-import { LogOut, LayoutDashboard, Users, Settings, ShieldAlert, BadgeCheck, MessageSquare, Trash2, Store } from 'lucide-react';
+import { LogOut, LayoutDashboard, Users, Settings, ShieldAlert, BadgeCheck, MessageSquare, Trash2, Store, Mail } from 'lucide-react';
 import { motion } from 'motion/react';
 export default function Layout() {
   const { logout, user, error, clearError } = useAdminStore();
@@ -23,9 +23,10 @@ export default function Layout() {
           <SidebarItem to="/" icon={<LayoutDashboard size={20} />} label="Overview" />
           <SidebarItem to="/queue" icon={<BadgeCheck size={20} />} label="Verification Queue" />
           <SidebarItem to="/users" icon={<Users size={20} />} label="User Management" />
+          <SidebarItem to="/communications" icon={<Mail size={20} />} label="Communications" />
           <SidebarItem to="/feedback" icon={<MessageSquare size={20} />} label="Feedback" />
           <SidebarItem to="/deletions" icon={<Trash2 size={20} />} label="Account Deletions" />
-          <SidebarItem to="/store" icon={<Store size={20} />} label="Store & Pricing" />
+          <SidebarItem to="/monetization" icon={<Store size={20} />} label="Monetization" />
           <SidebarItem to="/settings" icon={<Settings size={20} />} label="System Settings" />
         </div>
 
