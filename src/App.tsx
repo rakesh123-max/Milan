@@ -52,7 +52,7 @@ export default function App() {
   const appConfig = useAppStore((s: any) => s.appConfig);
 
   const [selectedProfile, setSelectedProfile] = useState<UserProfile | null>(null);
-  const [profileSourceView, setProfileSourceView] = useState<'discover' | 'chat'>('discover');
+  const [profileSourceView, setProfileSourceView] = useState<'discover' | 'chat' | 'likes'>('discover');
 
   useEffect(() => {
     initializeAuthListener();
